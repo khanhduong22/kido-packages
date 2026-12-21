@@ -193,7 +193,7 @@ export default {
 ## 📦 Installation
 
 ```bash
-pnpm add @kido/bundle-pricing
+bun add @kido/bundle-pricing
 ```
 
 ---

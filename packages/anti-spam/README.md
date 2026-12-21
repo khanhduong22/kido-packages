@@ -199,7 +199,7 @@ flowchart TD
 
 ```bash
 # Trong monorepo KT Portfolio
-pnpm add @kido/anti-spam --filter <your-app>
+bun add @kido/anti-spam --cwd <your-app>
 ```
 
 ```typescript

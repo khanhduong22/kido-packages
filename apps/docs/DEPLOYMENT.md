@@ -33,7 +33,7 @@ Next.js Turbopack generates a lightweight standalone runtime in `apps/docs/.next
 #### 1. Build Artifacts
 ```bash
 # In monorepo root: <REPO_ROOT>
-pnpm --filter docs build
+bun run --cwd apps/docs build
 ```
 
 #### 2. Process Manager (PM2 or Systemd)
@@ -70,18 +70,17 @@ For complete containerization on the VPS, use this optimized Dockerfile:
 
 ```dockerfile
 # apps/docs/Dockerfile
-FROM node:22-alpine AS base
-RUN corepack enable && corepack prepare pnpm@latest --activate
+FROM oven/bun:1.5 AS base
 
 FROM base AS builder
 WORKDIR /app
-COPY pnpm-lock.yaml pnpm-workspace.yaml package.json ./
+COPY bun.lock package.json ./
 COPY apps/docs/package.json ./apps/docs/
 COPY packages/ ./packages/
-RUN pnpm install --frozen-lockfile
+RUN bun install --frozen-lockfile
 
 COPY apps/docs/ ./apps/docs/
-RUN pnpm --filter docs build
+RUN bun run --cwd apps/docs build
 
 FROM node:22-alpine AS runner
 WORKDIR /app
@@ -127,7 +126,7 @@ If purely static hosting without dynamic server runtime is preferred:
 1. Add `output: 'export'` to `apps/docs/next.config.mjs`.
 2. Build static files:
    ```bash
-   pnpm --filter docs build
+   bun run --cwd apps/docs build
    ```
 3. Deploy the resulting `apps/docs/out/` directory to `/var/www/bag.khanhdp.com/out`.
 4. Caddy serves static files with zero CPU overhead using `file_server`.

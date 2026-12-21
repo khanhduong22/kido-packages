@@ -151,7 +151,7 @@ console.log(`Manifest integrity verified: ${isTamperFree}`);
 ## 📦 Cài Đặt
 
 ```bash
-pnpm add @kido/bom-inventory zod
+bun add @kido/bom-inventory zod
 ```
 
 ## 🧪 Kiểm Thử

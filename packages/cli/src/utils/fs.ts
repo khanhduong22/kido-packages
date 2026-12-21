@@ -30,12 +30,19 @@ export function findMonorepoRoot(startDir: string = process.cwd()): string | nul
       return current;
     }
     const hasBunLock = fs.existsSync(path.join(current, 'bun.lock'));
-    const hasLegacyWorkspace = fs.existsSync(path.join(current, 'pnpm-workspace.yaml'));
-    if (
-      (hasBunLock || hasLegacyWorkspace) &&
-      fs.existsSync(path.join(current, 'packages'))
-    ) {
+    if (hasBunLock && fs.existsSync(path.join(current, 'packages'))) {
       return current;
+    }
+    const pkgJsonPath = path.join(current, 'package.json');
+    if (fs.existsSync(pkgJsonPath) && fs.existsSync(path.join(current, 'packages'))) {
+      try {
+        const pkg = JSON.parse(fs.readFileSync(pkgJsonPath, 'utf-8')) as { workspaces?: unknown };
+        if (pkg.workspaces) {
+          return current;
+        }
+      } catch {
+        // Ignore malformed package.json while ascending directories.
+      }
     }
 
     const parent = path.dirname(current);

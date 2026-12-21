@@ -144,7 +144,7 @@ tracker.receiveTransfer(transferOrder.id);
 ## 📦 Cài Đặt
 
 ```bash
-pnpm add @kido/equipment-rental zod
+bun add @kido/equipment-rental zod
 ```
 
 ## 🧪 Kiểm Thử

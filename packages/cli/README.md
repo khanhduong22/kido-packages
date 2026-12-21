@@ -9,7 +9,7 @@
 
 - **Surgical Slice Cherry-Picking (`npx kido-bag add <slice>`)**: Copies only the exact isolated module needed into `src/lib/kido/` with 0 bytes of unused code and zero extra dependencies.
 - **Master Blueprint Extraction (`npx kido-bag add <blueprint-id>`)**: Extracts composite architecture recipes (e.g. `01` for YouTube View Counter or `02` for 5-Stage RAG) with all composed slices.
-- **Automatic Dependency Resolution**: Scans copied source code for external npm dependencies (`zod`, `ioredis`, `hono`, etc.) and formats ready-to-run installation commands (`pnpm add ...`).
+- **Automatic Dependency Resolution**: Scans copied source code for external npm dependencies (`zod`, `ioredis`, `hono`, etc.) and formats ready-to-run installation commands (`bun add ...`).
 - **Interactive Registry Querying (`npx kido-bag list`)**: Categorized by 6 domain pillars with filtering by pillar, blueprint, keyword search, or JSON output.
 - **Detailed Slice & Blueprint Inspection (`npx kido-bag info <name>`)**: Inspect exports, source paths, and external dependencies before extracting.
 - **Zero Runtime Dependencies**: Pure TypeScript & Node.js stdlib (<20ms startup time).

@@ -210,7 +210,7 @@ flowchart TD
 ## 📦 Installation
 
 ```bash
-pnpm add @kido/audit-trail
+bun add @kido/audit-trail
 ```
 
 ---

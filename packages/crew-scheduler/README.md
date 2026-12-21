@@ -160,7 +160,7 @@ console.log(`Chi phí nhóm Kỹ Thuật (Technical): ${totals.byCategory.TECHNI
 ## 📦 Cài Đặt
 
 ```bash
-pnpm add @kido/crew-scheduler zod
+bun add @kido/crew-scheduler zod
 ```
 
 ## 🧪 Kiểm Thử

@@ -224,7 +224,7 @@ export class BigTechLeadPipelineService {
 ## 📦 Cài Đặt & Sử Dụng
 
 ```bash
-pnpm add @kido/lead-crm
+bun add @kido/lead-crm
 ```
 
 ---

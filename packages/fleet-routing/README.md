@@ -143,7 +143,7 @@ console.log(`Biên bản giao hàng hợp lệ và không bị can thiệp: ${is
 ## 📦 Cài Đặt
 
 ```bash
-pnpm add @kido/fleet-routing zod
+bun add @kido/fleet-routing zod
 ```
 
 ## 🧪 Kiểm Thử

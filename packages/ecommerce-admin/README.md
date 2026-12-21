@@ -208,7 +208,7 @@ export class BigTechOrderManagementSystem {
 ## 📦 Cài Đặt
 
 ```bash
-pnpm add @kido/ecommerce-admin
+bun add @kido/ecommerce-admin
 ```
 
 ---

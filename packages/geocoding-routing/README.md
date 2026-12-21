@@ -142,7 +142,7 @@ const timezoneAudit = verifyCloudflareGeoIpTimezone({
 ## 📦 Cài Đặt
 
 ```bash
-pnpm add @kido/geocoding-routing zod
+bun add @kido/geocoding-routing zod
 ```
 
 ## 🧪 Kiểm Thử

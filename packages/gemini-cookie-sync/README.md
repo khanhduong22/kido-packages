@@ -105,7 +105,7 @@ const restoreOriginalFetch = setupFetchInterceptor({
 ## 📦 Cài Đặt
 
 ```bash
-pnpm add @kido/gemini-cookie-sync
+bun add @kido/gemini-cookie-sync
 ```
 
 ## 🧪 Kiểm Thử

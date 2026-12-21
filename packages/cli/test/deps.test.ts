@@ -14,6 +14,8 @@ describe('@kido/cli: Dependency Analyzer', () => {
     const result = analyzeImports([code]);
     expect(result.externalDeps.length, 'Should have 0 external deps').toBe(0);
     expect(result.hasNodeDeps, 'Should detect Node.js stdlib imports').toBeTruthy();
+    expect(result.installCommand.bun).toBe('');
+    expect(result.installCommand.npm).toBe('');
     expect(result.installCommand.pnpm).toBe('');
   });
 
@@ -27,9 +29,9 @@ describe('@kido/cli: Dependency Analyzer', () => {
 
     const result = analyzeImports([code]);
     expect(result.externalDeps).toStrictEqual(['hono', 'ioredis', 'pino', 'zod']);
-    expect(result.installCommand.pnpm).toBe('pnpm add hono ioredis pino zod');
-    expect(result.installCommand.npm).toBe('npm install hono ioredis pino zod');
     expect(result.installCommand.bun).toBe('bun add hono ioredis pino zod');
+    expect(result.installCommand.npm).toBe('npm install hono ioredis pino zod');
+    expect(result.installCommand.pnpm).toBe('pnpm add hono ioredis pino zod');
   });
 
   it('detects scoped packages correctly', () => {

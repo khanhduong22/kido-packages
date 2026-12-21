@@ -251,8 +251,8 @@ function printSingleSliceSummary(result: AddResult, dryRun: boolean): void {
     const depsStr = result.externalDependencies.join(' ');
     console.log(colors.bold(colors.yellow('📦 External Dependencies Required:')));
     console.log(`  Run one of the following commands in your project:`);
-    console.log(`  ${colors.green(`pnpm add ${depsStr}`)}`);
-    console.log(`  ${colors.dim(`npm install ${depsStr} | bun add ${depsStr}`)}\n`);
+    console.log(`  ${colors.green(`bun add ${depsStr}`)}`);
+    console.log(`  ${colors.dim(`npm install ${depsStr}`)}\n`);
   } else {
     console.log(`${colors.green('✨ Zero external dependencies!')} ${colors.dim('Pure TypeScript & Node.js stdlib.')}\n`);
   }
@@ -281,8 +281,8 @@ function printBlueprintSummary(
     const depsStr = externalDeps.sort().join(' ');
     console.log(colors.bold(colors.yellow('📦 External Dependencies Required for this Blueprint:')));
     console.log(`  Run one of the following commands in your project:`);
-    console.log(`  ${colors.green(`pnpm add ${depsStr}`)}`);
-    console.log(`  ${colors.dim(`npm install ${depsStr} | bun add ${depsStr}`)}\n`);
+    console.log(`  ${colors.green(`bun add ${depsStr}`)}`);
+    console.log(`  ${colors.dim(`npm install ${depsStr}`)}\n`);
   } else {
     console.log(`${colors.green('✨ Zero external dependencies!')} ${colors.dim('Pure TypeScript & Node.js stdlib.')}\n`);
   }

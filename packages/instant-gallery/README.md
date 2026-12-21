@@ -210,7 +210,7 @@ export default {
 ## 📦 Cài Đặt
 
 ```bash
-pnpm add @kido/instant-gallery
+bun add @kido/instant-gallery
 ```
 
 ---

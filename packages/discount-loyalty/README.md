@@ -226,7 +226,7 @@ export class BigTechVoucherService {
 ## 📦 Cài Đặt & Sử Dụng
 
 ```bash
-pnpm add @kido/discount-loyalty
+bun add @kido/discount-loyalty
 ```
 
 ### Các Tính Năng Nổi Bật:

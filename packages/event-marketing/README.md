@@ -213,7 +213,7 @@ export class BigTechEventMarketingOrchestrator {
 ## 📦 Cài Đặt
 
 ```bash
-pnpm add @kido/event-marketing
+bun add @kido/event-marketing
 ```
 
 ---

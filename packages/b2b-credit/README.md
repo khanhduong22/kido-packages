@@ -232,7 +232,7 @@ export class BigTechB2BCreditService {
 ## 📦 Cài Đặt & Sử Dụng
 
 ```bash
-pnpm add @kido/b2b-credit
+bun add @kido/b2b-credit
 ```
 
 ---

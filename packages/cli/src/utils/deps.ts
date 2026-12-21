@@ -59,9 +59,9 @@ export interface DependencyAnalysis {
   peerKidoDeps: string[];
   hasNodeDeps: boolean;
   installCommand: {
-    pnpm: string;
-    npm: string;
     bun: string;
+    npm: string;
+    pnpm: string;
   };
 }
 
@@ -140,9 +140,9 @@ export function analyzeImports(fileContents: string[]): DependencyAnalysis {
     peerKidoDeps,
     hasNodeDeps,
     installCommand: {
-      pnpm: depsString ? `pnpm add ${depsString}` : '',
-      npm: depsString ? `npm install ${depsString}` : '',
       bun: depsString ? `bun add ${depsString}` : '',
+      npm: depsString ? `npm install ${depsString}` : '',
+      pnpm: depsString ? `pnpm add ${depsString}` : '',
     },
   };
 }
