@@ -1,5 +1,4 @@
-import { test, describe, beforeEach, afterEach } from 'node:test';
-import assert from 'node:assert/strict';
+import { describe, test, beforeEach, afterEach, expect } from 'bun:test';
 import fs from 'node:fs';
 import path from 'node:path';
 import {
@@ -43,36 +42,36 @@ import {
 describe('@kido/gemini-cookie-sync Suite', () => {
   describe('Constants & Specifications', () => {
     test('COOKIE_KEYS includes essential Google Gemini auth cookies', () => {
-      assert.ok(COOKIE_KEYS.includes('__Secure-1PSID'));
-      assert.ok(COOKIE_KEYS.includes('__Secure-1PSIDTS'));
-      assert.ok(COOKIE_KEYS.includes('__Secure-1PSIDCC'));
-      assert.ok(COOKIE_KEYS.includes('__Secure-1PAPISID'));
-      assert.ok(COOKIE_KEYS.includes('SID'));
-      assert.equal(COOKIE_KEYS.length, 13);
+      expect(COOKIE_KEYS.includes('__Secure-1PSID')).toBeTruthy();
+      expect(COOKIE_KEYS.includes('__Secure-1PSIDTS')).toBeTruthy();
+      expect(COOKIE_KEYS.includes('__Secure-1PSIDCC')).toBeTruthy();
+      expect(COOKIE_KEYS.includes('__Secure-1PAPISID')).toBeTruthy();
+      expect(COOKIE_KEYS.includes('SID')).toBeTruthy();
+      expect(COOKIE_KEYS.length).toBe(13);
     });
 
     test('COOKIE_ENV_MAP correctly maps all 4 primary cookies', () => {
-      assert.equal(COOKIE_ENV_MAP['__Secure-1PSID'], 'SECURE_1PSID');
-      assert.equal(COOKIE_ENV_MAP['__Secure-1PSIDTS'], 'SECURE_1PSIDTS');
-      assert.equal(COOKIE_ENV_MAP['__Secure-1PSIDCC'], 'SECURE_1PSIDCC');
-      assert.equal(COOKIE_ENV_MAP['__Secure-1PAPISID'], 'SECURE_1PAPISID');
+      expect(COOKIE_ENV_MAP['__Secure-1PSID']).toBe('SECURE_1PSID');
+      expect(COOKIE_ENV_MAP['__Secure-1PSIDTS']).toBe('SECURE_1PSIDTS');
+      expect(COOKIE_ENV_MAP['__Secure-1PSIDCC']).toBe('SECURE_1PSIDCC');
+      expect(COOKIE_ENV_MAP['__Secure-1PAPISID']).toBe('SECURE_1PAPISID');
     });
 
     test('Required keys and standard endpoints are defined', () => {
-      assert.equal(REQUIRED_COOKIE_KEY, '__Secure-1PSID');
-      assert.equal(REQUIRED_ENV_KEY, 'SECURE_1PSID');
-      assert.equal(COOKIE_HEADER_NAME, 'X-Gemini-Cookies');
-      assert.equal(COOKIE_STORAGE_KEY, 'kido_gemini_cookies');
-      assert.equal(DEFAULT_SERVER_PORT, 8000);
-      assert.equal(DEFAULT_SERVER_URL, 'http://localhost:8000');
-      assert.equal(DEFAULT_SYNC_ENDPOINT, '/api/v1/settings/sync-cookies');
-      assert.equal(DEFAULT_ACTIVE_COOKIES_ENDPOINT, '/api/v1/settings/active-cookies');
-      assert.equal(DEFAULT_ENV_STATUS_ENDPOINT, '/api/v1/settings/env-status');
-      assert.equal(DEFAULT_DOWNLOAD_EXTENSION_ENDPOINT, '/api/v1/settings/download-extension');
-      assert.equal(EXTENSION_VERSION, '1.2.4');
-      assert.equal(GEMINI_EVENT_TYPES.SYNC_REQUEST, 'GEMINI_SYNC_REQUEST');
-      assert.equal(GEMINI_EVENT_TYPES.SYNC_RESPONSE, 'GEMINI_SYNC_RESPONSE');
-      assert.ok(DEFAULT_AI_ENDPOINTS.includes('/api/v1/posts'));
+      expect(REQUIRED_COOKIE_KEY).toBe('__Secure-1PSID');
+      expect(REQUIRED_ENV_KEY).toBe('SECURE_1PSID');
+      expect(COOKIE_HEADER_NAME).toBe('X-Gemini-Cookies');
+      expect(COOKIE_STORAGE_KEY).toBe('kido_gemini_cookies');
+      expect(DEFAULT_SERVER_PORT).toBe(8000);
+      expect(DEFAULT_SERVER_URL).toBe('http://localhost:8000');
+      expect(DEFAULT_SYNC_ENDPOINT).toBe('/api/v1/settings/sync-cookies');
+      expect(DEFAULT_ACTIVE_COOKIES_ENDPOINT).toBe('/api/v1/settings/active-cookies');
+      expect(DEFAULT_ENV_STATUS_ENDPOINT).toBe('/api/v1/settings/env-status');
+      expect(DEFAULT_DOWNLOAD_EXTENSION_ENDPOINT).toBe('/api/v1/settings/download-extension');
+      expect(EXTENSION_VERSION).toBe('1.2.4');
+      expect(GEMINI_EVENT_TYPES.SYNC_REQUEST).toBe('GEMINI_SYNC_REQUEST');
+      expect(GEMINI_EVENT_TYPES.SYNC_RESPONSE).toBe('GEMINI_SYNC_RESPONSE');
+      expect(DEFAULT_AI_ENDPOINTS.includes('/api/v1/posts')).toBeTruthy();
     });
   });
 
@@ -85,7 +84,7 @@ describe('@kido/gemini-cookie-sync Suite', () => {
       const headerVal = encodeURIComponent(JSON.stringify(payload));
       const extracted = extractCookiesFromHeader(headerVal);
 
-      assert.deepEqual(extracted, payload);
+      expect(extracted).toEqual(payload);
     });
 
     test('extractCookiesFromHeader handles raw JSON strings', () => {
@@ -95,17 +94,17 @@ describe('@kido/gemini-cookie-sync Suite', () => {
       const headerVal = JSON.stringify(payload);
       const extracted = extractCookiesFromHeader(headerVal);
 
-      assert.deepEqual(extracted, payload);
+      expect(extracted).toEqual(payload);
     });
 
     test('extractCookiesFromHeader returns null for invalid inputs', () => {
-      assert.equal(extractCookiesFromHeader(null), null);
-      assert.equal(extractCookiesFromHeader(undefined), null);
-      assert.equal(extractCookiesFromHeader(''), null);
-      assert.equal(extractCookiesFromHeader('   '), null);
-      assert.equal(extractCookiesFromHeader('not-json'), null);
-      assert.equal(extractCookiesFromHeader('[1, 2, 3]'), null);
-      assert.equal(extractCookiesFromHeader('12345'), null);
+      expect(extractCookiesFromHeader(null)).toBe(null);
+      expect(extractCookiesFromHeader(undefined)).toBe(null);
+      expect(extractCookiesFromHeader('')).toBe(null);
+      expect(extractCookiesFromHeader('   ')).toBe(null);
+      expect(extractCookiesFromHeader('not-json')).toBe(null);
+      expect(extractCookiesFromHeader('[1, 2, 3]')).toBe(null);
+      expect(extractCookiesFromHeader('12345')).toBe(null);
     });
 
     test('validateRequiredCookies validates primary cookie requirement', () => {
@@ -114,27 +113,27 @@ describe('@kido/gemini-cookie-sync Suite', () => {
         '__Secure-1PSIDTS': 'ts-val',
       };
       const resValid = validateRequiredCookies(validCookies);
-      assert.equal(resValid.valid, true);
-      assert.equal(resValid.hasRequiredCookie, true);
-      assert.equal(resValid.missingKey, undefined);
-      assert.equal(resValid.cookieCount, 2);
+      expect(resValid.valid).toBe(true);
+      expect(resValid.hasRequiredCookie).toBe(true);
+      expect(resValid.missingKey).toBe(undefined);
+      expect(resValid.cookieCount).toBe(2);
 
       const invalidCookies = {
         '__Secure-1PSIDTS': 'only-ts',
       };
       const resInvalid = validateRequiredCookies(invalidCookies);
-      assert.equal(resInvalid.valid, false);
-      assert.equal(resInvalid.hasRequiredCookie, false);
-      assert.equal(resInvalid.missingKey, '__Secure-1PSID');
+      expect(resInvalid.valid).toBe(false);
+      expect(resInvalid.hasRequiredCookie).toBe(false);
+      expect(resInvalid.missingKey).toBe('__Secure-1PSID');
 
       const emptyValCookies = {
         '__Secure-1PSID': '   ',
       };
       const resEmpty = validateRequiredCookies(emptyValCookies);
-      assert.equal(resEmpty.valid, false);
+      expect(resEmpty.valid).toBe(false);
 
-      assert.equal(validateRequiredCookies(null).valid, false);
-      assert.equal(validateRequiredCookies(undefined).valid, false);
+      expect(validateRequiredCookies(null).valid).toBe(false);
+      expect(validateRequiredCookies(undefined).valid).toBe(false);
     });
 
     test('mapCookiesToEnv maps cookies to uppercase environment keys', () => {
@@ -146,11 +145,11 @@ describe('@kido/gemini-cookie-sync Suite', () => {
       };
       const mapped = mapCookiesToEnv(raw);
 
-      assert.equal(mapped.SECURE_1PSID, 'psid-value');
-      assert.equal(mapped.SECURE_1PSIDTS, 'psidts-value');
-      assert.equal(mapped.SECURE_1PAPISID, 'papisid-value');
-      assert.equal(mapped.SECURE_1PSIDCC, undefined);
-      assert.equal(mapped.unrelated_cookie, undefined);
+      expect(mapped.SECURE_1PSID).toBe('psid-value');
+      expect(mapped.SECURE_1PSIDTS).toBe('psidts-value');
+      expect(mapped.SECURE_1PAPISID).toBe('papisid-value');
+      expect(mapped.SECURE_1PSIDCC).toBeUndefined();
+      expect(mapped.unrelated_cookie).toBeUndefined();
     });
 
     test('syncCookiesToEnvironment updates target env dictionary', () => {
@@ -161,18 +160,18 @@ describe('@kido/gemini-cookie-sync Suite', () => {
       };
 
       const result = syncCookiesToEnvironment(cookies, targetEnv);
-      assert.equal(result.count, 2);
-      assert.ok(result.updatedKeys.includes('SECURE_1PSID'));
-      assert.ok(result.updatedKeys.includes('SECURE_1PSIDCC'));
-      assert.equal(targetEnv.SECURE_1PSID, 'env-psid-test');
-      assert.equal(targetEnv.SECURE_1PSIDCC, 'env-psidcc-test');
+      expect(result.count).toBe(2);
+      expect(result.updatedKeys.includes('SECURE_1PSID')).toBeTruthy();
+      expect(result.updatedKeys.includes('SECURE_1PSIDCC')).toBeTruthy();
+      expect(targetEnv.SECURE_1PSID).toBe('env-psid-test');
+      expect(targetEnv.SECURE_1PSIDCC).toBe('env-psidcc-test');
     });
 
     test('computeCrc32 matches standard IEEE 802.3 CRC-32 test vector', () => {
       // Test vector "123456789" => 0xcbf43926 (3421780262)
       const testBuf = Buffer.from('123456789', 'utf8');
       const crc = computeCrc32(testBuf);
-      assert.equal(crc, 0xcbf43926);
+      expect(crc).toBe(0xcbf43926);
     });
 
     test('createZipBuffer packages entries into valid ZIP format', () => {
@@ -182,27 +181,27 @@ describe('@kido/gemini-cookie-sync Suite', () => {
       ];
 
       const zipBuf = createZipBuffer(entries);
-      assert.ok(Buffer.isBuffer(zipBuf));
-      assert.ok(zipBuf.length > 50);
+      expect(Buffer.isBuffer(zipBuf)).toBeTruthy();
+      expect(zipBuf.length > 50).toBeTruthy();
 
       // Check ZIP Local Header signature PK\x03\x04
-      assert.equal(zipBuf[0], 0x50);
-      assert.equal(zipBuf[1], 0x4b);
-      assert.equal(zipBuf[2], 0x03);
-      assert.equal(zipBuf[3], 0x04);
+      expect(zipBuf[0]).toBe(0x50);
+      expect(zipBuf[1]).toBe(0x4b);
+      expect(zipBuf[2]).toBe(0x03);
+      expect(zipBuf[3]).toBe(0x04);
     });
 
     test('createExtensionZipBuffer packages extension files from disk', () => {
       const extDir = path.resolve(__dirname, 'extension');
-      assert.ok(fs.existsSync(extDir), 'src/extension directory must exist');
+      expect(fs.existsSync(extDir), 'src/extension directory must exist').toBeTruthy();
 
       const zipBuffer = createExtensionZipBuffer(extDir);
-      assert.ok(Buffer.isBuffer(zipBuffer));
-      assert.ok(zipBuffer.length > 1000, 'Zip buffer must contain all extension files');
+      expect(Buffer.isBuffer(zipBuffer)).toBeTruthy();
+      expect(zipBuffer.length > 1000, 'Zip buffer must contain all extension files').toBeTruthy();
 
       // Check ZIP End of Central Directory signature PK\x05\x06 near end of buffer
       const eocdIndex = zipBuffer.lastIndexOf(Buffer.from([0x50, 0x4b, 0x05, 0x06]));
-      assert.ok(eocdIndex > 0, 'Must have valid EOCD marker');
+      expect(eocdIndex > 0, 'Must have valid EOCD marker').toBeTruthy();
     });
 
     test('createHonoCookieSyncMiddleware extracts cookies and sets context without mutating process.env by default', async () => {
@@ -230,9 +229,9 @@ describe('@kido/gemini-cookie-sync Suite', () => {
         nextCalled = true;
       });
 
-      assert.equal(nextCalled, true);
-      assert.deepEqual(store.geminiCookies, { '__Secure-1PSID': 'hono-psid' });
-      assert.strictEqual(process.env.SECURE_1PSID, undefined, 'Default middleware must not mutate global process.env');
+      expect(nextCalled).toBe(true);
+      expect(store.geminiCookies).toEqual({ '__Secure-1PSID': 'hono-psid' });
+      expect(process.env.SECURE_1PSID, 'Default middleware must not mutate global process.env').toBe(undefined);
 
       if (originalEnvValue !== undefined) {
         process.env.SECURE_1PSID = originalEnvValue;
@@ -242,22 +241,22 @@ describe('@kido/gemini-cookie-sync Suite', () => {
 
   describe('Client Helper Functions & Error Detection', () => {
     test('isAuthOrCookieExpiredError identifies HTTP 401 and 403 as auth errors', () => {
-      assert.equal(isAuthOrCookieExpiredError(401), true);
-      assert.equal(isAuthOrCookieExpiredError(403), true);
+      expect(isAuthOrCookieExpiredError(401)).toBe(true);
+      expect(isAuthOrCookieExpiredError(403)).toBe(true);
     });
 
     test('isAuthOrCookieExpiredError detects Vietnamese and English cookie error patterns', () => {
-      assert.equal(isAuthOrCookieExpiredError(500, 'Lỗi cookie hết hạn phiên làm việc'), true);
-      assert.equal(isAuthOrCookieExpiredError(500, { detail: 'SNlM0e token extraction failed' }), true);
-      assert.equal(isAuthOrCookieExpiredError(400, { detail: 'Thiếu cookie __Secure-1PSID từ Extension' }), true);
-      assert.equal(isAuthOrCookieExpiredError(500, { message: 'User unauthenticated' }), true);
-      assert.equal(isAuthOrCookieExpiredError(502, 'Bad Gateway: token expired'), true);
-      assert.equal(isAuthOrCookieExpiredError(500, 'Yêu cầu phải có cookie Google hợp lệ'), true);
+      expect(isAuthOrCookieExpiredError(500, 'Lỗi cookie hết hạn phiên làm việc')).toBe(true);
+      expect(isAuthOrCookieExpiredError(500, { detail: 'SNlM0e token extraction failed' })).toBe(true);
+      expect(isAuthOrCookieExpiredError(400, { detail: 'Thiếu cookie __Secure-1PSID từ Extension' })).toBe(true);
+      expect(isAuthOrCookieExpiredError(500, { message: 'User unauthenticated' })).toBe(true);
+      expect(isAuthOrCookieExpiredError(502, 'Bad Gateway: token expired')).toBe(true);
+      expect(isAuthOrCookieExpiredError(500, 'Yêu cầu phải có cookie Google hợp lệ')).toBe(true);
 
       // Non-cookie errors return false
-      assert.equal(isAuthOrCookieExpiredError(200, 'Success'), false);
-      assert.equal(isAuthOrCookieExpiredError(500, 'Internal Server Error: database connection timeout'), false);
-      assert.equal(isAuthOrCookieExpiredError(404, 'Not Found'), false);
+      expect(isAuthOrCookieExpiredError(200, 'Success')).toBe(false);
+      expect(isAuthOrCookieExpiredError(500, 'Internal Server Error: database connection timeout')).toBe(false);
+      expect(isAuthOrCookieExpiredError(404, 'Not Found')).toBe(false);
     });
 
     describe('Browser Storage & Interceptor in Simulated Environment', () => {
@@ -321,7 +320,7 @@ describe('@kido/gemini-cookie-sync Suite', () => {
       });
 
       test('getStoredCookies, saveStoredCookies, and clearStoredCookies operate correctly', () => {
-        assert.equal(getStoredCookies(), null);
+        expect(getStoredCookies()).toBe(null);
 
         const sample = {
           '__Secure-1PSID': 'storage-psid-abc',
@@ -329,21 +328,21 @@ describe('@kido/gemini-cookie-sync Suite', () => {
         };
 
         saveStoredCookies(sample);
-        assert.deepEqual(getStoredCookies(), sample);
+        expect(getStoredCookies()).toEqual(sample);
 
         clearStoredCookies();
-        assert.equal(getStoredCookies(), null);
+        expect(getStoredCookies()).toBe(null);
       });
 
       test('isExtensionAvailable detects window flag and document dataset', () => {
-        assert.equal(isExtensionAvailable(), false);
+        expect(isExtensionAvailable()).toBe(false);
 
         (globalThis as unknown as { window: { __GEMINI_EXTENSION_INSTALLED__?: boolean } }).window.__GEMINI_EXTENSION_INSTALLED__ = true;
-        assert.equal(isExtensionAvailable(), true);
+        expect(isExtensionAvailable()).toBe(true);
 
         delete (globalThis as unknown as { window: { __GEMINI_EXTENSION_INSTALLED__?: boolean } }).window.__GEMINI_EXTENSION_INSTALLED__;
         (globalThis as unknown as { document: { documentElement: { dataset: Record<string, string> } } }).document.documentElement.dataset.geminiExtensionInstalled = 'true';
-        assert.equal(isExtensionAvailable(), true);
+        expect(isExtensionAvailable()).toBe(true);
       });
 
       test('pingExtension resolves when extension replies', async () => {
@@ -360,9 +359,9 @@ describe('@kido/gemini-cookie-sync Suite', () => {
         });
 
         const result = await pingExtension({ timeoutMs: 500 });
-        assert.equal(result.installed, true);
-        assert.equal(result.version, '1.2.4');
-        assert.equal(getExtensionVersion(), '1.2.4');
+        expect(result.installed).toBe(true);
+        expect(result.version).toBe('1.2.4');
+        expect(getExtensionVersion()).toBe('1.2.4');
       });
 
       test('requestCookieSyncFromExtension resolves with cookies on extension response', async () => {
@@ -393,10 +392,10 @@ describe('@kido/gemini-cookie-sync Suite', () => {
           timeoutMs: 500,
           targetUrl: 'https://staging-app.example.com',
         });
-        assert.deepEqual(synced, mockCookies);
-        assert.deepEqual(getStoredCookies(), mockCookies);
-        assert.equal(isExtensionAvailable(), true);
-        assert.equal(capturedTargetUrl, 'https://staging-app.example.com');
+        expect(synced).toEqual(mockCookies);
+        expect(getStoredCookies()).toEqual(mockCookies);
+        expect(isExtensionAvailable()).toBe(true);
+        expect(capturedTargetUrl).toBe('https://staging-app.example.com');
       });
 
       test('setupFetchInterceptor injects X-Gemini-Cookies header on requests', async () => {
@@ -405,19 +404,24 @@ describe('@kido/gemini-cookie-sync Suite', () => {
         });
 
         let capturedHeaders: Headers | null = null;
-        window.fetch = async (_input: RequestInfo | URL, init?: RequestInit) => {
-          capturedHeaders = new Headers(init?.headers);
-          return new Response(JSON.stringify({ ok: true }), { status: 200 });
-        };
+        window.fetch = Object.assign(
+          async (_input: RequestInfo | URL, init?: RequestInit) => {
+            capturedHeaders = new Headers(init?.headers);
+            return new Response(JSON.stringify({ ok: true }), { status: 200 });
+          },
+          { preconnect: () => {} }
+        );
 
         const teardown = setupFetchInterceptor();
 
         await window.fetch('/api/v1/posts/generate', { method: 'POST' });
 
-        assert.ok(capturedHeaders);
+        expect(capturedHeaders).toBeTruthy();
+        if (!capturedHeaders) throw new Error('Expected capturedHeaders');
         const headerVal = (capturedHeaders as Headers).get(COOKIE_HEADER_NAME);
-        assert.ok(headerVal);
-        assert.deepEqual(extractCookiesFromHeader(headerVal), {
+        expect(headerVal).toBeTruthy();
+        if (!headerVal) throw new Error('Expected X-Gemini-Cookies header');
+        expect(extractCookiesFromHeader(headerVal)).toEqual({
           '__Secure-1PSID': 'interceptor-psid',
         });
 
@@ -450,20 +454,23 @@ describe('@kido/gemini-cookie-sync Suite', () => {
         let attemptCount = 0;
         let lastHeader: string | null = null;
 
-        window.fetch = async (_input: RequestInfo | URL, init?: RequestInit) => {
-          attemptCount++;
-          lastHeader = new Headers(init?.headers).get(COOKIE_HEADER_NAME);
+        window.fetch = Object.assign(
+          async (_input: RequestInfo | URL, init?: RequestInit) => {
+            attemptCount++;
+            lastHeader = new Headers(init?.headers).get(COOKIE_HEADER_NAME);
 
-          if (attemptCount === 1) {
-            return new Response(JSON.stringify({ detail: 'Token expired / Cookie hết hạn' }), {
-              status: 401,
+            if (attemptCount === 1) {
+              return new Response(JSON.stringify({ detail: 'Token expired / Cookie hết hạn' }), {
+                status: 401,
+              });
+            }
+
+            return new Response(JSON.stringify({ status: 'generated_image_success' }), {
+              status: 200,
             });
-          }
-
-          return new Response(JSON.stringify({ status: 'generated_image_success' }), {
-            status: 200,
-          });
-        };
+          },
+          { preconnect: () => {} }
+        );
 
         let syncSuccessCookies: Record<string, string> | null = null;
         const teardown = setupFetchInterceptor({
@@ -474,13 +481,14 @@ describe('@kido/gemini-cookie-sync Suite', () => {
         });
 
         const res = await window.fetch('/api/v1/posts', { method: 'POST' });
-        assert.equal(res.status, 200);
-        assert.equal(attemptCount, 2, 'Should have retried the request after refreshing cookies');
-        assert.deepEqual(syncSuccessCookies, freshCookies);
+        expect(res.status).toBe(200);
+        expect(attemptCount, 'Should have retried the request after refreshing cookies').toBe(2);
+        expect(syncSuccessCookies as Record<string, string> | null).toEqual(freshCookies);
 
         // Header on second attempt should be updated with new cookie
-        assert.ok(lastHeader);
-        assert.deepEqual(extractCookiesFromHeader(lastHeader), freshCookies);
+        expect(lastHeader).toBeTruthy();
+        if (!lastHeader) throw new Error('Expected lastHeader on retry');
+        expect(extractCookiesFromHeader(lastHeader)).toEqual(freshCookies);
 
         teardown();
       });

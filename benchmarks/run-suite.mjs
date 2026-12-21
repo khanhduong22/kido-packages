@@ -1,7 +1,7 @@
-#!/usr/bin/env node
+#!/usr/bin/env bun
 /**
  * @file run-suite.mjs
- * @description Self-contained Node.js Benchmark & Stress Verification Runner
+ * @description Self-contained Bun 1.5 Benchmark & Stress Verification Runner
  *
  * Runs 20,000 high-concurrency operations across 5 core production domains:
  * 1. Infrastructure: Hot-Counter 3-Tier (5,000 ops)
@@ -16,8 +16,6 @@
  * write amplification reduction percentages, and SLA assertion verification gates.
  */
 
-import http from "node:http";
-import os from "node:os";
 import { createBenchmarkServer } from "./server/stress-target-server.ts";
 
 // Format helper
@@ -26,7 +24,6 @@ const padLeft = (str, len) => String(str).padStart(len);
 
 async function runScenarioPool({
   port,
-  agent,
   path,
   method = "GET",
   totalOps,
@@ -37,45 +34,29 @@ async function runScenarioPool({
   let started = 0;
   let finished = 0;
   const latencies = [];
+  const baseUrl = `http://127.0.0.1:${port}${path}`;
   const start = performance.now();
 
-  function makeRequest(vuIndex) {
-    return new Promise((resolve, reject) => {
-      const t0 = performance.now();
-      const reqHeaders = {
-        connection: "keep-alive",
-        "x-vu-id": `vu-${vuIndex}`,
-        ...headers,
-      };
-      if (body) {
-        reqHeaders["content-type"] = "application/json";
-        reqHeaders["content-length"] = Buffer.byteLength(body);
-      }
+  async function makeRequest(vuIndex) {
+    const t0 = performance.now();
+    const reqHeaders = {
+      connection: "keep-alive",
+      "x-vu-id": `vu-${vuIndex}`,
+      ...headers,
+    };
+    if (body) {
+      reqHeaders["content-type"] = "application/json";
+    }
 
-      const req = http.request(
-        {
-          host: "127.0.0.1",
-          port,
-          path,
-          method,
-          headers: reqHeaders,
-          agent,
-        },
-        (res) => {
-          res.resume();
-          res.on("end", () => {
-            const duration = performance.now() - t0;
-            latencies.push(duration);
-            finished++;
-            resolve();
-          });
-        }
-      );
-
-      req.on("error", reject);
-      if (body) req.write(body);
-      req.end();
+    const res = await fetch(baseUrl, {
+      method,
+      headers: reqHeaders,
+      body: body ?? undefined,
     });
+    await res.arrayBuffer();
+    const duration = performance.now() - t0;
+    latencies.push(duration);
+    finished++;
   }
 
   async function worker(vuIndex) {
@@ -116,11 +97,6 @@ async function main() {
   const port = await benchServer.start(0);
   console.log(`✓ Benchmark target server listening on http://127.0.0.1:${port}`);
 
-  const agent = new http.Agent({
-    keepAlive: true,
-    maxSockets: 150,
-  });
-
   const results = {};
   const suiteStartTime = performance.now();
 
@@ -135,7 +111,6 @@ async function main() {
     benchServer.reset();
     results.naiveHotCounter = await runScenarioPool({
       port,
-      agent,
       path: "/naive/hot-counter",
       method: "POST",
       totalOps: 1000,
@@ -148,7 +123,6 @@ async function main() {
     process.stdout.write("  [2/3] Tier-0 SME Micro-Batch Coalescer (2,000 ops)... ");
     results.smeHotCounter = await runScenarioPool({
       port,
-      agent,
       path: "/tier0-sme/hot-counter",
       method: "POST",
       totalOps: 2000,
@@ -161,7 +135,6 @@ async function main() {
     process.stdout.write("  [3/3] Tier-2 Big-Tech 16-Slot Valkey Write-Behind (2,000 ops)... ");
     results.bigtechHotCounter = await runScenarioPool({
       port,
-      agent,
       path: "/tier2-bigtech/hot-counter",
       method: "POST",
       totalOps: 2000,
@@ -183,7 +156,6 @@ async function main() {
     process.stdout.write("  [1/2] 10 x Read Replicas (rho = 0.90, 1,500 ops)... ");
     results.tier1Replica = await runScenarioPool({
       port,
-      agent,
       path: "/tier1/read-replica",
       method: "GET",
       totalOps: 1500,
@@ -195,7 +167,6 @@ async function main() {
     process.stdout.write("  [2/2] 9 x Read Replicas (rho = 1.0 Saturation, 1,500 ops)... ");
     results.naiveReplica = await runScenarioPool({
       port,
-      agent,
       path: "/naive/read-replica",
       method: "GET",
       totalOps: 1500,
@@ -216,7 +187,6 @@ async function main() {
     benchServer.reset();
     results.naiveStampede = await runScenarioPool({
       port,
-      agent,
       path: "/naive/cache-stampede",
       method: "GET",
       totalOps: 1000,
@@ -228,7 +198,6 @@ async function main() {
     process.stdout.write("  [2/2] Tier-2 SingleFlight Request Deduplication (1,000 ops)... ");
     results.singleFlight = await runScenarioPool({
       port,
-      agent,
       path: "/tier2/singleflight-cache",
       method: "GET",
       totalOps: 1000,
@@ -248,7 +217,6 @@ async function main() {
     process.stdout.write("  [1/3] Anti-Spam SimHash Deduplication (1,000 ops)... ");
     results.antiSpam = await runScenarioPool({
       port,
-      agent,
       path: "/benchmark/security/anti-spam",
       method: "POST",
       totalOps: 1000,
@@ -261,7 +229,6 @@ async function main() {
     process.stdout.write("  [2/3] Audit-Trail SHA-256 Hash Chaining (1,000 ops)... ");
     results.auditTrail = await runScenarioPool({
       port,
-      agent,
       path: "/benchmark/security/audit-trail",
       method: "POST",
       totalOps: 1000,
@@ -274,7 +241,6 @@ async function main() {
     process.stdout.write("  [3/3] Tenant-Guard RLS Filter Injection (1,000 ops)... ");
     results.tenantGuard = await runScenarioPool({
       port,
-      agent,
       path: "/benchmark/security/tenant-guard",
       method: "POST",
       totalOps: 1000,
@@ -291,7 +257,6 @@ async function main() {
     process.stdout.write("  [1/2] Wallet-Ledger Double-Entry & WACB (1,500 ops)... ");
     results.walletLedger = await runScenarioPool({
       port,
-      agent,
       path: "/benchmark/fintech/wallet-ledger",
       method: "POST",
       totalOps: 1500,
@@ -303,7 +268,6 @@ async function main() {
     process.stdout.write("  [2/2] Payment-VietQR EMVCo & CRC16 (1,500 ops)... ");
     results.paymentVietqr = await runScenarioPool({
       port,
-      agent,
       path: "/benchmark/fintech/payment-vietqr",
       method: "POST",
       totalOps: 1500,
@@ -320,7 +284,6 @@ async function main() {
     process.stdout.write("  [1/2] Discount-Loyalty Voucher & Tier (1,000 ops)... ");
     results.discountLoyalty = await runScenarioPool({
       port,
-      agent,
       path: "/benchmark/ecommerce/discount-loyalty",
       method: "POST",
       totalOps: 1000,
@@ -332,7 +295,6 @@ async function main() {
     process.stdout.write("  [2/2] Bundle-Pricing Multi-Variant Tier (1,000 ops)... ");
     results.bundlePricing = await runScenarioPool({
       port,
-      agent,
       path: "/benchmark/ecommerce/bundle-pricing",
       method: "POST",
       totalOps: 1000,
@@ -349,7 +311,6 @@ async function main() {
     process.stdout.write("  [1/2] BOM-Inventory Explosion & 2-Opt TSP (1,000 ops)... ");
     results.bomInventory = await runScenarioPool({
       port,
-      agent,
       path: "/benchmark/logistics/bom-inventory",
       method: "POST",
       totalOps: 1000,
@@ -361,7 +322,6 @@ async function main() {
     process.stdout.write("  [2/2] Geocoding Vincenty & Haversine (1,000 ops)... ");
     results.geocodingRouting = await runScenarioPool({
       port,
-      agent,
       path: "/benchmark/logistics/geocoding-routing",
       method: "POST",
       totalOps: 1000,
@@ -374,137 +334,165 @@ async function main() {
     // =========================================================================
     // ASSERTION VERIFICATION GATES (19 GATES TOTAL)
     // =========================================================================
+    const SLA = {
+      smeWriteReductionPct: 99.0,
+      bigtechWriteReductionPct: 99.0,
+      smeP95Ms: 25.0,
+      bigtechP95Ms: 10.0,
+      tier1ReplicaP95Ms: 200.0,
+      naiveReplicaP95MinMs: 300.0,
+      replicaRatioMin: 3.0,
+      naiveStampedeQueries: 1000,
+      singleFlightQueries: 1,
+      singleFlightReductionPct: "99.9%",
+      antiSpamP95Ms: 25.0,
+      auditTrailP95Ms: 15.0,
+      tenantGuardP95Ms: 10.0,
+      walletLedgerP95Ms: 15.0,
+      paymentVietqrP95Ms: 10.0,
+      discountLoyaltyP95Ms: 15.0,
+      bundlePricingP95Ms: 10.0,
+      bomInventoryP95Ms: 35.0,
+      geocodingRoutingP95Ms: 10.0,
+    };
+
+    const formatLatencySla = (p95, limitMs, passIcon = "✅") =>
+      p95 < limitMs
+        ? `${passIcon} SLA < ${limitMs}ms`
+        : `❌ FAIL (${p95}ms >= ${limitMs}ms)`;
+
     const assertions = [
       // Scenario 1: Infrastructure Hot-Counter
       {
         name: "Scenario 1: Tier-0 SME SQL Write Reduction >= 99.0%",
-        passed: parseFloat(results.metricsHot.tier0Sme.writeReductionPercent) >= 99.0,
+        passed: parseFloat(results.metricsHot.tier0Sme.writeReductionPercent) >= SLA.smeWriteReductionPct,
         actual: results.metricsHot.tier0Sme.writeReductionPercent,
-        expected: ">= 99.0%",
+        expected: `>= ${SLA.smeWriteReductionPct.toFixed(1)}%`,
       },
       {
         name: "Scenario 1: Tier-2 Big-Tech SQL Write Reduction >= 99.0%",
-        passed: parseFloat(results.metricsHot.tier2Bigtech.writeReductionPercent) >= 99.0,
+        passed: parseFloat(results.metricsHot.tier2Bigtech.writeReductionPercent) >= SLA.bigtechWriteReductionPct,
         actual: results.metricsHot.tier2Bigtech.writeReductionPercent,
-        expected: ">= 99.0%",
+        expected: `>= ${SLA.bigtechWriteReductionPct.toFixed(1)}%`,
       },
       {
         name: "Scenario 1: Tier-0 SME p95 Latency < 25ms SLA",
-        passed: results.smeHotCounter.p95 < 25.0,
+        passed: results.smeHotCounter.p95 < SLA.smeP95Ms,
         actual: `${results.smeHotCounter.p95}ms`,
-        expected: "< 25.0ms",
+        expected: `< ${SLA.smeP95Ms.toFixed(1)}ms`,
       },
       {
         name: "Scenario 1: Tier-2 Big-Tech p95 Latency < 10ms SLA",
-        passed: results.bigtechHotCounter.p95 < 10.0,
+        passed: results.bigtechHotCounter.p95 < SLA.bigtechP95Ms,
         actual: `${results.bigtechHotCounter.p95}ms`,
-        expected: "< 10.0ms",
+        expected: `< ${SLA.bigtechP95Ms.toFixed(1)}ms`,
       },
 
       // Scenario 2: Infrastructure Read-Replica Little's Law
       {
         name: "Scenario 2: 10 Replicas (rho = 0.90) 3-Query Page Latency p95 < 200ms",
-        passed: results.tier1Replica.p95 < 200.0,
+        passed: results.tier1Replica.p95 < SLA.tier1ReplicaP95Ms,
         actual: `${results.tier1Replica.p95}ms`,
-        expected: "< 200.0ms",
+        expected: `< ${SLA.tier1ReplicaP95Ms.toFixed(1)}ms`,
       },
       {
         name: "Scenario 2: 9 Replicas (rho = 1.0) Queue Blowup Latency >= 300ms",
-        passed: results.naiveReplica.p95 >= 300.0,
+        passed: results.naiveReplica.p95 >= SLA.naiveReplicaP95MinMs,
         actual: `${results.naiveReplica.p95}ms`,
-        expected: ">= 300.0ms",
+        expected: `>= ${SLA.naiveReplicaP95MinMs.toFixed(1)}ms`,
       },
       {
         name: "Scenario 2: Little's Law Latency Ratio (9 Replicas / 10 Replicas) >= 3.0x",
-        passed: results.naiveReplica.p95 / results.tier1Replica.p95 >= 3.0,
+        passed: results.naiveReplica.p95 / results.tier1Replica.p95 >= SLA.replicaRatioMin,
         actual: `${(results.naiveReplica.p95 / results.tier1Replica.p95).toFixed(1)}x`,
-        expected: ">= 3.0x",
+        expected: `>= ${SLA.replicaRatioMin.toFixed(1)}x`,
       },
 
       // Scenario 3: Infrastructure SingleFlight Stampede
       {
         name: "Scenario 3: Naive Cache Stampede Origin DB Queries == 1,000",
-        passed: results.metricsStampede.naive.originDbQueries === 1000,
+        passed: results.metricsStampede.naive.originDbQueries === SLA.naiveStampedeQueries,
         actual: `${results.metricsStampede.naive.originDbQueries} queries`,
-        expected: "1000 queries",
+        expected: `${SLA.naiveStampedeQueries} queries`,
       },
       {
         name: "Scenario 3: SingleFlight Coalesces 1,000 Misses to Exactly 1 Origin DB Query",
-        passed: results.metricsStampede.tier2Singleflight.originDbQueries === 1,
+        passed: results.metricsStampede.tier2Singleflight.originDbQueries === SLA.singleFlightQueries,
         actual: `${results.metricsStampede.tier2Singleflight.originDbQueries} query`,
-        expected: "1 query",
+        expected: `${SLA.singleFlightQueries} query`,
       },
       {
         name: "Scenario 3: SingleFlight Origin Query Reduction Ratio == 99.9%",
-        passed: results.metricsStampede.tier2Singleflight.queryReductionPercent === "99.9%",
+        passed: results.metricsStampede.tier2Singleflight.queryReductionPercent === SLA.singleFlightReductionPct,
         actual: results.metricsStampede.tier2Singleflight.queryReductionPercent,
-        expected: "99.9%",
+        expected: SLA.singleFlightReductionPct,
       },
 
       // Scenario 4: Security Domain Gates
       {
         name: "Scenario 4: Anti-Spam SimHash Deduplication p95 Latency < 25ms SLA",
-        passed: results.antiSpam.p95 < 25.0,
+        passed: results.antiSpam.p95 < SLA.antiSpamP95Ms,
         actual: `${results.antiSpam.p95}ms`,
-        expected: "< 25.0ms",
+        expected: `< ${SLA.antiSpamP95Ms.toFixed(1)}ms`,
       },
       {
         name: "Scenario 4: Audit-Trail SHA-256 Hash Chaining p95 Latency < 15ms SLA",
-        passed: results.auditTrail.p95 < 15.0,
+        passed: results.auditTrail.p95 < SLA.auditTrailP95Ms,
         actual: `${results.auditTrail.p95}ms`,
-        expected: "< 15.0ms",
+        expected: `< ${SLA.auditTrailP95Ms.toFixed(1)}ms`,
       },
       {
         name: "Scenario 4: Tenant-Guard RLS Filter Injection p95 Latency < 10ms SLA",
-        passed: results.tenantGuard.p95 < 10.0,
+        passed: results.tenantGuard.p95 < SLA.tenantGuardP95Ms,
         actual: `${results.tenantGuard.p95}ms`,
-        expected: "< 10.0ms",
+        expected: `< ${SLA.tenantGuardP95Ms.toFixed(1)}ms`,
       },
 
       // Scenario 5: FinTech Domain Gates
       {
         name: "Scenario 5: Wallet-Ledger Double-Entry & WACB p95 Latency < 15ms SLA",
-        passed: results.walletLedger.p95 < 15.0,
+        passed: results.walletLedger.p95 < SLA.walletLedgerP95Ms,
         actual: `${results.walletLedger.p95}ms`,
-        expected: "< 15.0ms",
+        expected: `< ${SLA.walletLedgerP95Ms.toFixed(1)}ms`,
       },
       {
         name: "Scenario 5: Payment-VietQR EMVCo & CRC16 p95 Latency < 10ms SLA",
-        passed: results.paymentVietqr.p95 < 10.0,
+        passed: results.paymentVietqr.p95 < SLA.paymentVietqrP95Ms,
         actual: `${results.paymentVietqr.p95}ms`,
-        expected: "< 10.0ms",
+        expected: `< ${SLA.paymentVietqrP95Ms.toFixed(1)}ms`,
       },
 
       // Scenario 6: E-Commerce Domain Gates
       {
         name: "Scenario 6: Discount-Loyalty Voucher & Tier p95 Latency < 15ms SLA",
-        passed: results.discountLoyalty.p95 < 15.0,
+        passed: results.discountLoyalty.p95 < SLA.discountLoyaltyP95Ms,
         actual: `${results.discountLoyalty.p95}ms`,
-        expected: "< 15.0ms",
+        expected: `< ${SLA.discountLoyaltyP95Ms.toFixed(1)}ms`,
       },
       {
         name: "Scenario 6: Bundle-Pricing Multi-Variant Tier p95 Latency < 10ms SLA",
-        passed: results.bundlePricing.p95 < 10.0,
+        passed: results.bundlePricing.p95 < SLA.bundlePricingP95Ms,
         actual: `${results.bundlePricing.p95}ms`,
-        expected: "< 10.0ms",
+        expected: `< ${SLA.bundlePricingP95Ms.toFixed(1)}ms`,
       },
 
       // Scenario 7: Logistics Domain Gates
       {
         name: "Scenario 7: BOM-Inventory Explosion & 2-Opt TSP p95 Latency < 35ms SLA",
-        passed: results.bomInventory.p95 < 35.0,
+        passed: results.bomInventory.p95 < SLA.bomInventoryP95Ms,
         actual: `${results.bomInventory.p95}ms`,
-        expected: "< 35.0ms",
+        expected: `< ${SLA.bomInventoryP95Ms.toFixed(1)}ms`,
       },
       {
         name: "Scenario 7: Geocoding Vincenty & Haversine p95 Latency < 10ms SLA",
-        passed: results.geocodingRouting.p95 < 10.0,
+        passed: results.geocodingRouting.p95 < SLA.geocodingRoutingP95Ms,
         actual: `${results.geocodingRouting.p95}ms`,
-        expected: "< 10.0ms",
+        expected: `< ${SLA.geocodingRoutingP95Ms.toFixed(1)}ms`,
       },
     ];
 
-    const allPassed = assertions.every((a) => a.passed);
+    const passedCount = assertions.filter((a) => a.passed).length;
+    const allPassed = passedCount === assertions.length;
 
     // =========================================================================
     // MARKDOWN BENCHMARK REPORT
@@ -517,10 +505,10 @@ async function main() {
 # 📊 Empirical Benchmark Report: @kido/* Multi-Domain High-Concurrency Performance Suite
 
 - **Execution Timestamp**: ${new Date().toISOString()}
-- **Node.js Runtime**: ${process.version} (${os.platform()} ${os.arch()})
+- **Runtime**: ${typeof Bun !== "undefined" ? `Bun v${Bun.version}` : `Node.js ${process.version}`} (${process.platform} ${process.arch})
 - **Total Operations Evaluated**: 20,000 operations
 - **Total Suite Execution Time**: ${(totalSuiteDuration / 1000).toFixed(2)} seconds
-- **Suite Status**: ${allPassed ? "✅ ALL 19 GATES PASSED (100% GREEN)" : "❌ SUITE FAILED"}
+- **Suite Status**: ${allPassed ? "✅ ALL 19 GATES PASSED (100% GREEN)" : `❌ SUITE FAILED (${passedCount}/${assertions.length} GATES PASSED)`}
 
 ---
 
@@ -530,8 +518,8 @@ Simulates high-frequency updates on a single hot SKU row (e.g. Flash Sale / View
 | Architecture Tier | Algorithm & Strategy | Total Ops | Throughput | p50 Latency | p95 Latency | p99 Latency | SQL Statements | Write Reduction | SLA Status |
 | :--- | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
 | **Naive Baseline** | Serial Row Tuple Lock | 1,000 | ${results.naiveHotCounter.throughputOpsSec} ops/s | ${results.naiveHotCounter.p50} ms | ${results.naiveHotCounter.p95} ms | ${results.naiveHotCounter.p99} ms | ${results.metricsHot.naive.sqlExecuted} | 0.0% | ⚠️ Lock Queueing |
-| **Tier-0 SME** | MicroBatchCoalescer | 2,000 | ${results.smeHotCounter.throughputOpsSec} ops/s | ${results.smeHotCounter.p50} ms | ${results.smeHotCounter.p95} ms | ${results.smeHotCounter.p99} ms | ${results.metricsHot.tier0Sme.sqlExecuted} | **${results.metricsHot.tier0Sme.writeReductionPercent}** | ✅ SLA < 25ms |
-| **Tier-2 Big-Tech** | 16-Slot Sharded + Valkey Lua | 2,000 | ${results.bigtechHotCounter.throughputOpsSec} ops/s | ${results.bigtechHotCounter.p50} ms | ${results.bigtechHotCounter.p95} ms | ${results.bigtechHotCounter.p99} ms | ${results.metricsHot.tier2Bigtech.sqlExecuted} | **${results.metricsHot.tier2Bigtech.writeReductionPercent}** | 🚀 SLA < 10ms |
+| **Tier-0 SME** | MicroBatchCoalescer | 2,000 | ${results.smeHotCounter.throughputOpsSec} ops/s | ${results.smeHotCounter.p50} ms | ${results.smeHotCounter.p95} ms | ${results.smeHotCounter.p99} ms | ${results.metricsHot.tier0Sme.sqlExecuted} | **${results.metricsHot.tier0Sme.writeReductionPercent}** | ${formatLatencySla(results.smeHotCounter.p95, SLA.smeP95Ms)} |
+| **Tier-2 Big-Tech** | 16-Slot Sharded + Valkey Lua | 2,000 | ${results.bigtechHotCounter.throughputOpsSec} ops/s | ${results.bigtechHotCounter.p50} ms | ${results.bigtechHotCounter.p95} ms | ${results.bigtechHotCounter.p99} ms | ${results.metricsHot.tier2Bigtech.sqlExecuted} | **${results.metricsHot.tier2Bigtech.writeReductionPercent}** | ${formatLatencySla(results.bigtechHotCounter.p95, SLA.bigtechP95Ms, "🚀")} |
 
 ---
 
@@ -540,8 +528,8 @@ Simulates Black Friday page reads executing 3 sequential SQL queries (1,500 page
 
 | Replica Cluster | Utilization (rho) | Total Ops | SQL Queries | Throughput | p50 Latency | p95 Latency | p99 Latency | Queuing Factor | SLA (< 200ms) |
 | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
-| **10 x Replicas (Tier-1)** | **rho = 0.90 (10% headroom)** | 1,500 | 4,500 | ${results.tier1Replica.throughputOpsSec} ops/s | **${results.tier1Replica.p50} ms** | **${results.tier1Replica.p95} ms** | **${results.tier1Replica.p99} ms** | 9.0x (bounded) | ✅ **PASS (p95 < 200ms)** |
-| **9 x Replicas (Naive)** | **rho = 1.00 (Saturation Trap)** | 1,500 | 4,500 | ${results.naiveReplica.throughputOpsSec} ops/s | **${results.naiveReplica.p50} ms** | **${results.naiveReplica.p95} ms** | **${results.naiveReplica.p99} ms** | Diverges (1/(1-rho)) | ❌ **BLOWUP (${(results.naiveReplica.p95 / results.tier1Replica.p95).toFixed(1)}x slower)** |
+| **10 x Replicas (Tier-1)** | **rho = 0.90 (10% headroom)** | 1,500 | 4,500 | ${results.tier1Replica.throughputOpsSec} ops/s | **${results.tier1Replica.p50} ms** | **${results.tier1Replica.p95} ms** | **${results.tier1Replica.p99} ms** | 9.0x (bounded) | ${results.tier1Replica.p95 < SLA.tier1ReplicaP95Ms ? `✅ **PASS (p95 < ${SLA.tier1ReplicaP95Ms}ms)**` : `❌ **FAIL (${results.tier1Replica.p95}ms >= ${SLA.tier1ReplicaP95Ms}ms)**`} |
+| **9 x Replicas (Naive)** | **rho = 1.00 (Saturation Trap)** | 1,500 | 4,500 | ${results.naiveReplica.throughputOpsSec} ops/s | **${results.naiveReplica.p50} ms** | **${results.naiveReplica.p95} ms** | **${results.naiveReplica.p99} ms** | Diverges (1/(1-rho)) | ${results.naiveReplica.p95 >= SLA.naiveReplicaP95MinMs ? `❌ **BLOWUP (${(results.naiveReplica.p95 / results.tier1Replica.p95).toFixed(1)}x slower)**` : `⚠️ **BELOW EXPECTED (${results.naiveReplica.p95}ms < ${SLA.naiveReplicaP95MinMs}ms)**`} |
 
 ---
 
@@ -551,7 +539,7 @@ Simulates 1,000 concurrent requests hitting an expired Black Friday deal key sim
 | Strategy | Total Requests | Origin DB Queries | Collapsed In-Flight | p50 Latency | p95 Latency | Query Reduction % | DB Impact |
 | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :--- |
 | **Naive Stampede** | 1,000 | ${results.metricsStampede.naive.originDbQueries} | 0 | ${results.naiveStampede.p50} ms | ${results.naiveStampede.p95} ms | 0.0% | ❌ 1,000x DB connection spike |
-| **Tier-2 SingleFlight** | 1,000 | **${results.metricsStampede.tier2Singleflight.originDbQueries}** | **${results.metricsStampede.tier2Singleflight.collapsedRequests}** | **${results.singleFlight.p50} ms** | **${results.singleFlight.p95} ms** | **${results.metricsStampede.tier2Singleflight.queryReductionPercent}** | 🛡️ **99.9% DB Load Shield** |
+| **Tier-2 SingleFlight** | 1,000 | **${results.metricsStampede.tier2Singleflight.originDbQueries}** | **${results.metricsStampede.tier2Singleflight.collapsedRequests}** | **${results.singleFlight.p50} ms** | **${results.singleFlight.p95} ms** | **${results.metricsStampede.tier2Singleflight.queryReductionPercent}** | ${results.metricsStampede.tier2Singleflight.originDbQueries === SLA.singleFlightQueries && results.metricsStampede.tier2Singleflight.queryReductionPercent === SLA.singleFlightReductionPct ? "🛡️ **99.9% DB Load Shield**" : `❌ **FAIL (${results.metricsStampede.tier2Singleflight.originDbQueries} queries, ${results.metricsStampede.tier2Singleflight.queryReductionPercent})**`} |
 
 ---
 
@@ -560,9 +548,9 @@ Stress-tests high-throughput anti-abuse, cryptographic auditing, and tenant isol
 
 | Package | Operation & Algorithm | Total Ops | Concurrency | Throughput | p50 Latency | p95 Latency | p99 Latency | SLA Status |
 | :--- | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
-| **@kido/anti-spam** | 64-bit SimHash Deduplication | 1,000 | 100 VUs | ${results.antiSpam.throughputOpsSec} ops/s | ${results.antiSpam.p50} ms | ${results.antiSpam.p95} ms | ${results.antiSpam.p99} ms | ✅ SLA < 15ms |
-| **@kido/audit-trail** | SHA-256 Hash Chain Block Signing | 1,000 | 100 VUs | ${results.auditTrail.throughputOpsSec} ops/s | ${results.auditTrail.p50} ms | ${results.auditTrail.p95} ms | ${results.auditTrail.p99} ms | ✅ SLA < 15ms |
-| **@kido/tenant-guard** | Multi-Tenant RLS Query Injection | 1,000 | 100 VUs | ${results.tenantGuard.throughputOpsSec} ops/s | ${results.tenantGuard.p50} ms | ${results.tenantGuard.p95} ms | ${results.tenantGuard.p99} ms | ✅ SLA < 10ms |
+| **@kido/anti-spam** | 64-bit SimHash Deduplication | 1,000 | 100 VUs | ${results.antiSpam.throughputOpsSec} ops/s | ${results.antiSpam.p50} ms | ${results.antiSpam.p95} ms | ${results.antiSpam.p99} ms | ${formatLatencySla(results.antiSpam.p95, SLA.antiSpamP95Ms)} |
+| **@kido/audit-trail** | SHA-256 Hash Chain Block Signing | 1,000 | 100 VUs | ${results.auditTrail.throughputOpsSec} ops/s | ${results.auditTrail.p50} ms | ${results.auditTrail.p95} ms | ${results.auditTrail.p99} ms | ${formatLatencySla(results.auditTrail.p95, SLA.auditTrailP95Ms)} |
+| **@kido/tenant-guard** | Multi-Tenant RLS Query Injection | 1,000 | 100 VUs | ${results.tenantGuard.throughputOpsSec} ops/s | ${results.tenantGuard.p50} ms | ${results.tenantGuard.p95} ms | ${results.tenantGuard.p99} ms | ${formatLatencySla(results.tenantGuard.p95, SLA.tenantGuardP95Ms)} |
 
 ---
 
@@ -571,8 +559,8 @@ Stress-tests double-entry immutable accounting and instant banking QR code gener
 
 | Package | Operation & Algorithm | Total Ops | Concurrency | Throughput | p50 Latency | p95 Latency | p99 Latency | SLA Status |
 | :--- | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
-| **@kido/wallet-ledger** | Double-Entry Escrow & WACB Portfolio | 1,500 | 100 VUs | ${results.walletLedger.throughputOpsSec} ops/s | ${results.walletLedger.p50} ms | ${results.walletLedger.p95} ms | ${results.walletLedger.p99} ms | ✅ SLA < 15ms |
-| **@kido/payment-vietqr** | EMVCo NAPAS 247 Payload & CRC16 | 1,500 | 100 VUs | ${results.paymentVietqr.throughputOpsSec} ops/s | ${results.paymentVietqr.p50} ms | ${results.paymentVietqr.p95} ms | ${results.paymentVietqr.p99} ms | ✅ SLA < 10ms |
+| **@kido/wallet-ledger** | Double-Entry Escrow & WACB Portfolio | 1,500 | 100 VUs | ${results.walletLedger.throughputOpsSec} ops/s | ${results.walletLedger.p50} ms | ${results.walletLedger.p95} ms | ${results.walletLedger.p99} ms | ${formatLatencySla(results.walletLedger.p95, SLA.walletLedgerP95Ms)} |
+| **@kido/payment-vietqr** | EMVCo NAPAS 247 Payload & CRC16 | 1,500 | 100 VUs | ${results.paymentVietqr.throughputOpsSec} ops/s | ${results.paymentVietqr.p50} ms | ${results.paymentVietqr.p95} ms | ${results.paymentVietqr.p99} ms | ${formatLatencySla(results.paymentVietqr.p95, SLA.paymentVietqrP95Ms)} |
 
 ---
 
@@ -581,8 +569,8 @@ Stress-tests dynamic voucher rule matching, cart goal progress, and multi-varian
 
 | Package | Operation & Algorithm | Total Ops | Concurrency | Throughput | p50 Latency | p95 Latency | p99 Latency | SLA Status |
 | :--- | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
-| **@kido/discount-loyalty** | Dynamic Voucher Calculation & Tier | 1,000 | 100 VUs | ${results.discountLoyalty.throughputOpsSec} ops/s | ${results.discountLoyalty.p50} ms | ${results.discountLoyalty.p95} ms | ${results.discountLoyalty.p99} ms | ✅ SLA < 15ms |
-| **@kido/bundle-pricing** | Multi-Variant Tiered Bundle Engine | 1,000 | 100 VUs | ${results.bundlePricing.throughputOpsSec} ops/s | ${results.bundlePricing.p50} ms | ${results.bundlePricing.p95} ms | ${results.bundlePricing.p99} ms | ✅ SLA < 10ms |
+| **@kido/discount-loyalty** | Dynamic Voucher Calculation & Tier | 1,000 | 100 VUs | ${results.discountLoyalty.throughputOpsSec} ops/s | ${results.discountLoyalty.p50} ms | ${results.discountLoyalty.p95} ms | ${results.discountLoyalty.p99} ms | ${formatLatencySla(results.discountLoyalty.p95, SLA.discountLoyaltyP95Ms)} |
+| **@kido/bundle-pricing** | Multi-Variant Tiered Bundle Engine | 1,000 | 100 VUs | ${results.bundlePricing.throughputOpsSec} ops/s | ${results.bundlePricing.p50} ms | ${results.bundlePricing.p95} ms | ${results.bundlePricing.p99} ms | ${formatLatencySla(results.bundlePricing.p95, SLA.bundlePricingP95Ms)} |
 
 ---
 
@@ -591,12 +579,12 @@ Stress-tests recipe BOM explosion, WMS 2-Opt TSP warehouse picking, and high-pre
 
 | Package | Operation & Algorithm | Total Ops | Concurrency | Throughput | p50 Latency | p95 Latency | p99 Latency | SLA Status |
 | :--- | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
-| **@kido/bom-inventory** | Multi-Level BOM Explosion & 2-Opt TSP | 1,000 | 100 VUs | ${results.bomInventory.throughputOpsSec} ops/s | ${results.bomInventory.p50} ms | ${results.bomInventory.p95} ms | ${results.bomInventory.p99} ms | ✅ SLA < 20ms |
-| **@kido/geocoding-routing** | Vincenty Ellipsoid & Haversine Matrix | 1,000 | 100 VUs | ${results.geocodingRouting.throughputOpsSec} ops/s | ${results.geocodingRouting.p50} ms | ${results.geocodingRouting.p95} ms | ${results.geocodingRouting.p99} ms | ✅ SLA < 10ms |
+| **@kido/bom-inventory** | Multi-Level BOM Explosion & 2-Opt TSP | 1,000 | 100 VUs | ${results.bomInventory.throughputOpsSec} ops/s | ${results.bomInventory.p50} ms | ${results.bomInventory.p95} ms | ${results.bomInventory.p99} ms | ${formatLatencySla(results.bomInventory.p95, SLA.bomInventoryP95Ms)} |
+| **@kido/geocoding-routing** | Vincenty Ellipsoid & Haversine Matrix | 1,000 | 100 VUs | ${results.geocodingRouting.throughputOpsSec} ops/s | ${results.geocodingRouting.p50} ms | ${results.geocodingRouting.p95} ms | ${results.geocodingRouting.p99} ms | ${formatLatencySla(results.geocodingRouting.p95, SLA.geocodingRoutingP95Ms)} |
 
 ---
 
-## 🛡️ Complete Verification Gate Results (19 / 19 Checks)
+## 🛡️ Complete Verification Gate Results (${passedCount} / ${assertions.length} Checks)
 
 | # | Gate & Verification Criterion | Target SLA | Measured Value | Result |
 | :---: | :--- | :---: | :---: | :---: |
@@ -617,7 +605,6 @@ ${assertions
 
     console.log("\n🎉 All 19 high-concurrency benchmarks and SLA gates PASSED 100%!");
   } finally {
-    agent.destroy();
     await benchServer.stop();
   }
 }

@@ -60,8 +60,8 @@ export const CdcChangeEventSchema = z.object({
   table: z.string().min(1),
   op: CdcOperationSchema,
   primaryKey: z.string().min(1),
-  before: z.record(z.unknown()).nullable().optional(),
-  after: z.record(z.unknown()).nullable().optional(),
+  before: z.record(z.string(), z.unknown()).nullable().optional(),
+  after: z.record(z.string(), z.unknown()).nullable().optional(),
 });
 
 /**
@@ -87,8 +87,8 @@ export interface DebeziumEnvelope<T = Record<string, unknown>> {
 }
 
 export const DebeziumEnvelopeSchema = z.object({
-  before: z.record(z.unknown()).nullable(),
-  after: z.record(z.unknown()).nullable(),
+  before: z.record(z.string(), z.unknown()).nullable(),
+  after: z.record(z.string(), z.unknown()).nullable(),
   op: CdcOperationSchema,
   ts_ms: z.number().int().nonnegative(),
   source: z.object({

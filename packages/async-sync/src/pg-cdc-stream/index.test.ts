@@ -12,8 +12,7 @@
  * 8. GonnaCrash Level 23 CDC Metrics Modeling
  */
 
-import assert from 'node:assert/strict';
-import { describe, it } from 'node:test';
+import { describe, it, expect } from 'bun:test';
 import {
   CdcChangeEventSchema,
   CdcOperationSchema,
@@ -40,11 +39,11 @@ import {
 describe('@kido/async-sync — pg-cdc-stream (3-Tier PostgreSQL CDC Stream & Debezium Sink)', () => {
   describe('1. Types & Schemas Validation', () => {
     it('validates standard CDC operations (c, u, d, r)', () => {
-      assert.equal(CdcOperationSchema.parse('c'), 'c');
-      assert.equal(CdcOperationSchema.parse('u'), 'u');
-      assert.equal(CdcOperationSchema.parse('d'), 'd');
-      assert.equal(CdcOperationSchema.parse('r'), 'r');
-      assert.throws(() => CdcOperationSchema.parse('x'));
+      expect(CdcOperationSchema.parse('c')).toBe('c');
+      expect(CdcOperationSchema.parse('u')).toBe('u');
+      expect(CdcOperationSchema.parse('d')).toBe('d');
+      expect(CdcOperationSchema.parse('r')).toBe('r');
+      expect(() => CdcOperationSchema.parse('x')).toThrow();
     });
 
     it('validates CdcChangeEventSchema and DebeziumEnvelopeSchema', () => {
@@ -58,7 +57,7 @@ describe('@kido/async-sync — pg-cdc-stream (3-Tier PostgreSQL CDC Stream & Deb
         before: { id: 101, price: 50 },
         after: { id: 101, price: 65 },
       };
-      assert.doesNotThrow(() => CdcChangeEventSchema.parse(validEvent));
+      expect(() => CdcChangeEventSchema.parse(validEvent)).not.toThrow();
 
       const validDebezium: DebeziumEnvelope = {
         before: { id: 101, price: 50 },
@@ -75,53 +74,53 @@ describe('@kido/async-sync — pg-cdc-stream (3-Tier PostgreSQL CDC Stream & Deb
           lsn: '0/16B3748',
         },
       };
-      assert.doesNotThrow(() => DebeziumEnvelopeSchema.parse(validDebezium));
+      expect(() => DebeziumEnvelopeSchema.parse(validDebezium)).not.toThrow();
     });
   });
 
   describe('2. LSN Math & Idempotent Watermark Tracker', () => {
     it('parseLsnToBigInt & formatBigIntToPgLsn handles hex, bigint, decimal, and numbers', () => {
-      assert.equal(parseLsnToBigInt(0n), 0n);
-      assert.equal(parseLsnToBigInt('0/0'), 0n);
-      assert.equal(parseLsnToBigInt('0/16B3748'), 0x16b3748n);
-      assert.equal(parseLsnToBigInt('1/00000000'), 0x100000000n);
-      assert.equal(parseLsnToBigInt(23803720), 23803720n);
-      assert.equal(parseLsnToBigInt('23803720'), 23803720n);
+      expect(parseLsnToBigInt(0n)).toBe(0n);
+      expect(parseLsnToBigInt('0/0')).toBe(0n);
+      expect(parseLsnToBigInt('0/16B3748')).toBe(0x16b3748n);
+      expect(parseLsnToBigInt('1/00000000')).toBe(0x100000000n);
+      expect(parseLsnToBigInt(23803720)).toBe(23803720n);
+      expect(parseLsnToBigInt('23803720')).toBe(23803720n);
 
-      assert.equal(formatBigIntToPgLsn(0n), '0/00000000');
-      assert.equal(formatBigIntToPgLsn(0x16b3748n), '0/016B3748');
-      assert.equal(formatBigIntToPgLsn(0x100000000n), '1/00000000');
+      expect(formatBigIntToPgLsn(0n)).toBe('0/00000000');
+      expect(formatBigIntToPgLsn(0x16b3748n)).toBe('0/016B3748');
+      expect(formatBigIntToPgLsn(0x100000000n)).toBe('1/00000000');
 
-      assert.throws(() => parseLsnToBigInt(''));
-      assert.throws(() => parseLsnToBigInt('invalid_lsn'));
-      assert.throws(() => formatBigIntToPgLsn(-1n));
+      expect(() => parseLsnToBigInt('')).toThrow();
+      expect(() => parseLsnToBigInt('invalid_lsn')).toThrow();
+      expect(() => formatBigIntToPgLsn(-1n)).toThrow();
     });
 
     it('IdempotentLsnTracker: records watermarks and detects stale replayed WAL events', () => {
       const tracker = new IdempotentLsnTracker();
       const entityKey = 'public.products:101';
 
-      assert.equal(tracker.isStale(entityKey, '0/1000'), false);
+      expect(tracker.isStale(entityKey, '0/1000')).toBe(false);
       tracker.setWatermark(entityKey, '0/2000');
-      assert.equal(tracker.getWatermark(entityKey), parseLsnToBigInt('0/2000'));
+      expect(tracker.getWatermark(entityKey)).toBe(parseLsnToBigInt('0/2000'));
 
       // Older or equal events are stale
-      assert.equal(tracker.isStale(entityKey, '0/1000'), true);
-      assert.equal(tracker.isStale(entityKey, '0/2000'), true);
+      expect(tracker.isStale(entityKey, '0/1000')).toBe(true);
+      expect(tracker.isStale(entityKey, '0/2000')).toBe(true);
       // Newer events are not stale
-      assert.equal(tracker.isStale(entityKey, '0/2001'), false);
+      expect(tracker.isStale(entityKey, '0/2001')).toBe(false);
 
       // Global watermark test
       tracker.setGlobalWatermark('0/1500');
-      assert.equal(tracker.isStale('public.orders:999', '0/1400'), true);
-      assert.equal(tracker.isStale('public.orders:999', '0/1600'), false);
+      expect(tracker.isStale('public.orders:999', '0/1400')).toBe(true);
+      expect(tracker.isStale('public.orders:999', '0/1600')).toBe(false);
 
       // Snapshot round-trip
       const snap = tracker.toSnapshot();
-      assert.ok(snap[entityKey]);
+      expect(snap[entityKey]).toBeTruthy();
       const restored = new IdempotentLsnTracker(snap);
-      assert.equal(restored.isStale(entityKey, '0/2000'), true);
-      assert.equal(restored.isStale(entityKey, '0/2001'), false);
+      expect(restored.isStale(entityKey, '0/2000')).toBe(true);
+      expect(restored.isStale(entityKey, '0/2001')).toBe(false);
     });
   });
 
@@ -161,12 +160,12 @@ describe('@kido/async-sync — pg-cdc-stream (3-Tier PostgreSQL CDC Stream & Deb
       ];
 
       const coalesced = coalesceCdcBatch(events);
-      assert.equal(coalesced.length, 1);
-      assert.equal(coalesced[0].primaryKey, '101');
-      assert.equal(coalesced[0].op, 'u');
-      assert.equal(coalesced[0].lsn, '0/1100');
-      assert.deepEqual(coalesced[0].before, { price: 50 });
-      assert.deepEqual(coalesced[0].after, { price: 60 });
+      expect(coalesced.length).toBe(1);
+      expect(coalesced[0].primaryKey).toBe('101');
+      expect(coalesced[0].op).toBe('u');
+      expect(coalesced[0].lsn).toBe('0/1100');
+      expect(coalesced[0].before).toEqual({ price: 50 });
+      expect(coalesced[0].after).toEqual({ price: 60 });
     });
 
     it('net transition: INSERT followed by UPDATE results in INSERT with latest after payload', () => {
@@ -194,10 +193,10 @@ describe('@kido/async-sync — pg-cdc-stream (3-Tier PostgreSQL CDC Stream & Deb
       ];
 
       const coalesced = coalesceCdcBatch(events);
-      assert.equal(coalesced.length, 1);
-      assert.equal(coalesced[0].op, 'c'); // Preserved as INSERT!
-      assert.equal(coalesced[0].lsn, '0/2050');
-      assert.deepEqual(coalesced[0].after, { id: 202, title: 'Item 202 Refurbished', price: 90 });
+      expect(coalesced.length).toBe(1);
+      expect(coalesced[0].op).toBe('c'); // Preserved as INSERT!
+      expect(coalesced[0].lsn).toBe('0/2050');
+      expect(coalesced[0].after).toEqual({ id: 202, title: 'Item 202 Refurbished', price: 90 });
     });
 
     it('net transition: INSERT followed by DELETE within same batch is treated as net no-op', () => {
@@ -226,13 +225,13 @@ describe('@kido/async-sync — pg-cdc-stream (3-Tier PostgreSQL CDC Stream & Deb
 
       // Default: dropped as net no-op
       const noOpResult = coalesceCdcBatch(events);
-      assert.equal(noOpResult.length, 0);
+      expect(noOpResult.length).toBe(0);
 
       // With emitDeletedForNetNoOp = true
       const deleteResult = coalesceCdcBatch(events, { emitDeletedForNetNoOp: true });
-      assert.equal(deleteResult.length, 1);
-      assert.equal(deleteResult[0].op, 'd');
-      assert.equal(deleteResult[0].lsn, '0/3050');
+      expect(deleteResult.length).toBe(1);
+      expect(deleteResult[0].op).toBe('d');
+      expect(deleteResult[0].lsn).toBe('0/3050');
     });
 
     it('net transition: UPDATE followed by DELETE results in DELETE', () => {
@@ -260,10 +259,10 @@ describe('@kido/async-sync — pg-cdc-stream (3-Tier PostgreSQL CDC Stream & Deb
       ];
 
       const coalesced = coalesceCdcBatch(events);
-      assert.equal(coalesced.length, 1);
-      assert.equal(coalesced[0].op, 'd');
-      assert.equal(coalesced[0].lsn, '0/4050');
-      assert.equal(coalesced[0].after, null);
+      expect(coalesced.length).toBe(1);
+      expect(coalesced[0].op).toBe('d');
+      expect(coalesced[0].lsn).toBe('0/4050');
+      expect(coalesced[0].after).toBe(null);
     });
 
     it('filters out stale events below watermark or lastAppliedLsn', () => {
@@ -297,11 +296,11 @@ describe('@kido/async-sync — pg-cdc-stream (3-Tier PostgreSQL CDC Stream & Deb
         onDropStaleEvent: (ev) => dropped.push(ev),
       });
 
-      assert.equal(dropped.length, 1);
-      assert.equal(dropped[0].lsn, '0/4900');
-      assert.equal(coalesced.length, 1);
-      assert.equal(coalesced[0].lsn, '0/5100');
-      assert.deepEqual(coalesced[0].after, { price: 55 });
+      expect(dropped.length).toBe(1);
+      expect(dropped[0].lsn).toBe('0/4900');
+      expect(coalesced.length).toBe(1);
+      expect(coalesced[0].lsn).toBe('0/5100');
+      expect(coalesced[0].after).toEqual({ price: 55 });
     });
   });
 
@@ -314,10 +313,10 @@ describe('@kido/async-sync — pg-cdc-stream (3-Tier PostgreSQL CDC Stream & Deb
         slotName: 'search_cdc_slot',
       });
 
-      assert.equal(report.status, 'healthy');
-      assert.equal(report.shouldDropSlotToSaveDatabase, false);
-      assert.equal(report.remediationSql, null);
-      assert.ok(report.retainedWalBytes > 0);
+      expect(report.status).toBe('healthy');
+      expect(report.shouldDropSlotToSaveDatabase).toBe(false);
+      expect(report.remediationSql).toBe(null);
+      expect(report.retainedWalBytes > 0).toBeTruthy();
     });
 
     it('evaluateCdcSlotDiskSafety: warns when usage ratio crosses 70% threshold', () => {
@@ -330,10 +329,10 @@ describe('@kido/async-sync — pg-cdc-stream (3-Tier PostgreSQL CDC Stream & Deb
         slotName: 'search_cdc_slot',
       });
 
-      assert.equal(report.status, 'warning');
-      assert.equal(report.shouldDropSlotToSaveDatabase, false);
-      assert.equal(report.remediationSql, null);
-      assert.ok(report.issues.length > 0);
+      expect(report.status).toBe('warning');
+      expect(report.shouldDropSlotToSaveDatabase).toBe(false);
+      expect(report.remediationSql).toBe(null);
+      expect(report.issues.length > 0).toBeTruthy();
     });
 
     it('evaluateCdcSlotDiskSafety: trips breaker and generates DROP slot SQL on critical threshold', () => {
@@ -346,10 +345,10 @@ describe('@kido/async-sync — pg-cdc-stream (3-Tier PostgreSQL CDC Stream & Deb
         slotName: 'search_cdc_slot',
       });
 
-      assert.equal(report.status, 'critical_trip_breaker');
-      assert.equal(report.shouldDropSlotToSaveDatabase, true);
-      assert.equal(report.remediationSql, `SELECT pg_drop_replication_slot('search_cdc_slot');`);
-      assert.ok(report.issues.some((i) => i.includes('exceeds critical threshold')));
+      expect(report.status).toBe('critical_trip_breaker');
+      expect(report.shouldDropSlotToSaveDatabase).toBe(true);
+      expect(report.remediationSql).toBe(`SELECT pg_drop_replication_slot('search_cdc_slot');`);
+      expect(report.issues.some((i) => i.includes('exceeds critical threshold'))).toBeTruthy();
     });
 
     it('evaluateCdcSlotDiskSafety: trips breaker when maxRetainedWalBytes ceiling is breached', () => {
@@ -361,32 +360,20 @@ describe('@kido/async-sync — pg-cdc-stream (3-Tier PostgreSQL CDC Stream & Deb
         slotName: 'search_cdc_slot',
       });
 
-      assert.equal(report.status, 'critical_trip_breaker');
-      assert.equal(report.shouldDropSlotToSaveDatabase, true);
-      assert.equal(report.remediationSql, `SELECT pg_drop_replication_slot('search_cdc_slot');`);
+      expect(report.status).toBe('critical_trip_breaker');
+      expect(report.shouldDropSlotToSaveDatabase).toBe(true);
+      expect(report.remediationSql).toBe(`SELECT pg_drop_replication_slot('search_cdc_slot');`);
     });
 
     it('safe SQL builders generate valid SQL and prevent SQL injection', () => {
-      assert.equal(
-        buildCreateLogicalSlotSql('search_slot', 'wal2json'),
-        `SELECT pg_create_logical_replication_slot('search_slot', 'wal2json');`,
-      );
-      assert.equal(
-        buildPeekLogicalSlotChangesSql('search_slot', 250),
-        `SELECT lsn, xid, data FROM pg_logical_slot_peek_changes('search_slot', NULL, 250);`,
-      );
-      assert.equal(
-        buildConfirmLogicalSlotFlushSql('search_slot', '0/16B3748'),
-        `SELECT lsn, xid, data FROM pg_logical_slot_get_changes('search_slot', '0/16B3748', NULL);`,
-      );
-      assert.equal(
-        buildDropReplicationSlotSql('search_slot'),
-        `SELECT pg_drop_replication_slot('search_slot');`,
-      );
+      expect(buildCreateLogicalSlotSql('search_slot', 'wal2json')).toBe(`SELECT pg_create_logical_replication_slot('search_slot', 'wal2json');`);
+      expect(buildPeekLogicalSlotChangesSql('search_slot', 250)).toBe(`SELECT lsn, xid, data FROM pg_logical_slot_peek_changes('search_slot', NULL, 250);`);
+      expect(buildConfirmLogicalSlotFlushSql('search_slot', '0/16B3748')).toBe(`SELECT lsn, xid, data FROM pg_logical_slot_get_changes('search_slot', '0/16B3748', NULL);`);
+      expect(buildDropReplicationSlotSql('search_slot')).toBe(`SELECT pg_drop_replication_slot('search_slot');`);
 
       // Injection rejection
-      assert.throws(() => buildCreateLogicalSlotSql('slot; DROP TABLE users;--'));
-      assert.throws(() => buildConfirmLogicalSlotFlushSql('slot', '0/1; DROP TABLE users;--'));
+      expect(() => buildCreateLogicalSlotSql('slot; DROP TABLE users;--')).toThrow();
+      expect(() => buildConfirmLogicalSlotFlushSql('slot', '0/1; DROP TABLE users;--')).toThrow();
     });
   });
 
@@ -397,12 +384,12 @@ describe('@kido/async-sync — pg-cdc-stream (3-Tier PostgreSQL CDC Stream & Deb
         primaryKeyCol: 'id',
       });
 
-      assert.ok(ddl.includes('CREATE TABLE IF NOT EXISTS public.cdc_outbox'));
-      assert.ok(ddl.includes('PERFORM pg_notify'));
-      assert.ok(ddl.includes('CREATE TRIGGER trg_products_cdc_outbox'));
+      expect(ddl.includes('CREATE TABLE IF NOT EXISTS public.cdc_outbox')).toBeTruthy();
+      expect(ddl.includes('PERFORM pg_notify')).toBeTruthy();
+      expect(ddl.includes('CREATE TRIGGER trg_products_cdc_outbox')).toBeTruthy();
 
       const catchUpSql = Tier0TriggerNotifyOutboxCdc.buildCatchUpQuerySql();
-      assert.ok(catchUpSql.includes('WHERE seq_id > $1 ORDER BY seq_id ASC LIMIT $2'));
+      expect(catchUpSql.includes('WHERE seq_id > $1 ORDER BY seq_id ASC LIMIT $2')).toBeTruthy();
 
       const row = {
         seq_id: 1234,
@@ -416,10 +403,10 @@ describe('@kido/async-sync — pg-cdc-stream (3-Tier PostgreSQL CDC Stream & Deb
         created_at: new Date('2026-11-11T00:00:00Z'),
       };
       const parsed = Tier0TriggerNotifyOutboxCdc.parseOutboxRowToEvent(row);
-      assert.equal(parsed.op, 'u');
-      assert.equal(parsed.primaryKey, '101');
-      assert.equal(parsed.txId, 9999);
-      assert.deepEqual(parsed.after, { price: 75 });
+      expect(parsed.op).toBe('u');
+      expect(parsed.primaryKey).toBe('101');
+      expect(parsed.txId).toBe(9999);
+      expect(parsed.after).toEqual({ price: 75 });
     });
   });
 
@@ -498,28 +485,28 @@ describe('@kido/async-sync — pg-cdc-stream (3-Tier PostgreSQL CDC Stream & Deb
 
       const res = await poller.pollAndDispatch();
 
-      assert.equal(res.peekedCount, 3);
-      assert.equal(res.coalescedCount, 2); // product 101 coalesced into 1, product 202 is 1
-      assert.equal(res.upsertedCount, 2);
-      assert.equal(res.flushedLsn, '0/1100');
+      expect(res.peekedCount).toBe(3);
+      expect(res.coalescedCount).toBe(2); // product 101 coalesced into 1, product 202 is 1
+      expect(res.upsertedCount).toBe(2);
+      expect(res.flushedLsn).toBe('0/1100');
 
       // Verify search index received latest coalesced price
-      assert.deepEqual(searchSink.docs.get('101'), { id: 101, price: 60 });
-      assert.deepEqual(searchSink.docs.get('202'), { id: 202, price: 100 });
+      expect(searchSink.docs.get('101')).toEqual({ id: 101, price: 60 });
+      expect(searchSink.docs.get('202')).toEqual({ id: 202, price: 100 });
 
       // Verify cache invalidation keys were generated
-      assert.ok(cacheSink.invalidatedKeys.includes('cache:products:101'));
-      assert.ok(cacheSink.invalidatedKeys.includes('cache:products:202'));
+      expect(cacheSink.invalidatedKeys.includes('cache:products:101')).toBeTruthy();
+      expect(cacheSink.invalidatedKeys.includes('cache:products:202')).toBeTruthy();
 
       // Verify Two-Phase Peek-then-Ack SQL sequence: peek first, get_changes (flush) after
-      assert.ok(executedSqls[0].includes('pg_logical_slot_peek_changes'));
-      assert.ok(executedSqls[1].includes('pg_logical_slot_get_changes'));
-      assert.ok(executedSqls[1].includes(`'0/1100'`));
+      expect(executedSqls[0].includes('pg_logical_slot_peek_changes')).toBeTruthy();
+      expect(executedSqls[1].includes('pg_logical_slot_get_changes')).toBeTruthy();
+      expect(executedSqls[1].includes(`'0/1100'`)).toBeTruthy();
 
       // Second poll with same LSNs should be recognized as stale by tracker
       const tracker = poller.getTracker();
-      assert.equal(tracker.isStale('public.products:101', '0/1050'), true);
-      assert.equal(tracker.isStale('public.products:101', '0/1200'), false);
+      expect(tracker.isStale('public.products:101', '0/1050')).toBe(true);
+      expect(tracker.isStale('public.products:101', '0/1200')).toBe(false);
     });
   });
 
@@ -583,18 +570,18 @@ describe('@kido/async-sync — pg-cdc-stream (3-Tier PostgreSQL CDC Stream & Deb
 
       const res = await consumer.consumeBatch(debeziumBatch);
 
-      assert.equal(res.totalConsumed, 3);
-      assert.equal(res.coalescedCount, 2);
-      assert.equal(res.upsertedCount, 1);
-      assert.equal(res.deletedCount, 1);
-      assert.equal(res.highestLsn, '0/2100');
+      expect(res.totalConsumed).toBe(3);
+      expect(res.coalescedCount).toBe(2);
+      expect(res.upsertedCount).toBe(1);
+      expect(res.deletedCount).toBe(1);
+      expect(res.highestLsn).toBe('0/2100');
 
-      assert.deepEqual(searchSink.docs.get('501'), { id: 501, price: 15 });
-      assert.equal(searchSink.docs.has('502'), false);
+      expect(searchSink.docs.get('501')).toEqual({ id: 501, price: 15 });
+      expect(searchSink.docs.has('502')).toBe(false);
 
       const tracker = consumer.getTracker();
-      assert.equal(tracker.isStale('public.products:501', '0/2050'), true);
-      assert.equal(tracker.isStale('public.products:501', '0/2150'), false);
+      expect(tracker.isStale('public.products:501', '0/2050')).toBe(true);
+      expect(tracker.isStale('public.products:501', '0/2150')).toBe(false);
     });
   });
 
@@ -609,24 +596,24 @@ describe('@kido/async-sync — pg-cdc-stream (3-Tier PostgreSQL CDC Stream & Deb
       });
 
       // 100 updates/s * 60s = 6,000 buffered events
-      assert.equal(metrics.walBuffering.bufferedWalEvents, 6_000);
+      expect(metrics.walBuffering.bufferedWalEvents).toBe(6_000);
       // Coalesced events (40% unique): 2,400
-      assert.equal(metrics.walBuffering.coalescedEvents, 2_400);
+      expect(metrics.walBuffering.coalescedEvents).toBe(2_400);
       // Uncoalesced drain time: 6,000 / 500 = 12.0s
-      assert.equal(metrics.walBuffering.uncoalescedDrainTimeSec, 12.0);
+      expect(metrics.walBuffering.uncoalescedDrainTimeSec).toBe(12.0);
       // Coalesced drain time: 2,400 / 500 = 4.8s (< 12s)
-      assert.equal(metrics.walBuffering.coalescedDrainTimeSec, 4.8);
-      assert.ok(metrics.walBuffering.coalescedDrainTimeSec < 12.0);
+      expect(metrics.walBuffering.coalescedDrainTimeSec).toBe(4.8);
+      expect(metrics.walBuffering.coalescedDrainTimeSec < 12.0).toBeTruthy();
 
       // 0% stale price drift with CDC WAL
-      assert.equal(metrics.walBuffering.stalePriceDriftPercentage, 0);
-      assert.equal(metrics.walBuffering.dataLossCount, 0);
+      expect(metrics.walBuffering.stalePriceDriftPercentage).toBe(0);
+      expect(metrics.walBuffering.dataLossCount).toBe(0);
 
       // Contrast with Dual-Write Queue failure:
-      assert.equal(metrics.dualWriteQueueFailure.droppedEvents, 6_000);
-      assert.equal(metrics.dualWriteQueueFailure.stalePriceDriftPercentage, 100);
-      assert.ok(metrics.comparisonSummary.includes('drains in 4.8s'));
-      assert.ok(metrics.comparisonSummary.includes('0% stale price drift'));
+      expect(metrics.dualWriteQueueFailure.droppedEvents).toBe(6_000);
+      expect(metrics.dualWriteQueueFailure.stalePriceDriftPercentage).toBe(100);
+      expect(metrics.comparisonSummary.includes('drains in 4.8s')).toBeTruthy();
+      expect(metrics.comparisonSummary.includes('0% stale price drift')).toBeTruthy();
     });
   });
 });

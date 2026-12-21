@@ -1,5 +1,4 @@
-import { describe, it } from 'node:test';
-import assert from 'node:assert/strict';
+import { describe, it, expect } from 'bun:test';
 import {
   TokenManager,
   generateGuestQrToken,
@@ -87,16 +86,16 @@ describe('@kido/instant-gallery Test Suite', () => {
   it('1. should generate a cryptographic short QR guest access pass for K80 printing', () => {
     const pass = generateGuestQrToken(sampleEvent.id, 'guest_101', 'Table_08');
 
-    assert.ok(pass.tokenId.startsWith('pass_'));
-    assert.ok(pass.shortCode.startsWith('v7_'));
-    assert.strictEqual(pass.eventId, sampleEvent.id);
-    assert.strictEqual(pass.guestId, 'guest_101');
-    assert.strictEqual(pass.tableNumber, 'Table_08');
-    assert.strictEqual(pass.accessTier, 'PREVIEW_LOCKED');
-    assert.strictEqual(pass.leadCaptured, false);
-    assert.ok(pass.fullShortUrl.startsWith('https://tr.vn/g/v7_'));
-    assert.ok(pass.qrPayload.includes('src=k80_print'));
-    assert.ok(pass.qrPayload.includes('sig='));
+    expect(pass.tokenId.startsWith('pass_')).toBeTruthy();
+    expect(pass.shortCode.startsWith('v7_')).toBeTruthy();
+    expect(pass.eventId).toBe(sampleEvent.id);
+    expect(pass.guestId).toBe('guest_101');
+    expect(pass.tableNumber).toBe('Table_08');
+    expect(pass.accessTier).toBe('PREVIEW_LOCKED');
+    expect(pass.leadCaptured).toBe(false);
+    expect(pass.fullShortUrl.startsWith('https://tr.vn/g/v7_')).toBeTruthy();
+    expect(pass.qrPayload.includes('src=k80_print')).toBeTruthy();
+    expect(pass.qrPayload.includes('sig=')).toBeTruthy();
   });
 
   // Test 2: Token verification & expiration
@@ -109,8 +108,8 @@ describe('@kido/instant-gallery Test Suite', () => {
     });
 
     const verifyResult = manager.verifyPass(pass);
-    assert.strictEqual(verifyResult.isValid, true);
-    assert.strictEqual(verifyResult.pass?.tokenId, pass.tokenId);
+    expect(verifyResult.isValid).toBe(true);
+    expect(verifyResult.pass?.tokenId).toBe(pass.tokenId);
 
     // Test expired pass
     const expiredPass: GuestAccessPass = {
@@ -119,8 +118,8 @@ describe('@kido/instant-gallery Test Suite', () => {
     };
 
     const expiredResult = manager.verifyPass(expiredPass);
-    assert.strictEqual(expiredResult.isValid, false);
-    assert.ok(expiredResult.error?.includes('hết hạn'));
+    expect(expiredResult.isValid).toBe(false);
+    expect(expiredResult.error?.includes('hết hạn')).toBeTruthy();
   });
 
   // Test 3: Rate Limiting & brute force prevention
@@ -129,24 +128,24 @@ describe('@kido/instant-gallery Test Suite', () => {
     const clientKey = 'ip_192.168.1.50';
 
     const check1 = rateLimiter.check(clientKey);
-    assert.strictEqual(check1.isBlocked, false);
-    assert.strictEqual(check1.remainingAttempts, 3);
+    expect(check1.isBlocked).toBe(false);
+    expect(check1.remainingAttempts).toBe(3);
 
     // Record failures
     rateLimiter.recordFailure(clientKey);
     rateLimiter.recordFailure(clientKey);
     const fail3 = rateLimiter.recordFailure(clientKey);
 
-    assert.strictEqual(fail3.isBlocked, true);
-    assert.strictEqual(fail3.remainingAttempts, 0);
-    assert.ok(fail3.retryAfterSeconds > 0);
+    expect(fail3.isBlocked).toBe(true);
+    expect(fail3.remainingAttempts).toBe(0);
+    expect(fail3.retryAfterSeconds > 0).toBeTruthy();
 
     const checkBlocked = rateLimiter.check(clientKey);
-    assert.strictEqual(checkBlocked.isBlocked, true);
+    expect(checkBlocked.isBlocked).toBe(true);
 
     // Reset clears block
     rateLimiter.reset(clientKey);
-    assert.strictEqual(rateLimiter.check(clientKey).isBlocked, false);
+    expect(rateLimiter.check(clientKey).isBlocked).toBe(false);
   });
 
   // Test 4: Tampering & Cryptographic Signature Check
@@ -166,38 +165,38 @@ describe('@kido/instant-gallery Test Suite', () => {
     });
 
     const checkValid = manager.verifyPass(pass, { signature: validSig });
-    assert.strictEqual(checkValid.isValid, true);
+    expect(checkValid.isValid).toBe(true);
 
     // Tampered signature
     const checkTampered = manager.verifyPass(pass, { signature: 'fake_tampered_sig' });
-    assert.strictEqual(checkTampered.isValid, false);
-    assert.ok(checkTampered.error?.includes('không hợp lệ'));
+    expect(checkTampered.isValid).toBe(false);
+    expect(checkTampered.error?.includes('không hợp lệ')).toBeTruthy();
   });
 
   // Test 5: Vietnam Mobile Phone Number Validation
   it('5. should validate and normalize standard Vietnamese 10-digit mobile numbers', () => {
     // Valid formats
     const v1 = validateVietnamPhone('0901234567');
-    assert.strictEqual(v1.isValid, true);
-    assert.strictEqual(v1.normalized, '0901234567');
+    expect(v1.isValid).toBe(true);
+    expect(v1.normalized).toBe('0901234567');
 
     const v2 = validateVietnamPhone('+84 98 123 4567');
-    assert.strictEqual(v2.isValid, true);
-    assert.strictEqual(v2.normalized, '0981234567');
+    expect(v2.isValid).toBe(true);
+    expect(v2.normalized).toBe('0981234567');
 
     const v3 = validateVietnamPhone('039.876.5432');
-    assert.strictEqual(v3.isValid, true);
-    assert.strictEqual(v3.normalized, '0398765432');
+    expect(v3.isValid).toBe(true);
+    expect(v3.normalized).toBe('0398765432');
 
     const v4 = validateVietnamPhone('84771234567');
-    assert.strictEqual(v4.isValid, true);
-    assert.strictEqual(v4.normalized, '0771234567');
+    expect(v4.isValid).toBe(true);
+    expect(v4.normalized).toBe('0771234567');
 
     // Invalid numbers
-    assert.strictEqual(validateVietnamPhone('0123456789').isValid, false); // old 11-digit prefix or non-mobile
-    assert.strictEqual(validateVietnamPhone('09012345').isValid, false); // too short
-    assert.strictEqual(validateVietnamPhone('not-a-number').isValid, false);
-    assert.strictEqual(validateVietnamPhone('').isValid, false);
+    expect(validateVietnamPhone('0123456789').isValid).toBe(false); // old 11-digit prefix or non-mobile
+    expect(validateVietnamPhone('09012345').isValid).toBe(false); // too short
+    expect(validateVietnamPhone('not-a-number').isValid).toBe(false);
+    expect(validateVietnamPhone('').isValid).toBe(false);
   });
 
   // Test 6: Lead Form Validation with Zod
@@ -214,9 +213,9 @@ describe('@kido/instant-gallery Test Suite', () => {
     };
 
     const res1 = await captureLead(pass, invalidSubmission);
-    assert.strictEqual(res1.success, false);
-    assert.strictEqual(res1.accessTier, 'PREVIEW_LOCKED');
-    assert.ok(res1.error || res1.fieldErrors?.consentMarketing);
+    expect(res1.success).toBe(false);
+    expect(res1.accessTier).toBe('PREVIEW_LOCKED');
+    expect(res1.error || res1.fieldErrors?.consentMarketing).toBeTruthy();
 
     // Invalid email
     const invalidEmailSubmission = {
@@ -226,8 +225,8 @@ describe('@kido/instant-gallery Test Suite', () => {
       consentMarketing: true,
     };
     const res2 = await captureLead(pass, invalidEmailSubmission);
-    assert.strictEqual(res2.success, false);
-    assert.ok(res2.fieldErrors?.email);
+    expect(res2.success).toBe(false);
+    expect(res2.fieldErrors?.email).toBeTruthy();
   });
 
   // Test 7: Block 4K download when pass is PREVIEW_LOCKED
@@ -235,22 +234,18 @@ describe('@kido/instant-gallery Test Suite', () => {
     const pass = generateGuestQrToken(sampleEvent.id);
     const signer = new StorageSigner();
 
-    assert.strictEqual(pass.accessTier, 'PREVIEW_LOCKED');
+    expect(pass.accessTier).toBe('PREVIEW_LOCKED');
 
     // Trying to explicitly request 4K download while locked must throw UnauthorizedTierError
-    assert.throws(
-      () => {
+    expect(() => {
         signer.generateDownloadUrl(sampleVideoItem, pass, { requestedTier: 'UNLOCKED_4K' });
-      },
-      UnauthorizedTierError,
-      'Khách chưa mở khóa quyền tải file 4K'
-    );
+      }, 'Khách chưa mở khóa quyền tải file 4K').toThrow(UnauthorizedTierError);
 
     // Default request returns 720p watermarked preview
     const previewResult = signer.generateDownloadUrl(sampleVideoItem, pass);
-    assert.strictEqual(previewResult.tier, 'PREVIEW_LOCKED');
-    assert.strictEqual(previewResult.isWatermarked, true);
-    assert.ok(previewResult.fileName.startsWith('preview_watermarked'));
+    expect(previewResult.tier).toBe('PREVIEW_LOCKED');
+    expect(previewResult.isWatermarked).toBe(true);
+    expect(previewResult.fileName.startsWith('preview_watermarked')).toBeTruthy();
   });
 
   // Test 8: Unlock 4K access after successful lead capture
@@ -277,16 +272,16 @@ describe('@kido/instant-gallery Test Suite', () => {
       },
     });
 
-    assert.strictEqual(result.success, true);
-    assert.strictEqual(result.accessTier, 'UNLOCKED_4K');
-    assert.strictEqual(result.updatedPass.leadCaptured, true);
-    assert.strictEqual(result.updatedPass.accessTier, 'UNLOCKED_4K');
-    assert.strictEqual(callbackCalled, true);
-    assert.strictEqual(result.leadRecord?.leadData.phoneNumber, '0912345678');
-    assert.strictEqual(result.leadRecord?.leadData.company, 'VinFast Corporation');
+    expect(result.success).toBe(true);
+    expect(result.accessTier).toBe('UNLOCKED_4K');
+    expect(result.updatedPass.leadCaptured).toBe(true);
+    expect(result.updatedPass.accessTier).toBe('UNLOCKED_4K');
+    expect(callbackCalled).toBe(true);
+    expect(result.leadRecord?.leadData.phoneNumber).toBe('0912345678');
+    expect(result.leadRecord?.leadData.company).toBe('VinFast Corporation');
 
     // Pass is now unlocked
-    assert.strictEqual(gatekeeper.isUnlocked(result.updatedPass), true);
+    expect(gatekeeper.isUnlocked(result.updatedPass)).toBe(true);
   });
 
   // Test 9: Generate 4K Presigned Download URL
@@ -299,38 +294,38 @@ describe('@kido/instant-gallery Test Suite', () => {
 
     const downloadResult = generateDownloadUrl(sampleVideoItem, unlockedPass);
 
-    assert.strictEqual(downloadResult.tier, 'UNLOCKED_4K');
-    assert.strictEqual(downloadResult.isWatermarked, false);
-    assert.strictEqual(downloadResult.contentType, 'video/mp4');
-    assert.ok(downloadResult.fileName.includes('Glambot_4K_240fps'));
-    assert.ok(downloadResult.url.includes('tier=UNLOCKED_4K'));
-    assert.ok(downloadResult.url.includes('sig='));
+    expect(downloadResult.tier).toBe('UNLOCKED_4K');
+    expect(downloadResult.isWatermarked).toBe(false);
+    expect(downloadResult.contentType).toBe('video/mp4');
+    expect(downloadResult.fileName.includes('Glambot_4K_240fps')).toBeTruthy();
+    expect(downloadResult.url.includes('tier=UNLOCKED_4K')).toBeTruthy();
+    expect(downloadResult.url.includes('sig=')).toBeTruthy();
 
     // Verify signature integrity
     const signer = new StorageSigner();
     const verifyUrl = signer.verifySignedUrl(downloadResult.url);
-    assert.strictEqual(verifyUrl.isValid, true);
+    expect(verifyUrl.isValid).toBe(true);
   });
 
   // Test 10: Generate 24MP Photo Full-Res Download URL
   it('10. should generate full-resolution 24MP JPEG presigned download URL for photo item', () => {
     const downloadResult = generateDownloadUrl(samplePhotoItem, 'UNLOCKED_4K');
 
-    assert.strictEqual(downloadResult.tier, 'UNLOCKED_4K');
-    assert.strictEqual(downloadResult.isWatermarked, false);
-    assert.strictEqual(downloadResult.contentType, 'image/jpeg');
-    assert.ok(downloadResult.fileName.includes('Photobooth_24MP'));
+    expect(downloadResult.tier).toBe('UNLOCKED_4K');
+    expect(downloadResult.isWatermarked).toBe(false);
+    expect(downloadResult.contentType).toBe('image/jpeg');
+    expect(downloadResult.fileName.includes('Photobooth_24MP')).toBeTruthy();
   });
 
   // Test 11: Watermark & Overlay Frame Generation
   it('11. should compute 9:16 safe zones and generate branded SVG overlay frame', () => {
     const safeZones = WatermarkEngine.calculateSafeZones('9:16', { width: 1080, height: 1920 });
 
-    assert.strictEqual(safeZones.topSafePx, 120);
-    assert.strictEqual(safeZones.bottomSafePx, 220);
-    assert.strictEqual(safeZones.rightSafePx, 88);
-    assert.strictEqual(safeZones.leftSafePx, 48);
-    assert.strictEqual(safeZones.usableWidth, 1080 - 48 - 88);
+    expect(safeZones.topSafePx).toBe(120);
+    expect(safeZones.bottomSafePx).toBe(220);
+    expect(safeZones.rightSafePx).toBe(88);
+    expect(safeZones.leftSafePx).toBe(48);
+    expect(safeZones.usableWidth).toBe(1080 - 48 - 88);
 
     const svgTemplate = generateOverlaySvgTemplate({
       eventName: 'VinFast VF9 VIP Gala',
@@ -339,10 +334,10 @@ describe('@kido/instant-gallery Test Suite', () => {
       previewMode: true,
     });
 
-    assert.ok(svgTemplate.includes('<svg'));
-    assert.ok(svgTemplate.includes('VINFAST VF9 VIP GALA'));
-    assert.ok(svgTemplate.includes('PREVIEW WATERMARK'));
-    assert.ok(svgTemplate.includes('SCAN QR ON K80 PRINT TO GET 4K'));
+    expect(svgTemplate.includes('<svg')).toBeTruthy();
+    expect(svgTemplate.includes('VINFAST VF9 VIP GALA')).toBeTruthy();
+    expect(svgTemplate.includes('PREVIEW WATERMARK')).toBeTruthy();
+    expect(svgTemplate.includes('SCAN QR ON K80 PRINT TO GET 4K')).toBeTruthy();
   });
 
   // Test 12: Viral Social Share Payload Generation
@@ -352,16 +347,16 @@ describe('@kido/instant-gallery Test Suite', () => {
       customHashtags: ['#GlambotDaNang', '#VinFastVIP'],
     });
 
-    assert.strictEqual(sharePayload.openGraphUrl, pass.fullShortUrl);
-    assert.ok(sharePayload.hashtags.includes('#VinFastGala2026'));
-    assert.ok(sharePayload.hashtags.includes('#GlambotDaNang'));
-    assert.ok(sharePayload.platformTargets.FACEBOOK_STORY.shareUrl.includes('facebook.com/sharer'));
-    assert.ok(sharePayload.platformTargets.ZALO.shareUrl.includes('sp.zalo.me'));
-    assert.ok(sharePayload.platformTargets.TIKTOK.shareUrl.includes('tiktok.com'));
+    expect(sharePayload.openGraphUrl).toBe(pass.fullShortUrl);
+    expect(sharePayload.hashtags.includes('#VinFastGala2026')).toBeTruthy();
+    expect(sharePayload.hashtags.includes('#GlambotDaNang')).toBeTruthy();
+    expect(sharePayload.platformTargets.FACEBOOK_STORY.shareUrl.includes('facebook.com/sharer')).toBeTruthy();
+    expect(sharePayload.platformTargets.ZALO.shareUrl.includes('sp.zalo.me')).toBeTruthy();
+    expect(sharePayload.platformTargets.TIKTOK.shareUrl.includes('tiktok.com')).toBeTruthy();
 
     const metaTags = generateOpenGraphMetaTags(sharePayload);
-    assert.ok(metaTags.includes('<meta property="og:type" content="video.other" />'));
-    assert.ok(metaTags.includes('og:video'));
-    assert.ok(metaTags.includes('twitter:card'));
+    expect(metaTags.includes('<meta property="og:type" content="video.other" />')).toBeTruthy();
+    expect(metaTags.includes('og:video')).toBeTruthy();
+    expect(metaTags.includes('twitter:card')).toBeTruthy();
   });
 });

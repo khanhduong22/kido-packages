@@ -38,7 +38,7 @@ export const StoreProfileSchema = z.object({
   phone: z.string().min(1, 'Số điện thoại không được để trống'),
   hotline: z.string().optional(),
   website: z.string().optional(),
-  email: z.string().email().optional(),
+  email: z.email().optional(),
   taxCode: z.string().optional(),
   logoUrl: z.string().optional(),
   bankInfo: BankInfoSchema.optional(),
@@ -59,7 +59,7 @@ export const CustomerInfoSchema = z.object({
   name: z.string().min(1, 'Tên khách hàng không được để trống'),
   phone: z.string().optional(),
   address: z.string().optional(),
-  email: z.string().email().optional(),
+  email: z.email().optional(),
   note: z.string().optional(),
 });
 

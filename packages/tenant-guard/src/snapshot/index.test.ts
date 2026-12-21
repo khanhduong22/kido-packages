@@ -1,5 +1,4 @@
-import { describe, it } from 'node:test';
-import assert from 'node:assert/strict';
+import { describe, it, expect } from 'bun:test';
 import {
   computeSnapshotChecksum,
   verifySnapshotIntegrity,
@@ -81,8 +80,8 @@ describe('@kido/tenant-snapshot Test Suite', () => {
 
       const hashA = computeSnapshotChecksum(objA);
       const hashB = computeSnapshotChecksum(objB);
-      assert.strictEqual(hashA, hashB);
-      assert.strictEqual(hashA.length, 64);
+      expect(hashA).toBe(hashB);
+      expect(hashA.length).toBe(64);
     });
 
     it('should detect payload tampering when a single field in data is altered', async () => {
@@ -91,27 +90,25 @@ describe('@kido/tenant-snapshot Test Suite', () => {
 
       const snapshot = await engine.exportTenantSnapshot('acme-retail', 'all');
       const validCheck = verifySnapshotIntegrity(snapshot);
-      assert.strictEqual(validCheck.valid, true);
-      assert.strictEqual(validCheck.expected, snapshot.checksum);
+      expect(validCheck.valid).toBe(true);
+      expect(validCheck.expected).toBe(snapshot.checksum);
 
       // Tamper with exported data
       const tampered = structuredClone(snapshot);
       tampered.data.users[0].role = 'SUPER_HACKER';
 
       const invalidCheck = verifySnapshotIntegrity(tampered);
-      assert.strictEqual(invalidCheck.valid, false);
-      assert.notStrictEqual(invalidCheck.expected, invalidCheck.actual);
+      expect(invalidCheck.valid).toBe(false);
+      expect(invalidCheck.expected).not.toBe(invalidCheck.actual);
 
-      await assert.rejects(
-        async () => {
-          await engine.importTenantSnapshot('acme-retail', tampered);
-        },
-        (err: Error) => {
-          assert.ok(err instanceof SnapshotTamperError);
-          assert.strictEqual((err as SnapshotTamperError).code, 'SNAPSHOT_CHECKSUM_MISMATCH');
-          return true;
-        }
-      );
+      let caught: unknown;
+      try {
+        await engine.importTenantSnapshot('acme-retail', tampered);
+      } catch (err) {
+        caught = err;
+      }
+      expect(caught).toBeInstanceOf(SnapshotTamperError);
+      expect((caught as SnapshotTamperError).code).toBe('SNAPSHOT_CHECKSUM_MISMATCH');
     });
   });
 
@@ -124,23 +121,19 @@ describe('@kido/tenant-snapshot Test Suite', () => {
       const engine = new SurgicalSnapshotEngine(adapter);
 
       const snapshot = await engine.exportTenantSnapshot('acme-retail', 'all');
-      assert.strictEqual(snapshot.version, '1.0');
-      assert.strictEqual(snapshot.tenantId, 'acme-retail');
-      assert.strictEqual(snapshot.scope, 'all');
-      assert.strictEqual(snapshot.counts.users, 2);
-      assert.strictEqual(snapshot.counts.workShifts, 2);
-      assert.strictEqual(snapshot.counts.shiftDuties, 2);
-      assert.strictEqual(snapshot.counts.documents, 1);
-      assert.strictEqual(snapshot.counts.taskDefinitions, 1);
-      assert.strictEqual(snapshot.counts.taskItems, 1);
+      expect(snapshot.version).toBe('1.0');
+      expect(snapshot.tenantId).toBe('acme-retail');
+      expect(snapshot.scope).toBe('all');
+      expect(snapshot.counts.users).toBe(2);
+      expect(snapshot.counts.workShifts).toBe(2);
+      expect(snapshot.counts.shiftDuties).toBe(2);
+      expect(snapshot.counts.documents).toBe(1);
+      expect(snapshot.counts.taskDefinitions).toBe(1);
+      expect(snapshot.counts.taskItems).toBe(1);
 
       // Ensure rival tenant records are never exported
-      assert.ok(
-        snapshot.data.users.every((u: any) => u.tenantId === 'acme-retail')
-      );
-      assert.ok(
-        snapshot.data.workShifts.every((s: any) => s.tenantId === 'acme-retail')
-      );
+      expect(snapshot.data.users.every((u: any) => u.tenantId === 'acme-retail')).toBe(true);
+      expect(snapshot.data.workShifts.every((s: any) => s.tenantId === 'acme-retail')).toBe(true);
     });
 
     it('should export only schedule collections when scope is "schedule"', async () => {
@@ -151,12 +144,12 @@ describe('@kido/tenant-snapshot Test Suite', () => {
         'acme-retail',
         'schedule'
       );
-      assert.strictEqual(scheduleSnapshot.scope, 'schedule');
-      assert.strictEqual(scheduleSnapshot.counts.users, 2);
-      assert.strictEqual(scheduleSnapshot.counts.workShifts, 2);
-      assert.strictEqual(scheduleSnapshot.counts.shiftDuties, 2);
-      assert.strictEqual(scheduleSnapshot.data.documents, undefined);
-      assert.strictEqual(scheduleSnapshot.data.taskDefinitions, undefined);
+      expect(scheduleSnapshot.scope).toBe('schedule');
+      expect(scheduleSnapshot.counts.users).toBe(2);
+      expect(scheduleSnapshot.counts.workShifts).toBe(2);
+      expect(scheduleSnapshot.counts.shiftDuties).toBe(2);
+      expect(scheduleSnapshot.data.documents).toBeUndefined();
+      expect(scheduleSnapshot.data.taskDefinitions).toBeUndefined();
     });
   });
 
@@ -172,36 +165,27 @@ describe('@kido/tenant-snapshot Test Suite', () => {
       adapter.clearOperationLog();
 
       const result = await engine.importTenantSnapshot('acme-retail', snapshot);
-      assert.strictEqual(result.restoredTenantId, 'acme-retail');
-      assert.strictEqual(result.dryRun, false);
+      expect(result.restoredTenantId).toBe('acme-retail');
+      expect(result.dryRun).toBe(false);
 
       // Verify Reverse-FK deletion order: shiftDuties (45) before workShifts (40); taskItems (35) before taskDefinitions (30)
       const shiftDutiesDeleteIdx = result.deletionOrder.indexOf('shiftDuties');
       const workShiftsDeleteIdx = result.deletionOrder.indexOf('workShifts');
-      assert.ok(
-        shiftDutiesDeleteIdx < workShiftsDeleteIdx,
-        'shiftDuties must be deleted before workShifts'
-      );
+      expect(shiftDutiesDeleteIdx < workShiftsDeleteIdx).toBe(true);
 
       const taskItemsDeleteIdx = result.deletionOrder.indexOf('taskItems');
       const taskDefsDeleteIdx = result.deletionOrder.indexOf('taskDefinitions');
-      assert.ok(
-        taskItemsDeleteIdx < taskDefsDeleteIdx,
-        'taskItems must be deleted before taskDefinitions'
-      );
+      expect(taskItemsDeleteIdx < taskDefsDeleteIdx).toBe(true);
 
       // Verify Forward-FK insertion order: workShifts (40) before shiftDuties (45); taskDefinitions (30) before taskItems (35)
       const workShiftsInsertIdx = result.insertionOrder.indexOf('workShifts');
       const shiftDutiesInsertIdx = result.insertionOrder.indexOf('shiftDuties');
-      assert.ok(
-        workShiftsInsertIdx < shiftDutiesInsertIdx,
-        'workShifts must be inserted before shiftDuties'
-      );
+      expect(workShiftsInsertIdx < shiftDutiesInsertIdx).toBe(true);
 
       // Verify Rival tenant records in the same database were completely untouched
       const rivalShifts = await adapter.findCollectionRecords('workShifts', 'rival');
-      assert.strictEqual(rivalShifts.length, 1);
-      assert.strictEqual(rivalShifts[0].name, 'Rival Shift');
+      expect(rivalShifts.length).toBe(1);
+      expect(rivalShifts[0].name).toBe('Rival Shift');
     });
 
     it('should restore only scoped tables during a surgical "schedule" restore without wiping documents or tasks', async () => {
@@ -218,13 +202,13 @@ describe('@kido/tenant-snapshot Test Suite', () => {
 
       // Restore only schedule scope
       const restoreRes = await engine.importTenantSnapshot('acme-retail', scheduleSnap);
-      assert.strictEqual(restoreRes.restoredCounts.workShifts, 2);
-      assert.strictEqual(restoreRes.restoredCounts.shiftDuties, 2);
-      assert.strictEqual(restoreRes.restoredCounts.documents, undefined);
+      expect(restoreRes.restoredCounts.workShifts).toBe(2);
+      expect(restoreRes.restoredCounts.shiftDuties).toBe(2);
+      expect(restoreRes.restoredCounts.documents).toBeUndefined();
 
       // Live documents must remain intact (2 documents total)
       const docsAfter = await adapter.findCollectionRecords('documents', 'acme-retail');
-      assert.strictEqual(docsAfter.length, 2);
+      expect(docsAfter.length).toBe(2);
     });
   });
 
@@ -237,19 +221,14 @@ describe('@kido/tenant-snapshot Test Suite', () => {
       const engine = new SurgicalSnapshotEngine(adapter);
       const snapshot = await engine.exportTenantSnapshot('acme-retail', 'all');
 
-      await assert.rejects(
-        async () => {
-          await engine.importTenantSnapshot('demo-sandbox', snapshot);
-        },
-        (err: Error) => {
-          assert.ok(err instanceof CrossTenantImportForbiddenError);
-          assert.strictEqual(
-            (err as CrossTenantImportForbiddenError).code,
-            'CROSS_TENANT_IMPORT_FORBIDDEN'
-          );
-          return true;
-        }
-      );
+      let caught: unknown;
+      try {
+        await engine.importTenantSnapshot('demo-sandbox', snapshot);
+      } catch (err) {
+        caught = err;
+      }
+      expect(caught).toBeInstanceOf(CrossTenantImportForbiddenError);
+      expect((caught as CrossTenantImportForbiddenError).code).toBe('CROSS_TENANT_IMPORT_FORBIDDEN');
     });
 
     it('should clone snapshot into target tenant with rewritten tenantId and prefixed string IDs when allowCrossTenantImport is true', async () => {
@@ -269,20 +248,20 @@ describe('@kido/tenant-snapshot Test Suite', () => {
         }
       );
 
-      assert.strictEqual(cloneResult.restoredTenantId, 'demo-coffee');
-      assert.strictEqual(cloneResult.sourceTenantId, 'acme-retail');
-      assert.strictEqual(cloneResult.restoredCounts.users, 2);
-      assert.strictEqual(cloneResult.restoredCounts.workShifts, 2);
-      assert.strictEqual(invalidatedPattern, 'tenant:demo-coffee:*');
+      expect(cloneResult.restoredTenantId).toBe('demo-coffee');
+      expect(cloneResult.sourceTenantId).toBe('acme-retail');
+      expect(cloneResult.restoredCounts.users).toBe(2);
+      expect(cloneResult.restoredCounts.workShifts).toBe(2);
+      expect(invalidatedPattern as string | null).toBe('tenant:demo-coffee:*');
 
       const clonedUsers = await adapter.findCollectionRecords('users', 'demo-coffee');
-      assert.strictEqual(clonedUsers.length, 2);
-      assert.ok(clonedUsers.every((u) => u.tenantId === 'demo-coffee'));
-      assert.ok(clonedUsers.every((u) => u.id.startsWith('demo-coffee_')));
+      expect(clonedUsers.length).toBe(2);
+      expect(clonedUsers.every((u) => u.tenantId === 'demo-coffee')).toBe(true);
+      expect(clonedUsers.every((u) => u.id.startsWith('demo-coffee_'))).toBe(true);
 
       // Source tenant must remain untouched
       const sourceUsers = await adapter.findCollectionRecords('users', 'acme-retail');
-      assert.strictEqual(sourceUsers.length, 2);
+      expect(sourceUsers.length).toBe(2);
     });
 
     it('should support dryRun mode without modifying storage or firing cache invalidation', async () => {
@@ -303,30 +282,24 @@ describe('@kido/tenant-snapshot Test Suite', () => {
         }
       );
 
-      assert.strictEqual(dryRunRes.dryRun, true);
-      assert.strictEqual(dryRunRes.restoredCounts.workShifts, 2);
-      assert.strictEqual(cacheCalled, false);
+      expect(dryRunRes.dryRun).toBe(true);
+      expect(dryRunRes.restoredCounts.workShifts).toBe(2);
+      expect(cacheCalled).toBe(false);
 
       const sandboxShifts = await adapter.findCollectionRecords(
         'workShifts',
         'demo-sandbox'
       );
-      assert.strictEqual(sandboxShifts.length, 0);
+      expect(sandboxShifts.length).toBe(0);
     });
 
     it('should reject invalid payload structures with InvalidSnapshotPayloadError', async () => {
       const adapter = createSeededAdapter();
       const engine = new SurgicalSnapshotEngine(adapter);
 
-      await assert.rejects(
-        async () => {
-          await engine.importTenantSnapshot('acme-retail', { version: '0.9' } as any);
-        },
-        (err: Error) => {
-          assert.ok(err instanceof InvalidSnapshotPayloadError);
-          return true;
-        }
-      );
+      await expect(
+        engine.importTenantSnapshot('acme-retail', { version: '0.9' } as any)
+      ).rejects.toBeInstanceOf(InvalidSnapshotPayloadError);
     });
   });
 
@@ -392,18 +365,18 @@ describe('@kido/tenant-snapshot Test Suite', () => {
       const engine = new SurgicalSnapshotEngine(prismaAdapter);
 
       const snap = await engine.exportTenantSnapshot('acme-retail', 'schedule');
-      assert.strictEqual(snap.counts.users, 1);
-      assert.strictEqual(snap.counts.workShifts, 1);
-      assert.strictEqual(snap.counts.shiftDuties, 1);
+      expect(snap.counts.users).toBe(1);
+      expect(snap.counts.workShifts).toBe(1);
+      expect(snap.counts.shiftDuties).toBe(1);
 
       const importRes = await engine.importTenantSnapshot('demo', snap, {
         allowCrossTenantImport: true,
         scopes: ['schedule'],
       });
 
-      assert.strictEqual(importRes.restoredCounts.workShifts, 1);
-      assert.strictEqual(importRes.restoredCounts.shiftDuties, 1);
-      assert.deepStrictEqual(callOrder, [
+      expect(importRes.restoredCounts.workShifts).toBe(1);
+      expect(importRes.restoredCounts.shiftDuties).toBe(1);
+      expect(callOrder).toEqual([
         'tx:begin',
         'delete:shiftDuty',
         'delete:workShift',

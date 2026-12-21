@@ -1,5 +1,4 @@
-import { describe, it } from 'node:test';
-import assert from 'node:assert/strict';
+import { describe, it, expect } from 'bun:test';
 import {
   buildSseResponseHeaders,
   CANONICAL_SSE_HEADERS,
@@ -71,11 +70,11 @@ describe('@kido/ai-stream Test Suite', () => {
   // Test 1: Canonical SSE headers
   it('1. buildSseResponseHeaders returns canonical anti-buffering headers', () => {
     const headers = buildSseResponseHeaders();
-    assert.equal(headers['Content-Type'], 'text/event-stream; charset=utf-8');
-    assert.equal(headers['Cache-Control'], 'no-cache, no-transform');
-    assert.equal(headers['Connection'], 'keep-alive');
-    assert.equal(headers['X-Accel-Buffering'], 'no');
-    assert.equal(headers['X-Content-Type-Options'], 'nosniff');
+    expect(headers['Content-Type']).toBe('text/event-stream; charset=utf-8');
+    expect(headers['Cache-Control']).toBe('no-cache, no-transform');
+    expect(headers['Connection']).toBe('keep-alive');
+    expect(headers['X-Accel-Buffering']).toBe('no');
+    expect(headers['X-Content-Type-Options']).toBe('nosniff');
   });
 
   // Test 2: Merges extra headers
@@ -84,34 +83,34 @@ describe('@kido/ai-stream Test Suite', () => {
       'X-Custom-Trace': 'trace-123',
       'Access-Control-Allow-Origin': '*',
     });
-    assert.equal(headers['X-Custom-Trace'], 'trace-123');
-    assert.equal(headers['Access-Control-Allow-Origin'], '*');
-    assert.equal(headers['X-Accel-Buffering'], 'no');
+    expect(headers['X-Custom-Trace']).toBe('trace-123');
+    expect(headers['Access-Control-Allow-Origin']).toBe('*');
+    expect(headers['X-Accel-Buffering']).toBe('no');
   });
 
   // Test 3: Nginx SSE snippet
   it('3. generateNginxSseLocationConfig generates unbuffered proxy directives', () => {
     const config = generateNginxSseLocationConfig('/v1/chat/completions');
-    assert.match(config, /location \/v1\/chat\/completions/);
-    assert.match(config, /proxy_buffering off;/);
-    assert.match(config, /proxy_cache off;/);
-    assert.match(config, /chunked_transfer_encoding on;/);
+    expect(config).toMatch(/location \/v1\/chat\/completions/);
+    expect(config).toMatch(/proxy_buffering off;/);
+    expect(config).toMatch(/proxy_cache off;/);
+    expect(config).toMatch(/chunked_transfer_encoding on;/);
   });
 
   // Test 4: Caddy SSE snippet
   it('4. generateCaddySseProxyConfig generates flush_interval -1 directives', () => {
     const config = generateCaddySseProxyConfig('/api/stream/*');
-    assert.match(config, /@sse path \/api\/stream\/\*/);
-    assert.match(config, /flush_interval -1/);
+    expect(config).toMatch(/@sse path \/api\/stream\/\*/);
+    expect(config).toMatch(/flush_interval -1/);
   });
 
   // Test 5: formatSseDataFrame
   it('5. formatSseDataFrame formats both string and JSON payloads', () => {
     const strFrame = formatSseDataFrame('hello world');
-    assert.equal(strFrame, 'data: hello world\n\n');
+    expect(strFrame).toBe('data: hello world\n\n');
 
     const jsonFrame = formatSseDataFrame({ score: 100 });
-    assert.equal(jsonFrame, 'data: {"score":100}\n\n');
+    expect(jsonFrame).toBe('data: {"score":100}\n\n');
   });
 
   // Test 6: formatOpenAiDeltaFrame
@@ -120,29 +119,29 @@ describe('@kido/ai-stream Test Suite', () => {
       id: 'chat-99',
       model: 'openai_small',
     });
-    assert(frame.startsWith('data: '));
-    assert(frame.endsWith('\n\n'));
+    expect(frame.startsWith('data: ')).toBeTruthy();
+    expect(frame.endsWith('\n\n')).toBeTruthy();
 
     const json = JSON.parse(frame.slice(6, -2));
-    assert.equal(json.id, 'chat-99');
-    assert.equal(json.object, 'chat.completion.chunk');
-    assert.equal(json.model, 'openai_small');
-    assert.equal(json.choices[0].delta.content, 'Xin chào!');
-    assert.equal(json.choices[0].finish_reason, null);
+    expect(json.id).toBe('chat-99');
+    expect(json.object).toBe('chat.completion.chunk');
+    expect(json.model).toBe('openai_small');
+    expect(json.choices[0].delta.content).toBe('Xin chào!');
+    expect(json.choices[0].finish_reason).toBe(null);
   });
 
   // Test 7: formatSseEventFrame
   it('7. formatSseEventFrame formats named events with optional ID', () => {
     const frameWithoutId = formatSseEventFrame('meta', { query: 'test' });
-    assert.equal(frameWithoutId, 'event: meta\ndata: {"query":"test"}\n\n');
+    expect(frameWithoutId).toBe('event: meta\ndata: {"query":"test"}\n\n');
 
     const frameWithId = formatSseEventFrame('ping', 'pong', 'id-42');
-    assert.equal(frameWithId, 'event: ping\nid: id-42\ndata: pong\n\n');
+    expect(frameWithId).toBe('event: ping\nid: id-42\ndata: pong\n\n');
   });
 
   // Test 8: formatSseDoneFrame
   it('8. formatSseDoneFrame formats standard terminal [DONE] frame', () => {
-    assert.equal(formatSseDoneFrame(), 'data: [DONE]\n\n');
+    expect(formatSseDoneFrame()).toBe('data: [DONE]\n\n');
   });
 
   // Test 9: SseStreamParser basic parsing
@@ -151,11 +150,11 @@ describe('@kido/ai-stream Test Suite', () => {
     const raw = 'event: greeting\ndata: {"msg":"Chào bạn"}\n\n';
     const events = parser.push(raw);
 
-    assert.equal(events.length, 1);
-    assert.equal(events[0].event, 'greeting');
-    assert.equal(events[0].data, '{"msg":"Chào bạn"}');
-    assert.deepEqual(events[0].parsedJson, { msg: 'Chào bạn' });
-    assert.equal(events[0].isDone, false);
+    expect(events.length).toBe(1);
+    expect(events[0].event).toBe('greeting');
+    expect(events[0].data).toBe('{"msg":"Chào bạn"}');
+    expect(events[0].parsedJson).toEqual({ msg: 'Chào bạn' });
+    expect(events[0].isDone).toBe(false);
   });
 
   // Test 10: SseStreamParser ignores comments
@@ -164,8 +163,8 @@ describe('@kido/ai-stream Test Suite', () => {
     const raw = ': stream-open\n: keepalive ping\ndata: actual-content\n\n';
     const events = parser.push(raw);
 
-    assert.equal(events.length, 1);
-    assert.equal(events[0].data, 'actual-content');
+    expect(events.length).toBe(1);
+    expect(events[0].data).toBe('actual-content');
   });
 
   // Test 11: SseStreamParser multi-line data
@@ -174,20 +173,20 @@ describe('@kido/ai-stream Test Suite', () => {
     const raw = 'data: line 1\ndata: line 2\ndata: line 3\n\n';
     const events = parser.push(raw);
 
-    assert.equal(events.length, 1);
-    assert.equal(events[0].data, 'line 1\nline 2\nline 3');
+    expect(events.length).toBe(1);
+    expect(events[0].data).toBe('line 1\nline 2\nline 3');
   });
 
   // Test 12: SseStreamParser isDone detection
   it('12. SseStreamParser detects [DONE] and done event names', () => {
     const parser = new SseStreamParser();
     const ev1 = parser.push('data: [DONE]\n\n');
-    assert.equal(ev1.length, 1);
-    assert.equal(ev1[0].isDone, true);
+    expect(ev1.length).toBe(1);
+    expect(ev1[0].isDone).toBe(true);
 
     const ev2 = parser.push('event: done\ndata: {"finished":true}\n\n');
-    assert.equal(ev2.length, 1);
-    assert.equal(ev2[0].isDone, true);
+    expect(ev2.length).toBe(1);
+    expect(ev2[0].isDone).toBe(true);
   });
 
   // Test 13: Multi-byte UTF-8 boundary splitting test (Crucial!)
@@ -209,30 +208,30 @@ describe('@kido/ai-stream Test Suite', () => {
     const flushed = parser.flush();
     receivedEvents.push(...flushed);
 
-    assert.equal(receivedEvents.length, 1);
-    assert.equal(receivedEvents[0].parsedJson.content, originalText);
-    assert(!receivedEvents[0].parsedJson.content.includes('\uFFFD'));
+    expect(receivedEvents.length).toBe(1);
+    expect(receivedEvents[0].parsedJson.content).toBe(originalText);
+    expect(!receivedEvents[0].parsedJson.content.includes('\uFFFD')).toBeTruthy();
   });
 
   // Test 14: tokenizeForSmoothStream join parity
   it('14. tokenizeForSmoothStream preserves exact string reconstruction (chunks.join("") === text)', () => {
     const text = 'Chào mừng bạn đến với Kido Packages! Cùng khám phá SSE streaming.';
     const chunks = tokenizeForSmoothStream(text, 2);
-    assert(chunks.length > 1);
-    assert.equal(chunks.join(''), text);
+    expect(chunks.length > 1).toBeTruthy();
+    expect(chunks.join('')).toBe(text);
   });
 
   // Test 15: tokenizeForSmoothStream preserves markdown, emojis, codeblocks
   it('15. tokenizeForSmoothStream preserves Markdown syntax and emoji clusters', () => {
     const text = '### 🎨 Aria Art Guide\n\n```typescript\nconst speed = 100;\n```\n- Bullet 🦫';
     const chunks = tokenizeForSmoothStream(text, 3);
-    assert.equal(chunks.join(''), text);
+    expect(chunks.join('')).toBe(text);
   });
 
   // Test 16: tokenizeForSmoothStream empty/edge inputs
   it('16. tokenizeForSmoothStream handles empty string and single token', () => {
-    assert.deepEqual(tokenizeForSmoothStream(''), []);
-    assert.deepEqual(tokenizeForSmoothStream('hello', 5), ['hello']);
+    expect(tokenizeForSmoothStream('')).toEqual([]);
+    expect(tokenizeForSmoothStream('hello', 5)).toEqual(['hello']);
   });
 
   // Test 17: createSseTokenReadableStream
@@ -253,12 +252,12 @@ describe('@kido/ai-stream Test Suite', () => {
       if (value) accumulatedRaw += decoder.decode(value);
     }
 
-    assert(accumulatedRaw.includes(': stream-open\n\n'));
-    assert(accumulatedRaw.includes('event: meta\ndata: {"model":"openai_small","session":"s-1"}\n\n'));
-    assert(accumulatedRaw.includes('Xin '));
-    assert(accumulatedRaw.includes('Aria!'));
-    assert(accumulatedRaw.includes('event: done\n'));
-    assert(accumulatedRaw.includes('data: [DONE]\n\n'));
+    expect(accumulatedRaw.includes(': stream-open\n\n')).toBeTruthy();
+    expect(accumulatedRaw.includes('event: meta\ndata: {"model":"openai_small","session":"s-1"}\n\n')).toBeTruthy();
+    expect(accumulatedRaw.includes('Xin ')).toBeTruthy();
+    expect(accumulatedRaw.includes('Aria!')).toBeTruthy();
+    expect(accumulatedRaw.includes('event: done\n')).toBeTruthy();
+    expect(accumulatedRaw.includes('data: [DONE]\n\n')).toBeTruthy();
   });
 
   // Test 18: consumeSseReadableStream with text/event-stream
@@ -288,12 +287,12 @@ describe('@kido/ai-stream Test Suite', () => {
       },
     });
 
-    assert.equal(result.text, 'Aria Assistant!');
-    assert.deepEqual(receivedMeta, { recommendation: 'watercolor' });
-    assert.deepEqual(tokens, ['Aria ', 'Assistant!']);
-    assert.equal(result.metrics.mode, 'sse');
-    assert.equal(result.metrics.chunkCount, 2);
-    assert(result.metrics.ttftMs >= 0);
+    expect(result.text).toBe('Aria Assistant!');
+    expect(receivedMeta).toEqual({ recommendation: 'watercolor' });
+    expect(tokens).toEqual(['Aria ', 'Assistant!']);
+    expect(result.metrics.mode).toBe('sse');
+    expect(result.metrics.chunkCount).toBe(2);
+    expect(result.metrics.ttftMs >= 0).toBeTruthy();
   });
 
   // Test 19: consumeSseReadableStream with application/json fallback
@@ -315,11 +314,11 @@ describe('@kido/ai-stream Test Suite', () => {
       },
     });
 
-    assert.equal(result.text, 'Sử dụng giấy vẽ màu nước 300gsm để đạt độ loang màu tối ưu.');
-    assert.deepEqual(result.meta, { source: 'cached-faq' });
-    assert.equal(result.metrics.mode, 'json-fallback');
-    assert.equal(result.metrics.chunkCount, 1);
-    assert(onDoneCalled);
+    expect(result.text).toBe('Sử dụng giấy vẽ màu nước 300gsm để đạt độ loang màu tối ưu.');
+    expect(result.meta).toEqual({ source: 'cached-faq' });
+    expect(result.metrics.mode).toBe('json-fallback');
+    expect(result.metrics.chunkCount).toBe(1);
+    expect(onDoneCalled).toBeTruthy();
   });
 
   // Test 20: Tier0CachedChunkStreamer
@@ -332,9 +331,9 @@ describe('@kido/ai-stream Test Suite', () => {
     });
 
     const result = await consumeSseReadableStream(response);
-    assert.equal(result.text, 'Màu nước Daniel Smith');
-    assert.equal(result.meta.cacheHit, true);
-    assert.equal(result.meta.tier, 'tier0-cached');
+    expect(result.text).toBe('Màu nước Daniel Smith');
+    expect(result.meta.cacheHit).toBe(true);
+    expect(result.meta.tier).toBe('tier0-cached');
   });
 
   // Test 21: Tier1SingleNodeSseStreamer
@@ -345,13 +344,13 @@ describe('@kido/ai-stream Test Suite', () => {
       extraHeaders: { 'X-Test': 'true' },
     });
 
-    assert.equal(response.status, 200);
-    assert.equal(response.headers.get('Content-Type'), 'text/event-stream; charset=utf-8');
-    assert.equal(response.headers.get('X-Accel-Buffering'), 'no');
-    assert.equal(response.headers.get('X-Test'), 'true');
+    expect(response.status).toBe(200);
+    expect(response.headers.get('Content-Type')).toBe('text/event-stream; charset=utf-8');
+    expect(response.headers.get('X-Accel-Buffering')).toBe('no');
+    expect(response.headers.get('X-Test')).toBe('true');
 
     const result = await consumeSseReadableStream(response);
-    assert.equal(result.text, 'Token 1 Token 2');
+    expect(result.text).toBe('Token 1 Token 2');
   });
 
   // Test 22: Tier2DistributedPubSubSseStreamer
@@ -372,7 +371,7 @@ describe('@kido/ai-stream Test Suite', () => {
     await tier2.publishDone(channelId, { totalTokens: 2 });
 
     const result = await consumePromise;
-    assert.equal(result.text, 'Xin Aria!');
+    expect(result.text).toBe('Xin Aria!');
   });
 
   // Test 23: evaluateTtftSla - World 3 Level 02 'faster_answers' Success
@@ -385,13 +384,13 @@ describe('@kido/ai-stream Test Suite', () => {
       mode: 'sse',
     }, 2000);
 
-    assert.equal(report.levelKey, 'faster_answers');
-    assert.equal(report.withinSla, true);
-    assert.equal(report.threeStarAwarded, true);
-    assert.equal(report.costPerTaskUsd, 0.000273);
-    assert.equal(report.bestCostUsd, 0.000273);
-    assert(report.perceivedLatencyReductionPercent >= 90); // ~91.8% reduction vs 4,200ms blocking HTTP
-    assert(report.summary.includes('PASSED'));
+    expect(report.levelKey).toBe('faster_answers');
+    expect(report.withinSla).toBe(true);
+    expect(report.threeStarAwarded).toBe(true);
+    expect(report.costPerTaskUsd).toBe(0.000273);
+    expect(report.bestCostUsd).toBe(0.000273);
+    expect(report.perceivedLatencyReductionPercent >= 90).toBeTruthy(); // ~91.8% reduction vs 4,200ms blocking HTTP
+    expect(report.summary.includes('PASSED')).toBeTruthy();
   });
 
   // Test 24: evaluateTtftSla - SLA Breach case
@@ -404,9 +403,9 @@ describe('@kido/ai-stream Test Suite', () => {
       mode: 'sse',
     }, 2000);
 
-    assert.equal(report.withinSla, false);
-    assert.equal(report.threeStarAwarded, false);
-    assert(report.summary.includes('BREACHED'));
+    expect(report.withinSla).toBe(false);
+    expect(report.threeStarAwarded).toBe(false);
+    expect(report.summary.includes('BREACHED')).toBeTruthy();
   });
 
   // Test 25: computeFullJitterBackoffMs
@@ -419,7 +418,7 @@ describe('@kido/ai-stream Test Suite', () => {
       mode: 'full',
     });
     // temp = min(2000, 100 * 2^2) = 400. 0.5 * 400 = 200
-    assert.equal(delay1, 200);
+    expect(delay1).toBe(200);
 
     const delayEqual = computeFullJitterBackoffMs({
       attempt: 2,
@@ -429,7 +428,7 @@ describe('@kido/ai-stream Test Suite', () => {
       mode: 'equal',
     });
     // temp = 400. 400/2 + 0.5*(400/2) = 200 + 100 = 300
-    assert.equal(delayEqual, 300);
+    expect(delayEqual).toBe(300);
 
     // With provider retryAfterMs
     const delayWithRetryAfter = computeFullJitterBackoffMs({
@@ -439,7 +438,7 @@ describe('@kido/ai-stream Test Suite', () => {
       retryAfterMs: 800,
       rng: () => 0.1,
     });
-    assert.equal(delayWithRetryAfter, 800);
+    expect(delayWithRetryAfter).toBe(800);
   });
 
   // Test 26: computeDecorrelatedJitterMs
@@ -451,38 +450,38 @@ describe('@kido/ai-stream Test Suite', () => {
       rng: () => 0.5,
     });
     // prev*3 - base = 1500 - 100 = 1400. 0.5 * 1400 + 100 = 800
-    assert.equal(delay, 800);
+    expect(delay).toBe(800);
   });
 
   // Test 27: parseDurationString
   it('27. parseDurationString parses ms, s, m, h and composite duration strings', () => {
-    assert.equal(parseDurationString('120ms'), 120);
-    assert.equal(parseDurationString('1.5s'), 1500);
-    assert.equal(parseDurationString('1m30s'), 90000);
-    assert.equal(parseDurationString('6m0s'), 360000);
-    assert.equal(parseDurationString('2h'), 7200000);
-    assert.equal(parseDurationString('500'), 500000); // pure seconds string
-    assert.equal(parseDurationString('invalid'), null);
+    expect(parseDurationString('120ms')).toBe(120);
+    expect(parseDurationString('1.5s')).toBe(1500);
+    expect(parseDurationString('1m30s')).toBe(90000);
+    expect(parseDurationString('6m0s')).toBe(360000);
+    expect(parseDurationString('2h')).toBe(7200000);
+    expect(parseDurationString('500')).toBe(500000); // pure seconds string
+    expect(parseDurationString('invalid')).toBe(null);
   });
 
   // Test 28: parseProviderRetryAfterMs
   it('28. parseProviderRetryAfterMs extracts retry duration from diverse headers and error shapes', () => {
     // Direct ms header
-    assert.equal(parseProviderRetryAfterMs({ 'retry-after-ms': '350' }), 350);
+    expect(parseProviderRetryAfterMs({ 'retry-after-ms': '350' })).toBe(350);
 
     // Standard retry-after seconds
-    assert.equal(parseProviderRetryAfterMs({ 'retry-after': '3' }), 3000);
+    expect(parseProviderRetryAfterMs({ 'retry-after': '3' })).toBe(3000);
 
     // OpenAI reset string
-    assert.equal(parseProviderRetryAfterMs({ 'x-ratelimit-reset-requests': '2.5s' }), 2500);
+    expect(parseProviderRetryAfterMs({ 'x-ratelimit-reset-requests': '2.5s' })).toBe(2500);
 
     // Gemini error message
     const geminiError = new Error('Resource exhausted. retryDelay: "1.8s"');
-    assert.equal(parseProviderRetryAfterMs(geminiError), 1800);
+    expect(parseProviderRetryAfterMs(geminiError)).toBe(1800);
 
     // Fallback error message
     const msError = new Error('Please retry after 400ms');
-    assert.equal(parseProviderRetryAfterMs(msError), 400);
+    expect(parseProviderRetryAfterMs(msError)).toBe(400);
   });
 
   // Test 29: DualRpmTpmTokenBucket token estimation and acquisition
@@ -494,26 +493,26 @@ describe('@kido/ai-stream Test Suite', () => {
       nowFn: () => mockTime,
     });
 
-    assert.equal(bucket.estimatePromptTokens('Hello world!'), 4); // 12 chars / 3.5 ~ 4 tokens
+    expect(bucket.estimatePromptTokens('Hello world!')).toBe(4); // 12 chars / 3.5 ~ 4 tokens
 
     // Acquire valid capacity
     const acq1 = bucket.tryAcquire(500);
-    assert.equal(acq1.allowed, true);
-    assert.equal(acq1.remainingRpm, 59);
-    assert.equal(acq1.remainingTpm, 5500);
+    expect(acq1.allowed).toBe(true);
+    expect(acq1.remainingRpm).toBe(59);
+    expect(acq1.remainingTpm).toBe(5500);
 
     // Attempt to exceed RPM by acquiring 60 more requests
     for (let i = 0; i < 59; i++) {
       bucket.tryAcquire(10);
     }
     const acqExceeded = bucket.tryAcquire(10);
-    assert.equal(acqExceeded.allowed, false);
-    assert.equal(acqExceeded.limitingFactor, 'rpm');
-    assert(acqExceeded.waitMs > 0);
+    expect(acqExceeded.allowed).toBe(false);
+    expect(acqExceeded.limitingFactor).toBe('rpm');
+    expect(acqExceeded.waitMs > 0).toBeTruthy();
 
     // Advance time by 2000ms (2 seconds = +2 RPM refilled)
     mockTime += 2000;
-    assert.equal(bucket.canAcquire(10), true);
+    expect(bucket.canAcquire(10)).toBe(true);
   });
 
   // Test 30: DualRpmTpmTokenBucket syncFromProviderHeaders
@@ -529,8 +528,8 @@ describe('@kido/ai-stream Test Suite', () => {
     });
 
     const acq = bucket.tryAcquire(100);
-    assert.equal(acq.remainingRpm, 14);
-    assert.equal(acq.remainingTpm, 2300);
+    expect(acq.remainingRpm).toBe(14);
+    expect(acq.remainingTpm).toBe(2300);
   });
 
   // Test 31: executeWithAiRateGuard retries on 429 and succeeds
@@ -556,17 +555,16 @@ describe('@kido/ai-stream Test Suite', () => {
       }
     );
 
-    assert.equal(result, 'success-from-llm');
-    assert.equal(calls, 2);
-    assert.equal(retryHistory.length, 1);
-    assert.equal(retryHistory[0].retryAfterMs, 10);
+    expect(result).toBe('success-from-llm');
+    expect(calls).toBe(2);
+    expect(retryHistory.length).toBe(1);
+    expect(retryHistory[0].retryAfterMs).toBe(10);
   });
 
   // Test 32: executeWithAiRateGuard exhausts maxRetries on permanent failure
   it('32. executeWithAiRateGuard throws after exceeding maxRetries', async () => {
     let calls = 0;
-    await assert.rejects(
-      () =>
+    await expect(async () => (() =>
         executeWithAiRateGuard(
           async () => {
             calls++;
@@ -575,24 +573,22 @@ describe('@kido/ai-stream Test Suite', () => {
             throw err;
           },
           { maxRetries: 2, baseDelayMs: 2, maxDelayMs: 10 }
-        ),
-      /429 Too Many Requests/
-    );
-    assert.equal(calls, 3); // initial + 2 retries
+        ))()).rejects.toThrow(/429 Too Many Requests/);
+    expect(calls).toBe(3); // initial + 2 retries
   });
 
   // Test 33: simulateLevel03RpmCeiling
   it('33. simulateLevel03RpmCeiling proves GonnaCrash Level 03 multi-pool + backoff 3-Star math', () => {
     const sim = simulateLevel03RpmCeiling();
-    assert.equal(sim.instantRetrySuccessRate, 20); // 20% due to retry storm
-    assert.equal(sim.singleProviderBackoffSuccessRate, 63.6); // 1x openai_mid crashes at 1:33!
-    assert.equal(sim.multiPoolBackoffSuccessRate, 100); // 2x mid pools active-active 50/50
-    assert.equal(sim.backoffRetrySuccessRate, 100); // 100% >= 99% SLA
-    assert.equal(sim.threeStarAwarded, true);
-    assert.equal(sim.qualityPercent, 92);
-    assert.equal(sim.costPerTaskUsd, 0.005403); // 0.5403¢/task (540,275 UC)
-    assert(sim.ttftMs < 2000);
-    assert(sim.verdict.includes('PASSED'));
+    expect(sim.instantRetrySuccessRate).toBe(20); // 20% due to retry storm
+    expect(sim.singleProviderBackoffSuccessRate).toBe(63.6); // 1x openai_mid crashes at 1:33!
+    expect(sim.multiPoolBackoffSuccessRate).toBe(100); // 2x mid pools active-active 50/50
+    expect(sim.backoffRetrySuccessRate).toBe(100); // 100% >= 99% SLA
+    expect(sim.threeStarAwarded).toBe(true);
+    expect(sim.qualityPercent).toBe(92);
+    expect(sim.costPerTaskUsd).toBe(0.005403); // 0.5403¢/task (540,275 UC)
+    expect(sim.ttftMs < 2000).toBeTruthy();
+    expect(sim.verdict.includes('PASSED')).toBeTruthy();
   });
 
   // Test 34: MultiProviderQuotaPoolRouter active-active 50/50 quota sharding
@@ -610,12 +606,12 @@ describe('@kido/ai-stream Test Suite', () => {
         servedBy.push(providerId);
         return `ok-${providerId}`;
       }, { estimatedTokens: 500 });
-      assert(res.value.startsWith('ok-'));
+      expect(res.value.startsWith('ok-')).toBeTruthy();
     }
 
     // 4 burst requests succeed immediately across 2x 2-RPM pools (2 each) with 0 retries!
-    assert.equal(servedBy.filter((p) => p === 'openai_mid').length, 2);
-    assert.equal(servedBy.filter((p) => p === 'anthropic_mid').length, 2);
+    expect(servedBy.filter((p) => p === 'openai_mid').length).toBe(2);
+    expect(servedBy.filter((p) => p === 'anthropic_mid').length).toBe(2);
   });
 
   // Test 35: MultiProviderQuotaPoolRouter instant sibling failover on HTTP 429 (0ms wait)
@@ -641,9 +637,9 @@ describe('@kido/ai-stream Test Suite', () => {
       }
     );
 
-    assert.equal(res.providerId, 'anthropic_mid');
-    assert.equal(res.value, 'answered-by-anthropic');
-    assert.deepEqual(retryDelays, [0]); // 0ms wait because sibling pool had immediate capacity!
+    expect(res.providerId).toBe('anthropic_mid');
+    expect(res.value).toBe('answered-by-anthropic');
+    expect(retryDelays).toEqual([0]); // 0ms wait because sibling pool had immediate capacity!
   });
 
   // Test 36: ProviderCircuitBreaker lifecycle transitions (CLOSED -> OPEN -> HALF_OPEN -> CLOSED)
@@ -656,36 +652,36 @@ describe('@kido/ai-stream Test Suite', () => {
       now: () => mockTime,
     });
 
-    assert.equal(cb.getState(), 'CLOSED');
-    assert.equal(cb.canAttempt(), true);
+    expect(cb.getState()).toBe('CLOSED');
+    expect(cb.canAttempt()).toBe(true);
 
     // 1st failure
     cb.recordFailure(new Error('500 Internal Server Error'));
-    assert.equal(cb.getState(), 'CLOSED');
+    expect(cb.getState()).toBe('CLOSED');
 
     // 2nd failure trips breaker
     cb.recordFailure(new Error('503 Service Unavailable'));
-    assert.equal(cb.getState(), 'OPEN');
-    assert.equal(cb.canAttempt(), false);
+    expect(cb.getState()).toBe('OPEN');
+    expect(cb.canAttempt()).toBe(false);
 
     // Fast-forward time before cooldown
     mockTime += 2000;
-    assert.equal(cb.getState(), 'OPEN');
-    assert.equal(cb.canAttempt(), false);
+    expect(cb.getState()).toBe('OPEN');
+    expect(cb.canAttempt()).toBe(false);
 
     // Fast-forward time past 5000ms cooldown
     mockTime += 4000;
-    assert.equal(cb.getState(), 'HALF_OPEN');
-    assert.equal(cb.canAttempt(), true);
+    expect(cb.getState()).toBe('HALF_OPEN');
+    expect(cb.canAttempt()).toBe(true);
 
     // 1st probe success
     cb.recordSuccess();
-    assert.equal(cb.getState(), 'HALF_OPEN');
+    expect(cb.getState()).toBe('HALF_OPEN');
 
     // 2nd probe success closes breaker
     cb.recordSuccess();
-    assert.equal(cb.getState(), 'CLOSED');
-    assert.equal(cb.getStats().failureCount, 0);
+    expect(cb.getState()).toBe('CLOSED');
+    expect(cb.getStats().failureCount).toBe(0);
   });
 
   // Test 37: DynamicHealthRouter tracks EWMA latency and handles auto-quarantine
@@ -697,13 +693,13 @@ describe('@kido/ai-stream Test Suite', () => {
 
     // Initial candidates: openai is priority 0, anthropic is priority 1
     let cands = router.selectCandidates();
-    assert.equal(cands[0].endpoint.id, 'openai');
-    assert.equal(cands[1].endpoint.id, 'anthropic');
+    expect(cands[0].endpoint.id).toBe('openai');
+    expect(cands[1].endpoint.id).toBe('anthropic');
 
     // Record sample latencies
     router.recordSuccess('openai', 400);
     router.recordSuccess('openai', 300); // EWMA: 0.5 * 300 + 0.5 * 400 = 350
-    assert.equal(router.getProvider('openai')?.ewmaLatencyMs, 350);
+    expect(router.getProvider('openai')?.ewmaLatencyMs).toBe(350);
 
     // Trip OpenAI breaker
     router.recordFailure('openai', new Error('500 Outage'));
@@ -712,7 +708,7 @@ describe('@kido/ai-stream Test Suite', () => {
 
     // Candidates now immediately select Anthropic as #1
     cands = router.selectCandidates();
-    assert.equal(cands[0].endpoint.id, 'anthropic');
+    expect(cands[0].endpoint.id).toBe('anthropic');
   });
 
   // Test 38: executeWithHedging resolves primary when fast without firing fallback
@@ -738,13 +734,13 @@ describe('@kido/ai-stream Test Suite', () => {
       { hedgeDelayMs: 200 }
     );
 
-    assert.equal(res.providerId, 'primary');
-    assert.equal(res.hedged, false);
-    assert.equal(fallbackCalled, false);
+    expect(res.providerId).toBe('primary');
+    expect(res.hedged).toBe(false);
+    expect(fallbackCalled).toBe(false);
 
     const reader = res.stream.getReader();
     const { value } = await reader.read();
-    assert(new TextDecoder().decode(value).includes('primary-chunk-1'));
+    expect(new TextDecoder().decode(value).includes('primary-chunk-1')).toBeTruthy();
   });
 
   // Test 39: executeWithHedging fires fallback on slow primary and aborts loser
@@ -776,13 +772,13 @@ describe('@kido/ai-stream Test Suite', () => {
       { hedgeDelayMs: 50 } // Low hedge delay to trigger race quickly
     );
 
-    assert.equal(res.providerId, 'anthropic');
-    assert.equal(res.hedged, true);
-    assert.equal(primaryAborted, true);
+    expect(res.providerId).toBe('anthropic');
+    expect(res.hedged).toBe(true);
+    expect(primaryAborted).toBe(true);
 
     const reader = res.stream.getReader();
     const { value } = await reader.read();
-    assert(new TextDecoder().decode(value).includes('fallback-chunk-1'));
+    expect(new TextDecoder().decode(value).includes('fallback-chunk-1')).toBeTruthy();
   });
 
   // Test 40: MultiProviderFallbackMesh instant failover from OpenAI to Anthropic
@@ -812,36 +808,36 @@ describe('@kido/ai-stream Test Suite', () => {
       });
     });
 
-    assert.equal(res.providerId, 'anthropic_mid');
-    assert.equal(res.model, 'anthropic_mid');
-    assert.equal(res.attempts, 2);
-    assert.deepEqual(servedProviders, ['openai_mid', 'anthropic_mid']);
+    expect(res.providerId).toBe('anthropic_mid');
+    expect(res.model).toBe('anthropic_mid');
+    expect(res.attempts).toBe(2);
+    expect(servedProviders).toEqual(['openai_mid', 'anthropic_mid']);
   });
 
   // Test 41: simulateLevel07PublicLaunch verifies GonnaCrash Level 07 3-Star metrics
   it('41. simulateLevel07PublicLaunch proves GonnaCrash Level 07 3-Star SLA & Best Cost', () => {
     // 1. Without fallback: Answered drops to ~65% (fails >= 99.5% SLA)
     const noFallback = simulateLevel07PublicLaunch({ hasFallback: false, hasRetryBackoff: false });
-    assert.equal(noFallback.passedAnsweredSla, false);
-    assert.equal(noFallback.isThreeStarRecord, false);
+    expect(noFallback.passedAnsweredSla).toBe(false);
+    expect(noFallback.isThreeStarRecord).toBe(false);
 
     // 2. With fallback but without retry backoff: Drops ~4% at edge transitions (fails >= 99.5% SLA)
     const fallbackNoRetry = simulateLevel07PublicLaunch({ hasFallback: true, hasRetryBackoff: false });
-    assert.equal(fallbackNoRetry.passedAnsweredSla, false);
+    expect(fallbackNoRetry.passedAnsweredSla).toBe(false);
 
     // 3. Complete Tier-1 Multi-Provider Fallback Mesh + Backoff: Hits 100% 3-Star SLA!
     const winning = simulateLevel07PublicLaunch({ hasFallback: true, hasRetryBackoff: true });
-    assert.equal(winning.passedAnsweredSla, true);
-    assert(winning.answeredPpm >= 995_000); // >= 99.5%
-    assert.equal(winning.passedTtftSla, true);
-    assert(winning.averageTtftMs <= 1000); // TTFT <= 1s
-    assert.equal(winning.passedCorrectSla, true);
-    assert(winning.correctPpm >= 920_000); // >= 92%
-    assert.equal(winning.passedCostSla, true);
-    assert.equal(winning.costPerTaskUc, 356759); // 356,759 UC (0.3568¢/task)
-    assert.equal(winning.costPerTaskCents, 0.3568);
-    assert.equal(winning.isThreeStarRecord, true);
-    assert.equal(winning.outageHandledGracefully, true);
+    expect(winning.passedAnsweredSla).toBe(true);
+    expect(winning.answeredPpm >= 995_000).toBeTruthy(); // >= 99.5%
+    expect(winning.passedTtftSla).toBe(true);
+    expect(winning.averageTtftMs <= 1000).toBeTruthy(); // TTFT <= 1s
+    expect(winning.passedCorrectSla).toBe(true);
+    expect(winning.correctPpm >= 920_000).toBeTruthy(); // >= 92%
+    expect(winning.passedCostSla).toBe(true);
+    expect(winning.costPerTaskUc).toBe(356759); // 356,759 UC (0.3568¢/task)
+    expect(winning.costPerTaskCents).toBe(0.3568);
+    expect(winning.isThreeStarRecord).toBe(true);
+    expect(winning.outageHandledGracefully).toBe(true);
   });
 
   // Test 42: chunkDocumentText chunking with token bounds & semantic overlap
@@ -863,14 +859,14 @@ Nhân viên đạt trên 130 giờ công trong tháng sẽ được thưởng n�
       overlapTokens: 15,
     });
 
-    assert(chunks.length >= 2);
-    assert.equal(chunks[0].documentId, 'doc_acme_sop');
-    assert.equal(chunks[0].chunkIndex, 0);
-    assert(chunks[0].content.includes('nghỉ phép'));
-    assert(chunks[0].tokenCount > 0);
+    expect(chunks.length >= 2).toBeTruthy();
+    expect(chunks[0].documentId).toBe('doc_acme_sop');
+    expect(chunks[0].chunkIndex).toBe(0);
+    expect(chunks[0].content.includes('nghỉ phép')).toBeTruthy();
+    expect(chunks[0].tokenCount > 0).toBeTruthy();
 
     // Empty text returns empty array
-    assert.deepEqual(chunkDocumentText('doc_empty', ''), []);
+    expect(chunkDocumentText('doc_empty', '')).toEqual([]);
   });
 
   // Test 43: Pure vector math & RRF calculation
@@ -881,23 +877,23 @@ Nhân viên đạt trên 130 giờ công trong tháng sẽ được thưởng n�
     const vecNear = [0.99, 0.05, 0];
 
     // Identical vectors
-    assert.equal(Number(cosineSimilarity(vecA, vecB).toFixed(4)), 1);
-    assert.equal(Number(cosineDistance(vecA, vecB).toFixed(4)), 0);
+    expect(Number(cosineSimilarity(vecA, vecB).toFixed(4))).toBe(1);
+    expect(Number(cosineDistance(vecA, vecB).toFixed(4))).toBe(0);
 
     // Orthogonal vectors
-    assert.equal(Number(cosineSimilarity(vecA, vecC).toFixed(4)), 0);
-    assert.equal(Number(cosineDistance(vecA, vecC).toFixed(4)), 1);
+    expect(Number(cosineSimilarity(vecA, vecC).toFixed(4))).toBe(0);
+    expect(Number(cosineDistance(vecA, vecC).toFixed(4))).toBe(1);
 
     // Near-identical vectors
-    assert(cosineDistance(vecA, vecNear) < 0.05);
+    expect(cosineDistance(vecA, vecNear) < 0.05).toBeTruthy();
 
     // Reciprocal Rank Fusion: RRF(1, 1, 60) = 1/61 + 1/61 = 2/61 ≈ 0.032787
     const rrfBoth = computeRrfScore(1, 1, 60);
-    assert.equal(rrfBoth, 0.032787);
+    expect(rrfBoth).toBe(0.032787);
 
     // Vector rank 1 only: 1/61 ≈ 0.016393
     const rrfVectorOnly = computeRrfScore(1, null, 60);
-    assert.equal(rrfVectorOnly, 0.016393);
+    expect(rrfVectorOnly).toBe(0.016393);
   });
 
   // Test 44: buildPgvectorSearchSql generates parameterized SQL for vector & halfvec
@@ -910,19 +906,19 @@ Nhân viên đạt trên 130 giờ công trong tháng sẽ được thưởng n�
       useHalfvec: true,
     });
 
-    assert(search.sql.includes('DocumentChunk'));
-    assert(search.sql.includes('halfvec <=>'));
-    assert(search.sql.includes('LIMIT 5'));
-    assert(search.sql.includes('"tenantId" = \'acme\''));
-    assert.equal(search.vectorLiteral, '[0.1,0.2,0.3]');
+    expect(search.sql.includes('DocumentChunk')).toBeTruthy();
+    expect(search.sql.includes('halfvec <=>')).toBeTruthy();
+    expect(search.sql.includes('LIMIT 5')).toBeTruthy();
+    expect(search.sql.includes('"tenantId" = \'acme\'')).toBeTruthy();
+    expect(search.vectorLiteral).toBe('[0.1,0.2,0.3]');
 
     const indexSql = buildPgvectorIndexSql({
       tableName: 'DocumentChunk',
       dimensions: 1536,
       useHalfvec: true,
     });
-    assert(indexSql.includes('CREATE INDEX IF NOT EXISTS'));
-    assert(indexSql.includes('USING hnsw (embedding halfvec_cosine_ops)'));
+    expect(indexSql.includes('CREATE INDEX IF NOT EXISTS')).toBeTruthy();
+    expect(indexSql.includes('USING hnsw (embedding halfvec_cosine_ops)')).toBeTruthy();
   });
 
   // Test 45: buildGroundedPrompt & extractSourceCitations
@@ -936,15 +932,15 @@ Nhân viên đạt trên 130 giờ công trong tháng sẽ được thưởng n�
       companyName: 'ACME CORP',
     });
 
-    assert(result.prompt.includes('ACME CORP'));
-    assert(result.prompt.includes('Do NOT guess, speculate, or hallucinate'));
-    assert(result.prompt.includes('[Doc 1] Quy chế nghỉ phép'));
-    assert(result.prompt.includes('[Doc 2] Chính sách thưởng nóng'));
-    assert.equal(result.sources.length, 2);
+    expect(result.prompt.includes('ACME CORP')).toBeTruthy();
+    expect(result.prompt.includes('Do NOT guess, speculate, or hallucinate')).toBeTruthy();
+    expect(result.prompt.includes('[Doc 1] Quy chế nghỉ phép')).toBeTruthy();
+    expect(result.prompt.includes('[Doc 2] Chính sách thưởng nóng')).toBeTruthy();
+    expect(result.sources.length).toBe(2);
 
     // Citations extractor
     const citations = extractSourceCitations('Theo quy chế [Doc 1], bạn cần báo trước 24h, kèm thưởng [Doc 2].');
-    assert.deepEqual(citations, [1, 2]);
+    expect(citations).toEqual([1, 2]);
   });
 
   // Test 46: RagCascadeOrchestrator 3-tier cascade short-circuits
@@ -981,61 +977,61 @@ Nhân viên đạt trên 130 giờ công trong tháng sẽ được thưởng n�
 
     // 1. Tier 1: Canonical SOP Grep Match (0 embed, 0 vector, 0 LLM calls)
     const t1Res = await orchestrator.answerQuestion('Đi trễ phạt sao ạ?');
-    assert.equal(t1Res.tier, 'TIER_1_EXACT_OR_GREP');
-    assert.equal(t1Res.cached, true);
-    assert(t1Res.answer.includes('Ân hạn 1 phút'));
-    assert.equal(embedCalls, 0);
-    assert.equal(llmCalls, 0);
+    expect(t1Res.tier).toBe('TIER_1_EXACT_OR_GREP');
+    expect(t1Res.cached).toBe(true);
+    expect(t1Res.answer.includes('Ân hạn 1 phút')).toBeTruthy();
+    expect(embedCalls).toBe(0);
+    expect(llmCalls).toBe(0);
 
     // 2. Tier 3: Uncached query -> RAG vector retrieval + LLM generation
     const t3Res = await orchestrator.answerQuestion('Khách làm vỡ hàng thì xử lý hoàn tiền thế nào?');
-    assert.equal(t3Res.tier, 'TIER_3_RAG_LLM');
-    assert.equal(t3Res.cached, false);
-    assert(t3Res.answer.includes('hoàn tiền 100%'));
-    assert.equal(embedCalls, 1);
-    assert.equal(vectorCalls, 1);
-    assert.equal(llmCalls, 1);
+    expect(t3Res.tier).toBe('TIER_3_RAG_LLM');
+    expect(t3Res.cached).toBe(false);
+    expect(t3Res.answer.includes('hoàn tiền 100%')).toBeTruthy();
+    expect(embedCalls).toBe(1);
+    expect(vectorCalls).toBe(1);
+    expect(llmCalls).toBe(1);
 
     // 3. Tier 1 Exact Cache Hit on subsequent identical query (0 embed, 0 vector, 0 LLM)
     const t1CacheRes = await orchestrator.answerQuestion('Khách làm vỡ hàng thì xử lý hoàn tiền thế nào?');
-    assert.equal(t1CacheRes.tier, 'TIER_1_EXACT_OR_GREP');
-    assert.equal(t1CacheRes.cached, true);
-    assert.equal(embedCalls, 1); // Not called again!
-    assert.equal(llmCalls, 1);   // Not called again!
+    expect(t1CacheRes.tier).toBe('TIER_1_EXACT_OR_GREP');
+    expect(t1CacheRes.cached).toBe(true);
+    expect(embedCalls).toBe(1); // Not called again!
+    expect(llmCalls).toBe(1);   // Not called again!
 
     // 4. Invalidation purges caches
     orchestrator.invalidate();
-    assert.equal(orchestrator.getExactCacheSize(), 0);
-    assert.equal(orchestrator.getSemanticCacheSize(), 0);
+    expect(orchestrator.getExactCacheSize()).toBe(0);
+    expect(orchestrator.getSemanticCacheSize()).toBe(0);
   });
 
   // Test 47: simulateLevel08InternalDocsQa verifies GonnaCrash Level 08 3-Star metrics
   it('47. simulateLevel08InternalDocsQa proves GonnaCrash Level 08 3-Star SLA & Best Cost', () => {
     // 1. Without RAG: Model hallucinates, correctness ~28% < 72% SLA -> Fails!
     const noRag = simulateLevel08InternalDocsQa({ hasRagRetrieval: false, hasStreaming: true });
-    assert.equal(noRag.passedCorrectSla, false);
-    assert.equal(noRag.hallucinationPrevented, false);
-    assert.equal(noRag.isThreeStarRecord, false);
+    expect(noRag.passedCorrectSla).toBe(false);
+    expect(noRag.hallucinationPrevented).toBe(false);
+    expect(noRag.isThreeStarRecord).toBe(false);
 
     // 2. With RAG but without Streaming: TTFT ~4.2s > 3s SLA -> Fails!
     const ragNoStream = simulateLevel08InternalDocsQa({ hasRagRetrieval: true, hasStreaming: false });
-    assert.equal(ragNoStream.passedTtftSla, false);
-    assert.equal(ragNoStream.isThreeStarRecord, false);
+    expect(ragNoStream.passedTtftSla).toBe(false);
+    expect(ragNoStream.isThreeStarRecord).toBe(false);
 
     // 3. Winning 3-Star: RAG Retrieval (pgvector top_5) + openai_mid + stream: True
     const winning = simulateLevel08InternalDocsQa({ hasRagRetrieval: true, hasStreaming: true });
-    assert.equal(winning.passedAnsweredSla, true);
-    assert.equal(winning.answeredPpm, 1_000_000); // 100% answered
-    assert.equal(winning.passedTtftSla, true);
-    assert(winning.averageTtftMs <= 3000);         // TTFT ~850ms <= 3s
-    assert.equal(winning.passedCorrectSla, true);
-    assert(winning.correctPpm >= 720_000);         // Correctness >= 72%
-    assert.equal(winning.passedCostSla, true);
-    assert.equal(winning.costPerTaskUc, 941357);   // 941,357 UC (0.9414¢/task)
-    assert.equal(winning.costPerTaskCents, 0.9414);
-    assert.equal(winning.isThreeStarRecord, true);
-    assert.equal(winning.hallucinationPrevented, true);
-    assert(winning.verdict.includes('PASSED'));
+    expect(winning.passedAnsweredSla).toBe(true);
+    expect(winning.answeredPpm).toBe(1_000_000); // 100% answered
+    expect(winning.passedTtftSla).toBe(true);
+    expect(winning.averageTtftMs <= 3000).toBeTruthy();         // TTFT ~850ms <= 3s
+    expect(winning.passedCorrectSla).toBe(true);
+    expect(winning.correctPpm >= 720_000).toBeTruthy();         // Correctness >= 72%
+    expect(winning.passedCostSla).toBe(true);
+    expect(winning.costPerTaskUc).toBe(941357);   // 941,357 UC (0.9414¢/task)
+    expect(winning.costPerTaskCents).toBe(0.9414);
+    expect(winning.isThreeStarRecord).toBe(true);
+    expect(winning.hallucinationPrevented).toBe(true);
+    expect(winning.verdict.includes('PASSED')).toBeTruthy();
   });
 
   // Test 48: LocalCrossEncoderReranker evaluates phrase matching, proximity, and tie-breaking
@@ -1068,13 +1064,13 @@ Nhân viên đạt trên 130 giờ công trong tháng sẽ được thưởng n�
     ];
 
     const results = await reranker.rerank(query, candidates);
-    assert.equal(results.length, 3);
+    expect(results.length).toBe(3);
     // Perfect match should rank #1 despite starting at rank 2
-    assert.equal(results[0].id, 'chunk_2_perfect_match');
-    assert.equal(results[0].rank, 1);
-    assert.equal(results[0].initialRank, 2);
-    assert(results[0].score > results[1].score);
-    assert(results[0].score >= 0.70);
+    expect(results[0].id).toBe('chunk_2_perfect_match');
+    expect(results[0].rank).toBe(1);
+    expect(results[0].initialRank).toBe(2);
+    expect(results[0].score > results[1].score).toBeTruthy();
+    expect(results[0].score >= 0.70).toBeTruthy();
 
     // Verify tie-breaking when two candidates have identical content
     const identicalCandidates: RerankCandidate[] = [
@@ -1082,7 +1078,7 @@ Nhân viên đạt trên 130 giờ công trong tháng sẽ được thưởng n�
       { id: 'a_doc', content: 'Same content', initialRank: 1 },
     ];
     const tieResults = await reranker.rerank('content', identicalCandidates);
-    assert.equal(tieResults[0].id, 'a_doc'); // Preserves lower initialRank (1 < 2)
+    expect(tieResults[0].id).toBe('a_doc'); // Preserves lower initialRank (1 < 2)
   });
 
   // Test 49: LocalCrossEncoderReranker handles Vietnamese diacritics / accents and minRelevanceScore
@@ -1106,9 +1102,9 @@ Nhân viên đạt trên 130 giờ công trong tháng sẽ được thưởng n�
 
     const results = await reranker.rerank(query, candidates, { minRelevanceScore: 0.3 });
     // Candidate 1 matches via unaccented normalization, candidate 2 is filtered out by minRelevanceScore
-    assert.equal(results.length, 1);
-    assert.equal(results[0].id, 'c1');
-    assert(results[0].score >= 0.5);
+    expect(results.length).toBe(1);
+    expect(results[0].id).toBe('c1');
+    expect(results[0].score >= 0.5).toBeTruthy();
   });
 
   // Test 50: RemoteRerankApi with mocked fetch for Cohere/Jina
@@ -1142,13 +1138,13 @@ Nhân viên đạt trên 130 giờ công trong tháng sẽ được thưởng n�
     ];
 
     const results = await reranker.rerank('test query', candidates, { topK: 1 });
-    assert.equal(results.length, 1);
-    assert.equal(results[0].id, 'cand_1');
-    assert.equal(results[0].score, 0.965);
-    assert.equal(results[0].rank, 1);
-    assert.equal(capturedBody.query, 'test query');
-    assert.equal(capturedBody.top_n, 1);
-    assert.equal(capturedHeaders['Authorization'], 'Bearer test-cohere-key');
+    expect(results.length).toBe(1);
+    expect(results[0].id).toBe('cand_1');
+    expect(results[0].score).toBe(0.965);
+    expect(results[0].rank).toBe(1);
+    expect(capturedBody.query).toBe('test query');
+    expect(capturedBody.top_n).toBe(1);
+    expect(capturedHeaders['Authorization']).toBe('Bearer test-cohere-key');
   });
 
   // Test 51: RemoteRerankApi fails over automatically to LocalCrossEncoderReranker on error
@@ -1172,10 +1168,10 @@ Nhân viên đạt trên 130 giờ công trong tháng sẽ được thưởng n�
 
     // Must not throw, should fall back seamlessly to LocalCrossEncoderReranker
     const results = await reranker.rerank('cancel subscription guide', candidates);
-    assert.equal(results.length, 2);
-    assert.equal(results[0].id, 'c2'); // Correctly ranked by local fallback!
-    assert.equal(results[0].provider, 'local');
-    assert(results[0].explanation?.includes('Fallback from cohere'));
+    expect(results.length).toBe(2);
+    expect(results[0].id).toBe('c2'); // Correctly ranked by local fallback!
+    expect(results[0].provider).toBe('local');
+    expect(results[0].explanation?.includes('Fallback from cohere')).toBeTruthy();
   });
 
   // Test 52: TwoStageRetrievalPipeline executes Stage 1 Recall -> Stage 2 Rerank -> Stage 3 Pruning
@@ -1215,45 +1211,45 @@ Nhân viên đạt trên 130 giờ công trong tháng sẽ được thưởng n�
     });
 
     const result = await pipeline.execute('khi hàng bị vỡ hoàn tiền cho khách');
-    assert.equal(result.stage1Count, 20);
-    assert.equal(result.stage2Count, 5); // Pruned from 20 down to top 5
-    assert.equal(result.finalCount, 5);
-    assert.equal(result.distractorsPruned, 15);
+    expect(result.stage1Count).toBe(20);
+    expect(result.stage2Count).toBe(5); // Pruned from 20 down to top 5
+    expect(result.finalCount).toBe(5);
+    expect(result.distractorsPruned).toBe(15);
 
     // Buried chunk #17 is propelled to #1 by cross-encoder!
-    assert.equal(result.finalCandidates[0].id, 'chunk_17_ground_truth');
-    assert.equal(result.finalCandidates[0].rank, 1);
-    assert.equal(result.finalCandidates[0].initialRank, 17);
-    assert(result.finalCandidates[0].score >= 0.55);
+    expect(result.finalCandidates[0].id).toBe('chunk_17_ground_truth');
+    expect(result.finalCandidates[0].rank).toBe(1);
+    expect(result.finalCandidates[0].initialRank).toBe(17);
+    expect(result.finalCandidates[0].score >= 0.55).toBeTruthy();
   });
 
   // Test 53: simulateLevel09FindTheRightChunk proves GonnaCrash Level 09 3-Star SLA & Best Cost
   it('53. simulateLevel09FindTheRightChunk proves GonnaCrash Level 09 3-Star SLA & Best Cost', () => {
     // 1. Without Reranker: Naive vector search suffers from semantic drift -> correctness ~72.5% < 85% SLA -> Fails!
     const noReranker = simulateLevel09FindTheRightChunk({ hasReranker: false, hasStreaming: true });
-    assert.equal(noReranker.passedCorrectSla, false);
-    assert(noReranker.correctPpm < 850_000);
-    assert.equal(noReranker.isThreeStarRecord, false);
+    expect(noReranker.passedCorrectSla).toBe(false);
+    expect(noReranker.correctPpm < 850_000).toBeTruthy();
+    expect(noReranker.isThreeStarRecord).toBe(false);
 
     // 2. With Reranker but without Streaming: TTFT ~4.2s > 3s SLA -> Fails!
     const rerankNoStream = simulateLevel09FindTheRightChunk({ hasReranker: true, hasStreaming: false });
-    assert.equal(rerankNoStream.passedTtftSla, false);
-    assert.equal(rerankNoStream.isThreeStarRecord, false);
+    expect(rerankNoStream.passedTtftSla).toBe(false);
+    expect(rerankNoStream.isThreeStarRecord).toBe(false);
 
     // 3. Winning 3-Star: pgvector top_20 recall + rerank_api top_5 + openai_mid with stream: True
     const winning = simulateLevel09FindTheRightChunk({ hasReranker: true, hasStreaming: true });
-    assert.equal(winning.passedAnsweredSla, true);
-    assert.equal(winning.answeredPpm, 1_000_000); // 100% answered >= 99%
-    assert.equal(winning.passedTtftSla, true);
-    assert(winning.averageTtftMs <= 3000);         // TTFT ~880ms <= 3.0s
-    assert.equal(winning.passedCorrectSla, true);
-    assert(winning.correctPpm >= 850_000);         // Accuracy ~91.7% >= 85%
-    assert.equal(winning.passedCostSla, true);
-    assert.equal(winning.costPerTaskUc, 1041357);  // Exactly 1,041,357 UC (1.0414¢/task)
-    assert.equal(winning.costPerTaskCents, 1.0414);
-    assert.equal(winning.isThreeStarRecord, true); // Proves Best Cost 3-Star record!
-    assert(winning.accuracyImprovement >= 15);     // Jumps from ~72.5% to ~91.7% (+19.2%)
-    assert(winning.verdict.includes('PASSED'));
+    expect(winning.passedAnsweredSla).toBe(true);
+    expect(winning.answeredPpm).toBe(1_000_000); // 100% answered >= 99%
+    expect(winning.passedTtftSla).toBe(true);
+    expect(winning.averageTtftMs <= 3000).toBeTruthy();         // TTFT ~880ms <= 3.0s
+    expect(winning.passedCorrectSla).toBe(true);
+    expect(winning.correctPpm >= 850_000).toBeTruthy();         // Accuracy ~91.7% >= 85%
+    expect(winning.passedCostSla).toBe(true);
+    expect(winning.costPerTaskUc).toBe(1041357);  // Exactly 1,041,357 UC (1.0414¢/task)
+    expect(winning.costPerTaskCents).toBe(1.0414);
+    expect(winning.isThreeStarRecord).toBe(true); // Proves Best Cost 3-Star record!
+    expect(winning.accuracyImprovement >= 15).toBeTruthy();     // Jumps from ~72.5% to ~91.7% (+19.2%)
+    expect(winning.verdict.includes('PASSED')).toBeTruthy();
   });
 
   // Test 54: Catalog adapters convert products and document chunks seamlessly
@@ -1270,12 +1266,12 @@ Nhân viên đạt trên 130 giờ công trong tháng sẽ được thưởng n�
     };
 
     const candidate = adaptCatalogProductToCandidate(catalogProduct, 1);
-    assert.equal(candidate.id, 'prod_123');
-    assert.equal(candidate.title, 'Màu Nước Holbein Artists Water Color 15ml');
-    assert(candidate.content.includes('Holbein'));
-    assert(candidate.content.includes('185.000đ'));
-    assert.equal(candidate.initialScore, 0.88);
-    assert.equal(candidate.initialRank, 1);
+    expect(candidate.id).toBe('prod_123');
+    expect(candidate.title).toBe('Màu Nước Holbein Artists Water Color 15ml');
+    expect(candidate.content.includes('Holbein')).toBeTruthy();
+    expect(candidate.content.includes('185.000đ')).toBeTruthy();
+    expect(candidate.initialScore).toBe(0.88);
+    expect(candidate.initialRank).toBe(1);
 
     const docChunk = {
       id: 'doc_sop_01',
@@ -1287,11 +1283,11 @@ Nhân viên đạt trên 130 giờ công trong tháng sẽ được thưởng n�
     };
 
     const docCandidate = adaptDocumentChunkToCandidate(docChunk, 3);
-    assert.equal(docCandidate.id, 'doc_sop_01');
-    assert.equal(docCandidate.title, 'Quy trình giao hàng nhanh');
-    assert.equal(docCandidate.initialScore, 0.77);
-    assert.equal(docCandidate.initialRank, 3);
-    assert.equal(docCandidate.metadata?.documentId, 'sop_wms');
+    expect(docCandidate.id).toBe('doc_sop_01');
+    expect(docCandidate.title).toBe('Quy trình giao hàng nhanh');
+    expect(docCandidate.initialScore).toBe(0.77);
+    expect(docCandidate.initialRank).toBe(3);
+    expect(docCandidate.metadata?.documentId).toBe('sop_wms');
   });
 });
 

@@ -1,4 +1,3 @@
-import { randomUUID } from 'node:crypto';
 import type { DeadLetterQueue } from './dead-letter-queue';
 import type { EventBus } from './event-bus';
 import type {
@@ -90,7 +89,7 @@ export class TransactionalOutbox {
     options: OutboxCreateOptions = {}
   ): OutboxRecord {
     const now = new Date();
-    const eventId = options.eventId || randomUUID();
+    const eventId = options.eventId || crypto.randomUUID();
 
     const metadata: EventMetadata = {
       correlationId: options.metadata?.correlationId || eventId,
@@ -104,7 +103,7 @@ export class TransactionalOutbox {
     };
 
     return {
-      id: randomUUID(),
+      id: crypto.randomUUID(),
       eventId,
       eventName,
       payload,

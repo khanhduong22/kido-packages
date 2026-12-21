@@ -1,6 +1,5 @@
 import * as fs from 'node:fs';
 import * as path from 'node:path';
-import * as zlib from 'node:zlib';
 
 export class AtomicWriter {
   private outDir: string;
@@ -28,7 +27,7 @@ export class AtomicWriter {
 
     if (this.isGzipEnabled) {
       const gzTmp = `${targetPath}.gz.tmp`;
-      const gzipped = zlib.gzipSync(Buffer.from(content, 'utf-8'), { level: 9 });
+      const gzipped = Bun.gzipSync(Buffer.from(content, 'utf-8'), { level: 9 });
       fs.writeFileSync(gzTmp, gzipped);
       fs.renameSync(gzTmp, `${targetPath}.gz`);
     }

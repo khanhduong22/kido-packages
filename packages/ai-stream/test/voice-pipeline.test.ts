@@ -1,8 +1,7 @@
 /**
  * @kido/ai-stream - Level 25 Full-Duplex Voice Pipeline Test Suite
  */
-import { describe, it } from 'node:test';
-import assert from 'node:assert/strict';
+import { describe, it, expect } from 'bun:test';
 
 import {
   VoiceSentenceChunker,
@@ -39,16 +38,16 @@ describe('Level 25 Full-Duplex Voice Pipeline (`voice-pipeline`)', () => {
       ];
 
       const emitted = tokens.flatMap((t) => chunker.push(t)).concat(chunker.flush());
-      assert.equal(emitted.length, 4);
-      assert.ok(emitted[0]!.text.includes('Dr. Nguyen') && emitted[0]!.text.includes('Mr. Smith'));
-      assert.ok(emitted[0]!.text.includes('TP. Hồ Chí Minh') && emitted[0]!.text.includes('150.000đ'));
-      assert.ok(emitted[0]!.text.includes('1.2s') && emitted[0]!.text.includes('v.v.') && emitted[0]!.text.includes('e.g.'));
-      assert.equal(emitted[0]!.isFirstClause, true);
-      assert.ok(emitted[1]!.text.includes('https://docs.example.com/v1.2/voice'));
-      assert.equal(emitted[1]!.speakableText, 'Xem để cấu hình.');
-      assert.equal(emitted[2]!.text, '1. Bật streaming STT và LLM.');
-      assert.equal(emitted[3]!.text, '2. Bật streaming TTS ngay lập tức!');
-      assert.equal(emitted[3]!.isFinal, true);
+      expect(emitted.length).toBe(4);
+      expect(emitted[0]!.text.includes('Dr. Nguyen') && emitted[0]!.text.includes('Mr. Smith')).toBeTruthy();
+      expect(emitted[0]!.text.includes('TP. Hồ Chí Minh') && emitted[0]!.text.includes('150.000đ')).toBeTruthy();
+      expect(emitted[0]!.text.includes('1.2s') && emitted[0]!.text.includes('v.v.') && emitted[0]!.text.includes('e.g.')).toBeTruthy();
+      expect(emitted[0]!.isFirstClause).toBe(true);
+      expect(emitted[1]!.text.includes('https://docs.example.com/v1.2/voice')).toBeTruthy();
+      expect(emitted[1]!.speakableText).toBe('Xem để cấu hình.');
+      expect(emitted[2]!.text).toBe('1. Bật streaming STT và LLM.');
+      expect(emitted[3]!.text).toBe('2. Bật streaming TTS ngay lập tức!');
+      expect(emitted[3]!.isFinal).toBe(true);
     });
 
     it('flushes only the first clause early on comma/em-dash and respects maxBufferChars', () => {
@@ -60,27 +59,27 @@ describe('Level 25 Full-Duplex Voice Pipeline (`voice-pipeline`)', () => {
       });
 
       const c1 = chunker.push('Xin chào quý khách hàng, chúng tôi đang kiểm tra, và sẽ báo ngay. ');
-      assert.equal(c1.length, 2);
-      assert.equal(c1[0]!.reason, 'first_clause_comma');
-      assert.equal(c1[0]!.text, 'Xin chào quý khách hàng,');
-      assert.equal(c1[0]!.isFirstClause, true);
-      assert.equal(c1[1]!.reason, 'sentence_boundary');
-      assert.equal(c1[1]!.text, 'chúng tôi đang kiểm tra, và sẽ báo ngay.');
-      assert.equal(c1[1]!.isFirstClause, false);
+      expect(c1.length).toBe(2);
+      expect(c1[0]!.reason).toBe('first_clause_comma');
+      expect(c1[0]!.text).toBe('Xin chào quý khách hàng,');
+      expect(c1[0]!.isFirstClause).toBe(true);
+      expect(c1[1]!.reason).toBe('sentence_boundary');
+      expect(c1[1]!.text).toBe('chúng tôi đang kiểm tra, và sẽ báo ngay.');
+      expect(c1[1]!.isFirstClause).toBe(false);
 
       chunker.reset();
       const dash = chunker.push('Hệ thống CommerceVoiceBot đã sẵn sàng — vui lòng nói câu hỏi.');
-      assert.equal(dash.length, 1);
-      assert.equal(dash[0]!.reason, 'first_clause_comma');
-      assert.equal(dash[0]!.text, 'Hệ thống CommerceVoiceBot đã sẵn sàng —');
+      expect(dash.length).toBe(1);
+      expect(dash[0]!.reason).toBe('first_clause_comma');
+      expect(dash[0]!.text).toBe('Hệ thống CommerceVoiceBot đã sẵn sàng —');
 
       chunker.reset();
       const runOn = chunker.push(
         'đây là một câu rất dài không hề có dấu chấm hay dấu phẩy nào để kiểm tra bộ đệm tối đa của bộ cắt câu'
       );
-      assert.ok(runOn.length >= 1);
-      assert.equal(runOn[0]!.reason, 'max_buffer');
-      assert.ok(runOn[0]!.text.length <= 65);
+      expect(runOn.length >= 1).toBeTruthy();
+      expect(runOn[0]!.reason).toBe('max_buffer');
+      expect(runOn[0]!.text.length <= 65).toBeTruthy();
     });
 
     it('sanitizes markdown syntax for natural TTS speech while keeping snake_case & Vietnamese', () => {
@@ -92,10 +91,10 @@ describe('Level 25 Full-Duplex Voice Pipeline (`voice-pipeline`)', () => {
       ].join('\n');
 
       const spoken = sanitizeForSpeech(md);
-      assert.ok(!spoken.includes('###') && !spoken.includes('**') && !spoken.includes('```') && !spoken.includes('https://'));
-      assert.ok(spoken.includes('BankingVoiceAssistant Thông Báo'));
-      assert.ok(spoken.includes('openai_small') && spoken.includes('150.000đ'));
-      assert.ok(spoken.includes('(tiết kiệm 95%)') && spoken.includes('Xem bảng giá hoặc.'));
+      expect(!spoken.includes('###') && !spoken.includes('**') && !spoken.includes('```') && !spoken.includes('https://')).toBeTruthy();
+      expect(spoken.includes('BankingVoiceAssistant Thông Báo')).toBeTruthy();
+      expect(spoken.includes('openai_small') && spoken.includes('150.000đ')).toBeTruthy();
+      expect(spoken.includes('(tiết kiệm 95%)') && spoken.includes('Xem bảng giá hoặc.')).toBeTruthy();
     });
   });
 
@@ -114,13 +113,10 @@ describe('Level 25 Full-Duplex Voice Pipeline (`voice-pipeline`)', () => {
         },
       });
 
-      assert.equal(controller.getState(), 'idle');
+      expect(controller.getState()).toBe('idle');
       controller.startListening();
-      assert.equal(controller.ingestSttEvent({ text: 'Kiểm tra', isFinal: false, timestampMs: 1_050 }).committed, false);
-      assert.equal(
-        controller.ingestSttEvent({ text: 'Kiểm tra đơn hàng', isFinal: true, speechFinal: false, timestampMs: 1_120 }).committed,
-        false
-      );
+      expect(controller.ingestSttEvent({ text: 'Kiểm tra', isFinal: false, timestampMs: 1_050 }).committed).toBe(false);
+      expect(controller.ingestSttEvent({ text: 'Kiểm tra đơn hàng', isFinal: true, speechFinal: false, timestampMs: 1_120 }).committed).toBe(false);
 
       const committed = controller.ingestSttEvent({
         text: 'mã 8842',
@@ -128,12 +124,12 @@ describe('Level 25 Full-Duplex Voice Pipeline (`voice-pipeline`)', () => {
         speechFinal: true,
         timestampMs: 1_220,
       });
-      assert.equal(committed.committed, true);
-      assert.equal(committed.transcript, 'Kiểm tra đơn hàng mã 8842');
-      assert.equal(committed.turnId, 1);
-      assert.ok(committed.signal && !committed.signal.aborted);
-      assert.equal(controller.beginSpeaking(), true);
-      assert.equal(controller.getState(), 'speaking');
+      expect(committed.committed).toBe(true);
+      expect(committed.transcript).toBe('Kiểm tra đơn hàng mã 8842');
+      expect(committed.turnId).toBe(1);
+      expect(committed.signal && !committed.signal.aborted).toBeTruthy();
+      expect(controller.beginSpeaking()).toBe(true);
+      expect(controller.getState()).toBe('speaking');
 
       const interrupt = controller.ingestSttEvent({
         text: 'Khoan đã, đổi địa chỉ',
@@ -141,23 +137,23 @@ describe('Level 25 Full-Duplex Voice Pipeline (`voice-pipeline`)', () => {
         vadSpeechDetected: true,
         timestampMs: 1_600,
       });
-      assert.equal(interrupt.bargedIn, true);
-      assert.equal(committed.signal.aborted, true);
-      assert.equal(isVoiceBargeInError(committed.signal.reason), true);
-      assert.equal(bargeInEvents, 1);
-      assert.equal(controller.getState(), 'listening');
+      expect(interrupt.bargedIn).toBe(true);
+      expect(committed.signal.aborted).toBe(true);
+      expect(isVoiceBargeInError(committed.signal.reason)).toBe(true);
+      expect(bargeInEvents).toBe(1);
+      expect(controller.getState()).toBe('listening');
 
       clockMs = 1_960;
       const endpointed = controller.checkEndpointing();
-      assert.equal(endpointed.committed, true);
-      assert.equal(endpointed.turnId, 2);
-      assert.equal(endpointed.transcript, 'Khoan đã, đổi địa chỉ');
+      expect(endpointed.committed).toBe(true);
+      expect(endpointed.turnId).toBe(2);
+      expect(endpointed.transcript).toBe('Khoan đã, đổi địa chỉ');
 
       controller.completeTurn();
-      assert.equal(controller.getState(), 'idle');
-      assert.equal(controller.getSnapshot().completedTurns, 1);
-      assert.equal(controller.getSnapshot().bargeInCount, 1);
-      assert.ok(transitions.includes('speaking->interrupted'));
+      expect(controller.getState()).toBe('idle');
+      expect(controller.getSnapshot().completedTurns).toBe(1);
+      expect(controller.getSnapshot().bargeInCount).toBe(1);
+      expect(transitions.includes('speaking->interrupted')).toBeTruthy();
     });
 
     it('tracks per-stage latency budget, bottleneck attribution, and Level 25 reason codes', () => {
@@ -174,14 +170,11 @@ describe('Level 25 Full-Duplex Voice Pipeline (`voice-pipeline`)', () => {
       tracker.markTtsFirstAudio();
 
       const fast = tracker.getReport();
-      assert.deepEqual(
-        [fast.sttFinalMs, fast.llmTtftMs, fast.firstClauseMs, fast.ttsFirstAudioMs, fast.e2eFirstAudioMs],
-        [220, 240, 100, 190, 750]
-      );
-      assert.equal(fast.withinBudget, true);
-      assert.equal(fast.headroomMs, 450);
-      assert.equal(fast.bottleneckStage, 'llm');
-      assert.deepEqual(fast.reasonCodes, []);
+      expect([fast.sttFinalMs, fast.llmTtftMs, fast.firstClauseMs, fast.ttsFirstAudioMs, fast.e2eFirstAudioMs]).toEqual([220, 240, 100, 190, 750]);
+      expect(fast.withinBudget).toBe(true);
+      expect(fast.headroomMs).toBe(450);
+      expect(fast.bottleneckStage).toBe('llm');
+      expect(fast.reasonCodes).toEqual([]);
 
       const batch = VoiceLatencyBudgetTracker.fromDurations({
         sttFinalMs: 1_000,
@@ -189,11 +182,11 @@ describe('Level 25 Full-Duplex Voice Pipeline (`voice-pipeline`)', () => {
         firstClauseMs: 0,
         ttsFirstAudioMs: 1_400,
       });
-      assert.equal(batch.e2eFirstAudioMs, 4_400);
-      assert.equal(batch.withinBudget, false);
-      assert.ok(batch.reasonCodes.includes('unstreamed_speech'));
-      assert.ok(batch.reasonCodes.includes('no_streaming_ttft'));
-      assert.ok(batch.reasonCodes.includes('latency_budget_exceeded'));
+      expect(batch.e2eFirstAudioMs).toBe(4_400);
+      expect(batch.withinBudget).toBe(false);
+      expect(batch.reasonCodes.includes('unstreamed_speech')).toBeTruthy();
+      expect(batch.reasonCodes.includes('no_streaming_ttft')).toBeTruthy();
+      expect(batch.reasonCodes.includes('latency_budget_exceeded')).toBeTruthy();
     });
   });
 
@@ -234,21 +227,21 @@ describe('Level 25 Full-Duplex Voice Pipeline (`voice-pipeline`)', () => {
       while (true) {
         const step = await gen.next();
         if (step.done) {
-          assert.equal(step.value.interrupted, false);
-          assert.equal(step.value.clausesEmitted, 3);
-          assert.equal(step.value.audioFramesEmitted, 3);
-          assert.equal(step.value.transcript, 'Đơn hàng của tôi khi nào giao?');
+          expect(step.value.interrupted).toBe(false);
+          expect(step.value.clausesEmitted).toBe(3);
+          expect(step.value.audioFramesEmitted).toBe(3);
+          expect(step.value.transcript).toBe('Đơn hàng của tôi khi nào giao?');
           break;
         }
         events.push(step.value);
       }
 
-      assert.ok(ttsFinishes.indexOf(1) < ttsFinishes.indexOf(0));
+      expect(ttsFinishes.indexOf(1) < ttsFinishes.indexOf(0)).toBeTruthy();
       const audioEvents = events.filter((e) => e.type === 'tts_audio');
-      assert.deepEqual(audioEvents.map((e) => e.clauseIndex), [0, 1, 2]);
-      assert.equal(audioEvents[0]!.isFirstAudio, true);
-      assert.equal(audioEvents[1]!.isFirstAudio, false);
-      assert.ok(events.some((e) => e.type === 'stt_interim') && events.some((e) => e.type === 'stt_final'));
+      expect(audioEvents.map((e) => e.clauseIndex)).toEqual([0, 1, 2]);
+      expect(audioEvents[0]!.isFirstAudio).toBe(true);
+      expect(audioEvents[1]!.isFirstAudio).toBe(false);
+      expect(events.some((e) => e.type === 'stt_interim') && events.some((e) => e.type === 'stt_final')).toBeTruthy();
     });
 
     it('supports streaming AsyncIterable TTS chunks and aborts immediately on barge-in', async () => {
@@ -289,8 +282,8 @@ describe('Level 25 Full-Duplex Voice Pipeline (`voice-pipeline`)', () => {
       while (true) {
         const step = await gen.next();
         if (step.done) {
-          assert.equal(step.value.interrupted, true);
-          assert.equal(step.value.interruptionReason, 'caller_cut_in');
+          expect(step.value.interrupted).toBe(true);
+          expect(step.value.interruptionReason).toBe('caller_cut_in');
           break;
         }
         if (step.value.type === 'tts_audio') {
@@ -301,75 +294,69 @@ describe('Level 25 Full-Duplex Voice Pipeline (`voice-pipeline`)', () => {
         }
       }
 
-      assert.equal(sawInterruptedEvent, true);
-      assert.equal(observedSignalAborted, true);
-      assert.deepEqual(audioClausesEmitted, [0]);
-      assert.equal(controller.getState(), 'interrupted');
+      expect(sawInterruptedEvent).toBe(true);
+      expect(observedSignalAborted).toBe(true);
+      expect(audioClausesEmitted).toEqual([0]);
+      expect(controller.getState()).toBe('interrupted');
     });
   });
 
   describe('4. GonnaCrash Level 25 Simulator & Root Export Parity', () => {
     it('proves serial batch, partial streaming & openai_mid fail while openai_small hits 663,289 UC', () => {
       const sim = simulateLevel25VoiceAssistantLatency();
-      assert.equal(sim.levelKey, LEVEL25_SLA_TARGETS.levelKey);
-      assert.equal(sim.concept, LEVEL25_SLA_TARGETS.concept);
+      expect(sim.levelKey).toBe(LEVEL25_SLA_TARGETS.levelKey);
+      expect(sim.concept).toBe(LEVEL25_SLA_TARGETS.concept);
 
       // (a) Serial batch: 4,400ms > 1,200ms -> FAIL
       const serial = sim.comparisons.serial_batch;
-      assert.equal(serial.firstAudioMs, 4_400);
-      assert.equal(serial.passedFirstAudioSla, false);
-      assert.equal(serial.passedSla, false);
-      assert.ok(serial.reasonCodes.includes('unstreamed_speech') && serial.reasonCodes.includes('no_streaming_ttft'));
+      expect(serial.firstAudioMs).toBe(4_400);
+      expect(serial.passedFirstAudioSla).toBe(false);
+      expect(serial.passedSla).toBe(false);
+      expect(serial.reasonCodes.includes('unstreamed_speech') && serial.reasonCodes.includes('no_streaming_ttft')).toBeTruthy();
 
       // (b) Partial streaming (LLM only; STT+TTS batch): 2,740ms > 1,200ms -> FAIL
       const partial = sim.comparisons.partial_streaming;
-      assert.ok(partial.firstAudioMs > 1_200);
-      assert.equal(partial.passedFirstAudioSla, false);
-      assert.equal(partial.passedSla, false);
-      assert.ok(partial.reasonCodes.includes('unstreamed_speech'));
+      expect(partial.firstAudioMs > 1_200).toBeTruthy();
+      expect(partial.passedFirstAudioSla).toBe(false);
+      expect(partial.passedSla).toBe(false);
+      expect(partial.reasonCodes.includes('unstreamed_speech')).toBeTruthy();
 
       // (c) Full-duplex streaming with openai_mid: 910,289 UC > 770,000 UC -> BUDGET FAIL
       const mid = sim.comparisons.streaming_mid_model;
-      assert.equal(mid.llmModel, 'openai_mid');
-      assert.equal(mid.firstAudioMs, 1_160);
-      assert.equal(mid.passedFirstAudioSla, true);
-      assert.equal(mid.passedAccuracySla, true);
-      assert.equal(mid.costPerTaskUc, 910_289);
-      assert.equal(mid.passedCostSla, false);
-      assert.equal(mid.passedSla, false);
-      assert.ok(mid.reasonCodes.includes('budget_exceeded'));
+      expect(mid.llmModel).toBe('openai_mid');
+      expect(mid.firstAudioMs).toBe(1_160);
+      expect(mid.passedFirstAudioSla).toBe(true);
+      expect(mid.passedAccuracySla).toBe(true);
+      expect(mid.costPerTaskUc).toBe(910_289);
+      expect(mid.passedCostSla).toBe(false);
+      expect(mid.passedSla).toBe(false);
+      expect(mid.reasonCodes.includes('budget_exceeded')).toBeTruthy();
 
       // (d) Full-duplex streaming with openai_small: exact 663,289 UC 3-Star Record PASS!
-      assert.equal(sim.strategy, 'full_duplex_three_star');
-      assert.equal(sim.llmModel, 'openai_small');
-      assert.ok(sim.firstAudioMs >= 700 && sim.firstAudioMs <= 850);
-      assert.equal(sim.passedAnsweredSla && sim.passedFirstAudioSla && sim.passedAccuracySla && sim.passedCostSla, true);
-      assert.equal(sim.passedSla, true);
-      assert.equal(sim.isThreeStarRecord, true);
-      assert.equal(sim.costPerTaskUc, LEVEL25_SLA_TARGETS.threeStarBestCostUc);
-      assert.equal(
-        sim.costBreakdownUc.appServerUc + sim.costBreakdownUc.sttUc + sim.costBreakdownUc.ttsUc + sim.costBreakdownUc.llmUc,
-        663_289
-      );
-      assert.equal(
-        LEVEL25_COST_COMPONENTS_UC.appServerSmallUc +
+      expect(sim.strategy).toBe('full_duplex_three_star');
+      expect(sim.llmModel).toBe('openai_small');
+      expect(sim.firstAudioMs >= 700 && sim.firstAudioMs <= 850).toBeTruthy();
+      expect(sim.passedAnsweredSla && sim.passedFirstAudioSla && sim.passedAccuracySla && sim.passedCostSla).toBe(true);
+      expect(sim.passedSla).toBe(true);
+      expect(sim.isThreeStarRecord).toBe(true);
+      expect(sim.costPerTaskUc).toBe(LEVEL25_SLA_TARGETS.threeStarBestCostUc);
+      expect(sim.costBreakdownUc.appServerUc + sim.costBreakdownUc.sttUc + sim.costBreakdownUc.ttsUc + sim.costBreakdownUc.llmUc).toBe(663_289);
+      expect(LEVEL25_COST_COMPONENTS_UC.appServerSmallUc +
           LEVEL25_COST_COMPONENTS_UC.sttPerTurnUc +
           LEVEL25_COST_COMPONENTS_UC.ttsPerTurnUc +
-          LEVEL25_COST_COMPONENTS_UC.openaiSmallUc,
-        663_289
-      );
+          LEVEL25_COST_COMPONENTS_UC.openaiSmallUc).toBe(663_289);
 
-      assert.equal(sim.probes.firstClauseFlushedEarly, true);
-      assert.equal(sim.probes.protectedEntitiesIntact, true);
-      assert.equal(sim.probes.markdownStrippedForSpeech, true);
-      assert.equal(sim.probes.bargeInAbortedSignal, true);
+      expect(sim.probes.firstClauseFlushedEarly).toBe(true);
+      expect(sim.probes.protectedEntitiesIntact).toBe(true);
+      expect(sim.probes.markdownStrippedForSpeech).toBe(true);
+      expect(sim.probes.bargeInAbortedSignal).toBe(true);
 
       // Root @kido/ai-stream re-export parity (zero collision check)
-      assert.equal(rootPackage.VoiceSentenceChunker, VoiceSentenceChunker);
-      assert.equal(rootPackage.VoiceTurnController, VoiceTurnController);
-      assert.equal(rootPackage.VoiceLatencyBudgetTracker, VoiceLatencyBudgetTracker);
-      assert.equal(rootPackage.runVoiceStreamPipeline, runVoiceStreamPipeline);
-      assert.equal(rootPackage.simulateLevel25VoiceAssistantLatency, simulateLevel25VoiceAssistantLatency);
+      expect(rootPackage.VoiceSentenceChunker).toBe(VoiceSentenceChunker);
+      expect(rootPackage.VoiceTurnController).toBe(VoiceTurnController);
+      expect(rootPackage.VoiceLatencyBudgetTracker).toBe(VoiceLatencyBudgetTracker);
+      expect(rootPackage.runVoiceStreamPipeline).toBe(runVoiceStreamPipeline);
+      expect(rootPackage.simulateLevel25VoiceAssistantLatency).toBe(simulateLevel25VoiceAssistantLatency);
     });
   });
 });

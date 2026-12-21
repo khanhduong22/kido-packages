@@ -1,5 +1,4 @@
-import assert from 'node:assert';
-import test from 'node:test';
+import { test, expect } from 'bun:test';
 import { z } from 'zod';
 import {
   createIdempotentHandler,
@@ -33,13 +32,13 @@ test('1. EventBus - basic publish and subscribe with default InMemory driver', a
     amount: 250000,
   });
 
-  assert.strictEqual(received.length, 1);
-  assert.strictEqual(received[0].orderId, 'ORD-101');
-  assert.strictEqual(received[0].amount, 250000);
-  assert.strictEqual(published.name, 'order.created');
-  assert.ok(published.id);
-  assert.ok(published.metadata.timestamp > 0);
-  assert.strictEqual(published.version, 1);
+  expect(received.length).toBe(1);
+  expect(received[0].orderId).toBe('ORD-101');
+  expect(received[0].amount).toBe(250000);
+  expect(published.name).toBe('order.created');
+  expect(published.id).toBeTruthy();
+  expect(published.metadata.timestamp > 0).toBeTruthy();
+  expect(published.version).toBe(1);
 
   await unsubscribe();
   await bus.close();
@@ -69,17 +68,18 @@ test('2. EventBus - strongly-typed topic with Zod schema validation', async () =
   });
 
   const result = receivedPayload as z.infer<typeof PaymentSchema> | null;
-  assert.ok(result);
-  assert.strictEqual(result.paymentId, 'PAY-888');
+  expect(result).toBeTruthy();
+  if (!result) throw new Error('Expected received payment payload');
+  expect(result.paymentId).toBe('PAY-888');
 
   // Invalid payload throws validation error
-  await assert.rejects(async () => {
+  await expect(async () => {
     await bus.publish(PaymentTopic, {
       paymentId: 'PAY-999',
       amount: -500, // Invalid: must be positive
       method: 'BITCOIN' as any, // Invalid: not in enum
     });
-  }, (err: unknown) => err instanceof z.ZodError);
+  }).rejects.toThrow(z.ZodError);
 
   await bus.close();
 });
@@ -103,10 +103,10 @@ test('3. EventBus - topic wildcard matching (* and #)', async () => {
   await bus.publish('order.food.created', { id: 2 });
 
   // 'order.*' matches 'order.created', but NOT 'order.food.created'
-  assert.deepStrictEqual(singleWildcardReceived, ['order.created']);
+  expect(singleWildcardReceived).toStrictEqual(['order.created']);
 
   // 'order.#' matches both 'order.created' and 'order.food.created'
-  assert.deepStrictEqual(multiWildcardReceived, [
+  expect(multiWildcardReceived).toStrictEqual([
     'order.created',
     'order.food.created',
   ]);
@@ -133,18 +133,18 @@ test('4. EventBus - unsubscribe and once option', async () => {
 
   // First publish
   await bus.publish('notification.send', { msg: 'First' });
-  assert.strictEqual(normalCount, 1);
-  assert.strictEqual(onceCount, 1);
+  expect(normalCount).toBe(1);
+  expect(onceCount).toBe(1);
 
   // Second publish: once listener should not trigger
   await bus.publish('notification.send', { msg: 'Second' });
-  assert.strictEqual(normalCount, 2);
-  assert.strictEqual(onceCount, 1);
+  expect(normalCount).toBe(2);
+  expect(onceCount).toBe(1);
 
   // Unsubscribe normal listener
   await unsubscribe();
   await bus.publish('notification.send', { msg: 'Third' });
-  assert.strictEqual(normalCount, 2);
+  expect(normalCount).toBe(2);
 
   await bus.close();
 });
@@ -170,18 +170,18 @@ test('5. EventBus - middleware pipeline (tracing and metrics)', async () => {
   await bus.publish('inventory.reserved', { sku: 'BURGER-01', qty: 2 });
 
   // Assert tracing propagation
-  assert.ok(capturedTraceId);
-  assert.ok(capturedCorrelationId);
-  assert.strictEqual(capturedSource, 'order-api');
-  assert.strictEqual(capturedTraceId, capturedCorrelationId);
+  expect(capturedTraceId).toBeTruthy();
+  expect(capturedCorrelationId).toBeTruthy();
+  expect(capturedSource).toBe('order-api');
+  expect(capturedTraceId).toBe(capturedCorrelationId);
 
   // Assert metrics
   const stats = metricsMiddleware.getMetrics();
-  assert.strictEqual(stats.publishedCount, 1);
-  assert.strictEqual(stats.consumedCount, 1);
-  assert.strictEqual(stats.errorCount, 0);
-  assert.strictEqual(stats.byTopic['inventory.reserved'].published, 1);
-  assert.strictEqual(stats.byTopic['inventory.reserved'].consumed, 1);
+  expect(stats.publishedCount).toBe(1);
+  expect(stats.consumedCount).toBe(1);
+  expect(stats.errorCount).toBe(0);
+  expect(stats.byTopic['inventory.reserved'].published).toBe(1);
+  expect(stats.byTopic['inventory.reserved'].consumed).toBe(1);
 
   await bus.close();
 });
@@ -202,15 +202,15 @@ test('6. Transactional Outbox - records events during business transaction', asy
     mockDbTransaction
   );
 
-  assert.ok(record.id);
-  assert.strictEqual(record.eventName, 'order.created');
-  assert.strictEqual(record.status, 'PENDING');
-  assert.strictEqual(record.retryCount, 0);
-  assert.strictEqual(record.metadata.userId, 'user-42');
+  expect(record.id).toBeTruthy();
+  expect(record.eventName).toBe('order.created');
+  expect(record.status).toBe('PENDING');
+  expect(record.retryCount).toBe(0);
+  expect(record.metadata.userId).toBe('user-42');
 
   const pending = await storage.fetchPending(10);
-  assert.strictEqual(pending.length, 1);
-  assert.strictEqual(pending[0].id, record.id);
+  expect(pending.length).toBe(1);
+  expect(pending[0].id).toBe(record.id);
 });
 
 test('7. Transactional Outbox - Dispatcher polls and delivers pending events to EventBus', async () => {
@@ -234,15 +234,15 @@ test('7. Transactional Outbox - Dispatcher polls and delivers pending events to 
   });
 
   const count = await dispatcher.pollOnce();
-  assert.strictEqual(count, 2);
-  assert.strictEqual(dispatchedEvents.length, 2);
+  expect(count).toBe(2);
+  expect(dispatchedEvents.length).toBe(2);
 
   // All events should now be marked as PUBLISHED
   const remainingPending = await storage.fetchPending(10);
-  assert.strictEqual(remainingPending.length, 0);
+  expect(remainingPending.length).toBe(0);
 
   const allRecords = await storage.getAll();
-  assert.ok(allRecords.every((r) => r.status === 'PUBLISHED'));
+  expect(allRecords.every((r) => r.status === 'PUBLISHED')).toBeTruthy();
 
   await bus.close();
 });
@@ -272,16 +272,18 @@ test('8. Transactional Outbox - handles retries with exponential backoff on disp
 
   // 1st attempt fails
   const published = await dispatcher.pollOnce();
-  assert.strictEqual(published, 0);
+  expect(published).toBe(0);
 
   const updatedRecord = await storage.getById(record.id);
-  assert.ok(updatedRecord);
-  assert.strictEqual(updatedRecord.status, 'PENDING');
-  assert.strictEqual(updatedRecord.retryCount, 1);
-  assert.strictEqual(updatedRecord.lastError, 'Downstream network timeout');
-  assert.ok(updatedRecord.nextRetryAt);
+  expect(updatedRecord).toBeTruthy();
+  if (!updatedRecord) throw new Error('Expected updated outbox record');
+  expect(updatedRecord.status).toBe('PENDING');
+  expect(updatedRecord.retryCount).toBe(1);
+  expect(updatedRecord.lastError).toBe('Downstream network timeout');
+  expect(updatedRecord.nextRetryAt).toBeTruthy();
+  if (!updatedRecord.nextRetryAt) throw new Error('Expected nextRetryAt timestamp');
   // nextRetryAt should be set in the future (backoffFactorMs * 2^0 = 1000ms)
-  assert.ok(updatedRecord.nextRetryAt.getTime() > Date.now());
+  expect(updatedRecord.nextRetryAt.getTime() > Date.now()).toBeTruthy();
 
   await bus.close();
 });
@@ -310,14 +312,14 @@ test('9. Transactional Outbox & DLQ - routes to DLQ when max retries exceeded', 
 
   // Storage should mark as FAILED
   const allRecords = await storage.getAll();
-  assert.strictEqual(allRecords[0].status, 'FAILED');
+  expect(allRecords[0].status).toBe('FAILED');
 
   // DLQ should have received the record
   const dlqRecords = await dlq.list();
-  assert.strictEqual(dlqRecords.length, 1);
-  assert.strictEqual(dlqRecords[0].failureReason, 'Fatal unrecoverable error');
-  assert.strictEqual(dlqRecords[0].topic, 'order.fatal');
-  assert.strictEqual(dlqRecords[0].status, 'QUEUED');
+  expect(dlqRecords.length).toBe(1);
+  expect(dlqRecords[0].failureReason).toBe('Fatal unrecoverable error');
+  expect(dlqRecords[0].topic).toBe('order.fatal');
+  expect(dlqRecords[0].status).toBe('QUEUED');
 
   await bus.close();
 });
@@ -350,13 +352,13 @@ test('10. Idempotent Consumer - prevents duplicate processing of same event', as
 
   // First execution: handler executes
   await protectedHandler(eventEnvelope);
-  assert.strictEqual(executionCount, 1);
-  assert.strictEqual(duplicateNotified, 0);
+  expect(executionCount).toBe(1);
+  expect(duplicateNotified).toBe(0);
 
   // Second execution (duplicate event): handler skipped!
   await protectedHandler(eventEnvelope);
-  assert.strictEqual(executionCount, 1);
-  assert.strictEqual(duplicateNotified, 1);
+  expect(executionCount).toBe(1);
+  expect(duplicateNotified).toBe(1);
 
   // Different consumer name processes independently
   const emailConsumerHandler = createIdempotentHandler<{ item: string }>({
@@ -366,7 +368,7 @@ test('10. Idempotent Consumer - prevents duplicate processing of same event', as
   });
 
   await emailConsumerHandler(eventEnvelope);
-  assert.strictEqual(executionCount, 2);
+  expect(executionCount).toBe(2);
 });
 
 test('11. Idempotent Consumer - does NOT mark processed if handler throws error', async () => {
@@ -395,20 +397,20 @@ test('11. Idempotent Consumer - does NOT mark processed if handler throws error'
   };
 
   // 1st attempt throws
-  await assert.rejects(async () => {
+  await expect((async () => {
     await protectedHandler(eventEnvelope);
-  }, /Temporary database deadlock/);
+  })()).rejects.toThrow(/Temporary database deadlock/);
 
-  assert.strictEqual(attempts, 1);
+  expect(attempts).toBe(1);
   // Not marked as processed
   const isProcessed = await idempotencyStorage.isProcessed('evt-flaky-99', 'inventory-worker');
-  assert.strictEqual(isProcessed, false);
+  expect(isProcessed).toBe(false);
 
   // 2nd retry attempt succeeds and marks as processed
   await protectedHandler(eventEnvelope);
-  assert.strictEqual(attempts, 2);
+  expect(attempts).toBe(2);
   const isNowProcessed = await idempotencyStorage.isProcessed('evt-flaky-99', 'inventory-worker');
-  assert.strictEqual(isNowProcessed, true);
+  expect(isNowProcessed).toBe(true);
 });
 
 test('12. Dead Letter Queue - supports replay/redrive to EventBus', async () => {
@@ -435,22 +437,22 @@ test('12. Dead Letter Queue - supports replay/redrive to EventBus', async () => 
     consumerName: 'refund-processor',
   });
 
-  assert.strictEqual(record.status, 'QUEUED');
+  expect(record.status).toBe('QUEUED');
 
   // Trigger Replay
   const success = await dlq.replay(record.id, bus);
-  assert.strictEqual(success, true);
-  assert.strictEqual(replayedEvents.length, 1);
+  expect(success).toBe(true);
+  expect(replayedEvents.length).toBe(1);
   // @ts-expect-error cast payload
-  assert.strictEqual(replayedEvents[0].refundId, 'REF-1');
+  expect(replayedEvents[0].refundId).toBe('REF-1');
 
   // Record status should be updated to REPLAYED
   const updated = await dlq.getById(record.id);
-  assert.strictEqual(updated?.status, 'REPLAYED');
+  expect(updated?.status).toBe('REPLAYED');
 
   // Replaying again returns false
   const repeat = await dlq.replay(record.id, bus);
-  assert.strictEqual(repeat, false);
+  expect(repeat).toBe(false);
 
   await bus.close();
 });
@@ -505,12 +507,12 @@ test('13. RedisEventBusDriver - mock Redis client verifies XADD and XREADGROUP s
   });
 
   const bus = new EventBus({ driver: redisDriver });
-  assert.strictEqual(bus.getDriverName(), 'redis-streams');
+  expect(bus.getDriverName()).toBe('redis-streams');
 
   // Test publishing
   await bus.publish('audit.log', { action: 'USER_LOGIN' });
-  assert.strictEqual(xaddCalls.length, 1);
-  assert.strictEqual(xaddCalls[0].key, 'eventbus:stream:audit.log');
+  expect(xaddCalls.length).toBe(1);
+  expect(xaddCalls[0].key).toBe('eventbus:stream:audit.log');
 
   // Test subscription & ACK
   let receivedAction = '';
@@ -526,9 +528,9 @@ test('13. RedisEventBusDriver - mock Redis client verifies XADD and XREADGROUP s
   // Wait a tick for background polling loop
   await new Promise((resolve) => setTimeout(resolve, 50));
 
-  assert.strictEqual(receivedAction, 'USER_LOGIN');
-  assert.strictEqual(xackCalls.length, 1);
-  assert.strictEqual(xackCalls[0].ids[0], '1700000000000-0');
+  expect(receivedAction).toBe('USER_LOGIN');
+  expect(xackCalls.length).toBe(1);
+  expect(xackCalls[0].ids[0]).toBe('1700000000000-0');
 
   await unsubscribe();
   await bus.close();

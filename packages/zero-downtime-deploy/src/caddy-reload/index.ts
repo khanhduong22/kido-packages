@@ -187,3 +187,17 @@ export function generateCaddyNextJsActionGuardSnippet(
   ].join('\n');
 }
 
+export {
+  generateCaddyRscCacheGuardSnippet,
+  generateCaddyFailoverMediaSnippet,
+  buildSplitCacheControlHeaders,
+  generateCaddyForwardAuthBypassSnippet,
+  type CaddyDynamicUpstreamOptions,
+  type CaddyRscCacheGuardOptions,
+  type CaddyFailoverMediaOptions,
+  type SplitCachePreset,
+  type SplitCacheControlOverrides,
+  type SplitCacheControlHeaders,
+  type CaddyForwardAuthBypassOptions,
+} from './edge-snippets';
+

@@ -1,5 +1,4 @@
-import { describe, it } from 'node:test';
-import assert from 'node:assert/strict';
+import { describe, it, expect } from 'bun:test';
 import {
   calculateTruckPacking,
   TRUCK_PRESETS,
@@ -48,15 +47,15 @@ describe('@kido/fleet-routing Unit Tests', () => {
 
       const result = calculateTruckPacking('DRY_VAN_1_5T', items);
 
-      assert.equal(result.isFit, true);
-      assert.equal(result.isOverweight, false);
-      assert.equal(result.isOvervolume, false);
-      assert.equal(result.totalWeightKg, 625);
-      assert.equal(result.maxPayloadKg, 1500);
-      assert.ok(result.weightUtilizationPct < 50);
-      assert.equal(result.placedCount, 35);
-      assert.equal(result.unpackedPackages.length, 0);
-      assert.ok(result.placedPackages.length === 35);
+      expect(result.isFit).toBe(true);
+      expect(result.isOverweight).toBe(false);
+      expect(result.isOvervolume).toBe(false);
+      expect(result.totalWeightKg).toBe(625);
+      expect(result.maxPayloadKg).toBe(1500);
+      expect(result.weightUtilizationPct < 50).toBeTruthy();
+      expect(result.placedCount).toBe(35);
+      expect(result.unpackedPackages.length).toBe(0);
+      expect(result.placedPackages.length === 35).toBeTruthy();
     });
 
     it('1.2 Should detect overweight violation when payload exceeds truck limit', () => {
@@ -75,10 +74,10 @@ describe('@kido/fleet-routing Unit Tests', () => {
 
       const result = calculateTruckPacking('DRY_VAN_1_5T', items);
 
-      assert.equal(result.isOverweight, true);
-      assert.equal(result.isFit, false);
-      assert.ok(result.totalWeightKg > 1500);
-      assert.ok(result.warnings.some((w) => w.includes('Quá tải trọng')));
+      expect(result.isOverweight).toBe(true);
+      expect(result.isFit).toBe(false);
+      expect(result.totalWeightKg > 1500).toBeTruthy();
+      expect(result.warnings.some((w) => w.includes('Quá tải trọng'))).toBeTruthy();
     });
 
     it('1.3 Should enforce cold-chain requirement: warns on Dry Van, passes on Reefer', () => {
@@ -98,14 +97,14 @@ describe('@kido/fleet-routing Unit Tests', () => {
 
       // Test Dry Van: Should fail refrigeration check
       const dryResult = calculateTruckPacking('DRY_VAN_1_5T', frozenItems);
-      assert.equal(dryResult.isRefrigerationCompatible, false);
-      assert.equal(dryResult.isFit, false);
-      assert.ok(dryResult.warnings.some((w) => w.includes('hàng lạnh')));
+      expect(dryResult.isRefrigerationCompatible).toBe(false);
+      expect(dryResult.isFit).toBe(false);
+      expect(dryResult.warnings.some((w) => w.includes('hàng lạnh'))).toBeTruthy();
 
       // Test Reefer: Should pass refrigeration check
       const reeferResult = calculateTruckPacking('REEFER_FROZEN', frozenItems);
-      assert.equal(reeferResult.isRefrigerationCompatible, true);
-      assert.equal(reeferResult.isFit, true);
+      expect(reeferResult.isRefrigerationCompatible).toBe(true);
+      expect(reeferResult.isFit).toBe(true);
     });
 
     it('1.4 Should detect dimension violation when item is physically larger than truck cavity', () => {
@@ -122,8 +121,8 @@ describe('@kido/fleet-routing Unit Tests', () => {
       ];
 
       const result = calculateTruckPacking('DRY_VAN_1_5T', giantItem);
-      assert.equal(result.isDimensionViolated, true);
-      assert.equal(result.isFit, false);
+      expect(result.isDimensionViolated).toBe(true);
+      expect(result.isFit).toBe(false);
     });
 
     it('1.5 Should compute center of gravity and axle load distribution', () => {
@@ -140,12 +139,9 @@ describe('@kido/fleet-routing Unit Tests', () => {
       ];
 
       const result = calculateTruckPacking('DRY_VAN_2_5T', items);
-      assert.ok(result.axleLoadDistribution.frontAxlePct > 0);
-      assert.ok(result.axleLoadDistribution.rearAxlePct > 0);
-      assert.equal(
-        Math.round(result.axleLoadDistribution.frontAxlePct + result.axleLoadDistribution.rearAxlePct),
-        100
-      );
+      expect(result.axleLoadDistribution.frontAxlePct > 0).toBeTruthy();
+      expect(result.axleLoadDistribution.rearAxlePct > 0).toBeTruthy();
+      expect(Math.round(result.axleLoadDistribution.frontAxlePct + result.axleLoadDistribution.rearAxlePct)).toBe(100);
     });
   });
 
@@ -222,7 +218,7 @@ describe('@kido/fleet-routing Unit Tests', () => {
         deliveryStops[0].longitude,
         1.32
       );
-      assert.ok(dist >= 8.0 && dist <= 12.0, `Expected distance ~9-11km, got ${dist}`);
+      expect(dist >= 8.0 && dist <= 12.0, `Expected distance ~9-11km, got ${dist}`).toBeTruthy();
     });
 
     it('2.2 Should optimize multi-stop route and achieve distance savings vs naive order', () => {
@@ -242,24 +238,24 @@ describe('@kido/fleet-routing Unit Tests', () => {
         departureTime: '08:00',
       });
 
-      assert.equal(result.optimizedSequence.length, 6);
-      assert.ok(result.optimizedDistanceKm > 0);
-      assert.ok(result.originalDistanceKm >= result.optimizedDistanceKm);
-      assert.ok(result.distanceSavedKm >= 0);
-      assert.ok(result.savingsPercentage >= 0);
-      assert.ok(result.legs.length === 7); // 6 stops + 1 return leg to depot
+      expect(result.optimizedSequence.length).toBe(6);
+      expect(result.optimizedDistanceKm > 0).toBeTruthy();
+      expect(result.originalDistanceKm >= result.optimizedDistanceKm).toBeTruthy();
+      expect(result.distanceSavedKm >= 0).toBeTruthy();
+      expect(result.savingsPercentage >= 0).toBeTruthy();
+      expect(result.legs.length === 7).toBeTruthy(); // 6 stops + 1 return leg to depot
 
       // Validate first leg departs depot at 08:00
-      assert.equal(result.legs[0].fromId, 'DEPOT-HCM');
-      assert.ok(result.legs[0].arrivalEstimatedTime.length === 5);
-      assert.ok(result.fullGoogleMapsUrl.includes('google.com/maps/dir/'));
+      expect(result.legs[0].fromId).toBe('DEPOT-HCM');
+      expect(result.legs[0].arrivalEstimatedTime.length === 5).toBeTruthy();
+      expect(result.fullGoogleMapsUrl.includes('google.com/maps/dir/')).toBeTruthy();
     });
 
     it('2.3 Should handle empty delivery stops without crashing', () => {
       const result = optimizeDeliveryRoute(centralDepot, []);
-      assert.equal(result.optimizedSequence.length, 0);
-      assert.equal(result.originalDistanceKm, 0);
-      assert.equal(result.distanceSavedKm, 0);
+      expect(result.optimizedSequence.length).toBe(0);
+      expect(result.originalDistanceKm).toBe(0);
+      expect(result.distanceSavedKm).toBe(0);
     });
   });
 
@@ -278,10 +274,10 @@ describe('@kido/fleet-routing Unit Tests', () => {
       });
 
       // Base 13.5 L/100km * load(+13%) * traffic(+15%) = ~17.5 L/100km -> 80km = ~14 liters
-      assert.equal(estimate.truckType, 'DRY_VAN_2_5T');
-      assert.equal(estimate.distanceKm, 80);
-      assert.ok(estimate.totalEstimatedLiters >= 12 && estimate.totalEstimatedLiters <= 17);
-      assert.ok(estimate.totalEstimatedCostVnd > 250000 && estimate.totalEstimatedCostVnd < 380000);
+      expect(estimate.truckType).toBe('DRY_VAN_2_5T');
+      expect(estimate.distanceKm).toBe(80);
+      expect(estimate.totalEstimatedLiters >= 12 && estimate.totalEstimatedLiters <= 17).toBeTruthy();
+      expect(estimate.totalEstimatedCostVnd > 250000 && estimate.totalEstimatedCostVnd < 380000).toBeTruthy();
     });
 
     it('3.2 Should include reefer compressor fuel consumption for frozen cargo truck', () => {
@@ -293,8 +289,8 @@ describe('@kido/fleet-routing Unit Tests', () => {
         dieselPriceVndPerLiter: 21500,
       });
 
-      assert.ok(estimate.reeferLiters >= 11);
-      assert.ok(estimate.totalEstimatedLiters > estimate.drivingLiters);
+      expect(estimate.reeferLiters >= 11).toBeTruthy();
+      expect(estimate.totalEstimatedLiters > estimate.drivingLiters).toBeTruthy();
     });
 
     it('3.3 Should reconcile driver fuel receipt with NORMAL status within tolerance', () => {
@@ -318,9 +314,9 @@ describe('@kido/fleet-routing Unit Tests', () => {
       };
 
       const audit = reconcileFuelReceipt(receipt, estimate);
-      assert.equal(audit.status, 'NORMAL');
-      assert.equal(audit.isFlaggedForAudit, false);
-      assert.ok(audit.variancePct <= 8);
+      expect(audit.status).toBe('NORMAL');
+      expect(audit.isFlaggedForAudit).toBe(false);
+      expect(audit.variancePct <= 8).toBeTruthy();
     });
 
     it('3.4 Should flag HIGH_RISK_ANOMALY when fuel consumption exceeds 18%', () => {
@@ -343,10 +339,10 @@ describe('@kido/fleet-routing Unit Tests', () => {
       };
 
       const audit = reconcileFuelReceipt(abnormalReceipt, estimate);
-      assert.equal(audit.status, 'HIGH_RISK_ANOMALY');
-      assert.equal(audit.isFlaggedForAudit, true);
-      assert.ok(audit.variancePct > 18);
-      assert.ok(audit.actionRecommendation.includes('KHÓA THANH TOÁN'));
+      expect(audit.status).toBe('HIGH_RISK_ANOMALY');
+      expect(audit.isFlaggedForAudit).toBe(true);
+      expect(audit.variancePct > 18).toBeTruthy();
+      expect(audit.actionRecommendation.includes('KHÓA THANH TOÁN')).toBeTruthy();
     });
   });
 
@@ -357,17 +353,11 @@ describe('@kido/fleet-routing Unit Tests', () => {
     it('4.1 Should compute standard SHA-256 matching official FIPS test vectors', () => {
       // Known standard SHA-256 test vectors:
       // Empty string: e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
-      assert.equal(
-        computeSha256(''),
-        'e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855'
-      );
+      expect(computeSha256('')).toBe('e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855');
 
       // "The quick brown fox jumps over the lazy dog"
       // d7a8fbb307d7809469ca9abcb0082e4f8d5651e46d3cdb762d02d0bf37c9e592
-      assert.equal(
-        computeSha256('The quick brown fox jumps over the lazy dog'),
-        'd7a8fbb307d7809469ca9abcb0082e4f8d5651e46d3cdb762d02d0bf37c9e592'
-      );
+      expect(computeSha256('The quick brown fox jumps over the lazy dog')).toBe('d7a8fbb307d7809469ca9abcb0082e4f8d5651e46d3cdb762d02d0bf37c9e592');
     });
 
     it('4.2 Should sign e-POD and verify cryptographic integrity as valid', () => {
@@ -395,14 +385,14 @@ describe('@kido/fleet-routing Unit Tests', () => {
 
       const epod = signElectronicProofOfDelivery(input);
 
-      assert.ok(epod.epodId.startsWith('EPOD-'));
-      assert.equal(epod.verificationHash.length, 64);
-      assert.equal(epod.status, 'DELIVERED_VERIFIED');
+      expect(epod.epodId.startsWith('EPOD-')).toBeTruthy();
+      expect(epod.verificationHash.length).toBe(64);
+      expect(epod.status).toBe('DELIVERED_VERIFIED');
 
       // Verify integrity
       const verification = verifyEpodIntegrity(epod);
-      assert.equal(verification.isValid, true);
-      assert.equal(verification.actualHash, epod.verificationHash);
+      expect(verification.isValid).toBe(true);
+      expect(verification.actualHash).toBe(epod.verificationHash);
     });
 
     it('4.3 Should detect anti-tamper alteration when any payload field is manipulated', () => {
@@ -430,18 +420,18 @@ describe('@kido/fleet-routing Unit Tests', () => {
 
       // Tamper 1: Attacker changes delivered count from 5 to 4
       const tamperedCountEpod = { ...epod, cargoDeliveredCount: 4 };
-      assert.equal(verifyEpodIntegrity(tamperedCountEpod).isValid, false);
+      expect(verifyEpodIntegrity(tamperedCountEpod).isValid).toBe(false);
 
       // Tamper 2: GPS coordinate shifted
       const tamperedGpsEpod = {
         ...epod,
         gpsLocation: { ...epod.gpsLocation, latitude: 10.7759 },
       };
-      assert.equal(verifyEpodIntegrity(tamperedGpsEpod).isValid, false);
+      expect(verifyEpodIntegrity(tamperedGpsEpod).isValid).toBe(false);
 
       // Tamper 3: Signature forged
       const tamperedSigEpod = { ...epod, signatureData: 'forged-signature-stroke' };
-      assert.equal(verifyEpodIntegrity(tamperedSigEpod).isValid, false);
+      expect(verifyEpodIntegrity(tamperedSigEpod).isValid).toBe(false);
     });
 
     it('4.4 Should generate human-readable markdown e-POD certificate', () => {
@@ -470,11 +460,11 @@ describe('@kido/fleet-routing Unit Tests', () => {
       const epod = signElectronicProofOfDelivery(input);
       const certMarkdown = generateEpodCertificateMarkdown(epod);
 
-      assert.ok(certMarkdown.includes('BIÊN BẢN BÀN GIAO ĐIỆN TỬ'));
-      assert.ok(certMarkdown.includes('51D-555.88'));
-      assert.ok(certMarkdown.includes('-18.5°C'));
-      assert.ok(certMarkdown.includes(epod.verificationHash));
-      assert.ok(certMarkdown.includes('ĐÃ XÁC THỰC TOÀN VẸN (SHA-256)'));
+      expect(certMarkdown.includes('BIÊN BẢN BÀN GIAO ĐIỆN TỬ')).toBeTruthy();
+      expect(certMarkdown.includes('51D-555.88')).toBeTruthy();
+      expect(certMarkdown.includes('-18.5°C')).toBeTruthy();
+      expect(certMarkdown.includes(epod.verificationHash)).toBeTruthy();
+      expect(certMarkdown.includes('ĐÃ XÁC THỰC TOÀN VẸN (SHA-256)')).toBeTruthy();
     });
   });
 });

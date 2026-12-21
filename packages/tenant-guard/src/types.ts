@@ -57,7 +57,7 @@ export const TenantContextSchema = z.object({
   isFranchise: z.boolean().optional().default(false),
   franchiseeId: z.string().optional(),
   accessibleBranchIds: z.array(z.string()).optional(),
-  metadata: z.record(z.unknown()).optional(),
+  metadata: z.record(z.string(), z.unknown()).optional(),
 });
 export type TenantContext = z.infer<typeof TenantContextSchema>;
 export type TenantContextInput = z.input<typeof TenantContextSchema>;
@@ -71,7 +71,7 @@ export const BranchContextSchema = z.object({
   isFranchise: z.boolean().optional().default(false),
   franchiseeId: z.string().optional(),
   openingHours: TimeWindowSchema.optional(),
-  metadata: z.record(z.unknown()).optional(),
+  metadata: z.record(z.string(), z.unknown()).optional(),
 });
 export type BranchContext = z.infer<typeof BranchContextSchema>;
 export type BranchContextInput = z.input<typeof BranchContextSchema>;
@@ -80,7 +80,7 @@ export const UserContextSchema = z.object({
   userId: z.string().min(1, 'userId is required'),
   role: RoleSchema,
   tenantId: z.string().min(1, 'tenantId is required'),
-  email: z.string().email().optional(),
+  email: z.email().optional(),
   name: z.string().optional(),
   subCompanyId: z.string().optional(),
   regionId: z.string().optional(),
@@ -91,7 +91,7 @@ export const UserContextSchema = z.object({
   maxApprovalAmount: z.number().nonnegative().optional(),
   shiftHours: ShiftHoursSchema.optional(),
   customPermissions: z.array(z.string()).optional(),
-  metadata: z.record(z.unknown()).optional(),
+  metadata: z.record(z.string(), z.unknown()).optional(),
 });
 export type UserContext = z.infer<typeof UserContextSchema>;
 export type UserContextInput = z.input<typeof UserContextSchema>;
@@ -112,7 +112,7 @@ export const ResourceAttributesSchema = z.object({
   openingHours: TimeWindowSchema.optional(),
   ownerId: z.string().optional(),
   resourceType: z.string().optional(),
-  metadata: z.record(z.unknown()).optional(),
+  metadata: z.record(z.string(), z.unknown()).optional(),
 });
 export type ResourceAttributes = z.infer<typeof ResourceAttributesSchema>;
 

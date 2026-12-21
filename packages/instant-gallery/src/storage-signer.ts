@@ -1,4 +1,4 @@
-import * as crypto from 'node:crypto';
+import { timingSafeEqual } from 'node:crypto';
 import {
   AccessTier,
   GuestAccessPass,
@@ -68,7 +68,7 @@ export class StorageSigner {
 
     // Cryptographic signature over pathname, tier, expires and disposition
     const stringToSign = `${urlObj.pathname}|${tier}|${expiresAt}|${disposition}`;
-    const signature = crypto.createHmac('sha256', this.secret).update(stringToSign).digest('hex');
+    const signature = new Bun.CryptoHasher('sha256', this.secret).update(stringToSign).digest('hex');
 
     urlObj.searchParams.set('sig', signature);
     return urlObj.toString();
@@ -95,12 +95,12 @@ export class StorageSigner {
       }
 
       const stringToSign = `${url.pathname}|${tier}|${expiresAt}|${disposition}`;
-      const expectedSig = crypto.createHmac('sha256', this.secret).update(stringToSign).digest('hex');
+      const expectedSig = new Bun.CryptoHasher('sha256', this.secret).update(stringToSign).digest('hex');
 
       const expectedBuf = Buffer.from(expectedSig);
       const actualBuf = Buffer.from(sig);
 
-      if (expectedBuf.length !== actualBuf.length || !crypto.timingSafeEqual(expectedBuf, actualBuf)) {
+      if (expectedBuf.length !== actualBuf.length || !timingSafeEqual(expectedBuf, actualBuf)) {
         return { isValid: false, error: 'Chữ ký presigned URL không chính xác' };
       }
 

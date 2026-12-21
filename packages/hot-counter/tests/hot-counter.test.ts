@@ -1,5 +1,4 @@
-import { describe, it, beforeEach } from "node:test";
-import assert from "node:assert/strict";
+import { describe, it, beforeEach, expect } from "bun:test";
 import {
   MicroBatchCoalescer,
   ValkeyWriteBehindCounter,
@@ -30,9 +29,9 @@ describe("Màn 07: @kido/hot-counter Core Package", () => {
       coalescer.record("marker-touch-liit-60", 2);
       coalescer.record("marker-touch-liit-60", 7);
 
-      assert.strictEqual(coalescer.getPendingCount(), 1);
+      expect(coalescer.getPendingCount()).toBe(1);
       const pending = coalescer.peekPending();
-      assert.strictEqual(pending.get("marker-touch-liit-60"), 10);
+      expect(pending.get("marker-touch-liit-60")).toBe(10);
     });
 
     it("automatically drops keys whose net delta is 0 (0 DB writes)", async () => {
@@ -40,14 +39,14 @@ describe("Màn 07: @kido/hot-counter Core Package", () => {
       coalescer.record("canvas-mont-marte-30x40", 10);
       coalescer.record("canvas-mont-marte-30x40", -10);
 
-      assert.strictEqual(coalescer.getPendingCount(), 1); // key exists in map with 0
+      expect(coalescer.getPendingCount()).toBe(1); // key exists in map with 0
       const flushResult = await coalescer.flushNow();
 
-      assert.strictEqual(flushResult.flushedRows, 0);
-      assert.strictEqual(flushResult.zeroNetDropped, 1);
-      assert.strictEqual(flushResult.sql, "");
-      assert.strictEqual(flushResult.params.length, 0);
-      assert.strictEqual(coalescer.getStats().totalZeroNetDropped, 1);
+      expect(flushResult.flushedRows).toBe(0);
+      expect(flushResult.zeroNetDropped).toBe(1);
+      expect(flushResult.sql).toBe("");
+      expect(flushResult.params.length).toBe(0);
+      expect(coalescer.getStats().totalZeroNetDropped).toBe(1);
     });
 
     it("generates parameterized Single-Statement PostgreSQL UPDATE ... FROM (VALUES ...)", async () => {
@@ -55,17 +54,15 @@ describe("Màn 07: @kido/hot-counter Core Package", () => {
       coalescer.record("sku-canson-a4", 12);
 
       const flushResult = await coalescer.flushNow();
-      assert.strictEqual(flushResult.flushedRows, 2);
-      assert.strictEqual(flushResult.zeroNetDropped, 0);
-      assert.ok(flushResult.sql.includes('UPDATE "store_products" AS t'));
-      assert.ok(flushResult.sql.includes('SET "sold_count" = t."sold_count" + v.delta::bigint'));
-      assert.ok(
-        flushResult.sql.includes(
+      expect(flushResult.flushedRows).toBe(2);
+      expect(flushResult.zeroNetDropped).toBe(0);
+      expect(flushResult.sql.includes('UPDATE "store_products" AS t')).toBeTruthy();
+      expect(flushResult.sql.includes('SET "sold_count" = t."sold_count" + v.delta::bigint')).toBeTruthy();
+      expect(flushResult.sql.includes(
           'FROM (VALUES ($1::text, $2::bigint), ($3::text, $4::bigint)) AS v(id, delta)'
-        )
-      );
-      assert.ok(flushResult.sql.includes('WHERE t."id" = v.id;'));
-      assert.deepStrictEqual(flushResult.params, ["sku-holbein-24", 5, "sku-canson-a4", 12]);
+        )).toBeTruthy();
+      expect(flushResult.sql.includes('WHERE t."id" = v.id;')).toBeTruthy();
+      expect(flushResult.params).toStrictEqual(["sku-holbein-24", 5, "sku-canson-a4", 12]);
     });
 
     it("compresses 1,000 concurrent events into 1 single SQL statement (99.9% reduction)", async () => {
@@ -82,17 +79,17 @@ describe("Màn 07: @kido/hot-counter Core Package", () => {
         executedQueries.push(sql);
       });
 
-      assert.strictEqual(executedQueries.length, 1); // 1 single SQL round-trip!
-      assert.strictEqual(flushResult.flushedRows, 5); // 5 rows updated
-      assert.strictEqual(flushResult.inputEventsInBatch, 1000);
-      assert.strictEqual(flushResult.sqlStatementsSaved, 999);
-      assert.ok(flushResult.writeAmplificationReductionRatio > 0.99);
+      expect(executedQueries.length).toBe(1); // 1 single SQL round-trip!
+      expect(flushResult.flushedRows).toBe(5); // 5 rows updated
+      expect(flushResult.inputEventsInBatch).toBe(1000);
+      expect(flushResult.sqlStatementsSaved).toBe(999);
+      expect(flushResult.writeAmplificationReductionRatio > 0.99).toBeTruthy();
 
       const stats = coalescer.getStats();
-      assert.strictEqual(stats.totalInputEvents, 1000);
-      assert.strictEqual(stats.totalFlushedRows, 5);
-      assert.strictEqual(stats.sqlStatementsSaved, 999);
-      assert.strictEqual(stats.reductionPercent, "99.5%");
+      expect(stats.totalInputEvents).toBe(1000);
+      expect(stats.totalFlushedRows).toBe(5);
+      expect(stats.sqlStatementsSaved).toBe(999);
+      expect(stats.reductionPercent).toBe("99.5%");
     });
 
     it("merges uncommitted deltas back into live Map if DB executor fails (Zero Lost Updates)", async () => {
@@ -106,25 +103,22 @@ describe("Màn 07: @kido/hot-counter Core Package", () => {
         throw new Error("PostgreSQL connection timeout [ECONNRESET]");
       };
 
-      await assert.rejects(
-        async () => {
+      await expect((async () => {
           await coalescer.flushNow(failingExecutor);
-        },
-        /ECONNRESET/
-      );
+        })()).rejects.toThrow(/ECONNRESET/);
 
       // Verify state was merged back
-      assert.strictEqual(coalescer.getPendingCount(), 2);
-      assert.strictEqual(coalescer.peekPending().get("sku-precious-1"), 10);
-      assert.strictEqual(coalescer.peekPending().get("sku-precious-2"), 20);
+      expect(coalescer.getPendingCount()).toBe(2);
+      expect(coalescer.peekPending().get("sku-precious-1")).toBe(10);
+      expect(coalescer.peekPending().get("sku-precious-2")).toBe(20);
 
       // Now add more events while recovered
       coalescer.record("sku-precious-1", 5);
 
       // Retry with healthy executor
       const recoveredResult = await coalescer.flushNow(async () => {});
-      assert.strictEqual(recoveredResult.flushedRows, 2);
-      assert.deepStrictEqual(recoveredResult.params, [
+      expect(recoveredResult.flushedRows).toBe(2);
+      expect(recoveredResult.params).toStrictEqual([
         "sku-precious-1",
         15,
         "sku-precious-2",
@@ -152,7 +146,7 @@ describe("Màn 07: @kido/hot-counter Core Package", () => {
       await counter.increment("view:holbein-24", 4);
       const total = await counter.increment("view:holbein-24", 5);
 
-      assert.strictEqual(total, 10);
+      expect(total).toBe(10);
     });
 
     it("drains dirty hash atomically using LUA_ATOMIC_DRAIN_HASH script", async () => {
@@ -160,14 +154,14 @@ describe("Màn 07: @kido/hot-counter Core Package", () => {
       await counter.increment("view:canson-a4", 50);
 
       const deltas = await counter.drainDirty();
-      assert.deepStrictEqual(deltas, {
+      expect(deltas).toStrictEqual({
         "view:holbein-24": 100,
         "view:canson-a4": 50,
       });
 
       // Verify hash was wiped atomically in Valkey
       const secondDrain = await counter.drainDirty();
-      assert.deepStrictEqual(secondDrain, {});
+      expect(secondDrain).toStrictEqual({});
     });
 
     it("enforces Bounded Flash Sale Inventory via Lua gate (Zero Oversell under concurrency)", async () => {
@@ -193,35 +187,32 @@ describe("Màn 07: @kido/hot-counter Core Package", () => {
       const successfulPurchases = results.filter((r) => r === true).length;
       const rejectedPurchases = results.filter((r) => r === false).length;
 
-      assert.strictEqual(successfulPurchases, INITIAL_STOCK); // Exact 150!
-      assert.strictEqual(rejectedPurchases, CONCURRENT_BUYERS - INITIAL_STOCK); // Exact 850 rejected!
+      expect(successfulPurchases).toBe(INITIAL_STOCK); // Exact 150!
+      expect(rejectedPurchases).toBe(CONCURRENT_BUYERS - INITIAL_STOCK); // Exact 850 rejected!
 
       // Remaining stock must be exactly 0, never negative
       const remainingStock = await counter.getStock(sku);
-      assert.strictEqual(remainingStock, 0);
+      expect(remainingStock).toBe(0);
 
       // Verify dirty inventory delta matches exactly -150
       const dirtyDeltas = await counter.drainDirty("test:stock:dirty");
-      assert.strictEqual(dirtyDeltas[sku], -150);
+      expect(dirtyDeltas[sku]).toBe(-150);
     });
 
     it("rolls back dirty deltas to Valkey if database batch write fails", async () => {
       await counter.increment("click:marker-60", 42);
 
       let attempts = 0;
-      await assert.rejects(
-        async () => {
+      await expect((async () => {
           await counter.flushToDatabase(async () => {
             attempts++;
             throw new Error("PostgreSQL write failed: dead tuple threshold reached");
           });
-        },
-        /dead tuple threshold/
-      );
+        })()).rejects.toThrow(/dead tuple threshold/);
 
       // Verify delta was restored back into Valkey dirty hash
       const reDrain = await counter.drainDirty();
-      assert.strictEqual(reDrain["click:marker-60"], 42);
+      expect(reDrain["click:marker-60"]).toBe(42);
     });
   });
 
@@ -242,9 +233,9 @@ describe("Màn 07: @kido/hot-counter Core Package", () => {
       const slot2 = getSlotId("user-buyer-100", 16);
       const slot3 = getSlotId("user-buyer-200", 16);
 
-      assert.strictEqual(slot1, slot2);
-      assert.ok(slot1 >= 0 && slot1 < 16);
-      assert.ok(slot3 >= 0 && slot3 < 16);
+      expect(slot1).toBe(slot2);
+      expect(slot1 >= 0 && slot1 < 16).toBeTruthy();
+      expect(slot3 >= 0 && slot3 < 16).toBeTruthy();
     });
 
     it("multiplies concurrency by 16x across physical slot rows", () => {
@@ -256,14 +247,14 @@ describe("Màn 07: @kido/hot-counter Core Package", () => {
         memorySimulator.increment(entityType, entityId, 1, `buyer_req_${i}`);
       }
 
-      assert.strictEqual(memorySimulator.getTotal(entityType, entityId), 160);
+      expect(memorySimulator.getTotal(entityType, entityId)).toBe(160);
 
       const breakdown = memorySimulator.getSlotBreakdown(entityType, entityId);
-      assert.strictEqual(breakdown.length, 16);
+      expect(breakdown.length).toBe(16);
 
       // Every slot should receive a roughly balanced share
       const nonZeroSlots = breakdown.filter((v) => v > 0);
-      assert.ok(nonZeroSlots.length >= 14);
+      expect(nonZeroSlots.length >= 14).toBeTruthy();
     });
 
     it("prevents overselling with Bounded SKIP LOCKED fallback under 500 concurrent buyers", () => {
@@ -273,7 +264,7 @@ describe("Màn 07: @kido/hot-counter Core Package", () => {
 
       // Initialize 100 units across 16 slots (~6-7 units per slot)
       memorySimulator.initializeStock(entityType, entityId, TOTAL_STOCK);
-      assert.strictEqual(memorySimulator.getTotal(entityType, entityId), TOTAL_STOCK);
+      expect(memorySimulator.getTotal(entityType, entityId)).toBe(TOTAL_STOCK);
 
       const CONCURRENT_BUYERS = 500;
       let successCount = 0;
@@ -295,16 +286,16 @@ describe("Màn 07: @kido/hot-counter Core Package", () => {
       }
 
       // Mathematical anti-oversell invariants:
-      assert.strictEqual(successCount, TOTAL_STOCK); // Exactly 100 sold!
-      assert.strictEqual(rejectionCount, CONCURRENT_BUYERS - TOTAL_STOCK); // 400 rejected!
-      assert.ok(fallbackCount > 0); // Proves fallback triggered when preferred slot emptied
-      assert.strictEqual(memorySimulator.getTotal(entityType, entityId), 0); // Zero stock left, never < 0!
+      expect(successCount).toBe(TOTAL_STOCK); // Exactly 100 sold!
+      expect(rejectionCount).toBe(CONCURRENT_BUYERS - TOTAL_STOCK); // 400 rejected!
+      expect(fallbackCount > 0).toBeTruthy(); // Proves fallback triggered when preferred slot emptied
+      expect(memorySimulator.getTotal(entityType, entityId)).toBe(0); // Zero stock left, never < 0!
     });
 
     it("generates PostgreSQL 18 Declarative DDL and UPSERT queries", () => {
       const ddl = slottedCounter.generateDDL();
-      assert.ok(ddl.includes('CREATE TABLE IF NOT EXISTS "store_hot_counter_slots"'));
-      assert.ok(ddl.includes('PRIMARY KEY ("entity_type", "entity_id", "slot_id")'));
+      expect(ddl.includes('CREATE TABLE IF NOT EXISTS "store_hot_counter_slots"')).toBeTruthy();
+      expect(ddl.includes('PRIMARY KEY ("entity_type", "entity_id", "slot_id")')).toBeTruthy();
 
       const incSql = slottedCounter.generateIncrementSQL({
         entityType: "product_views",
@@ -312,13 +303,13 @@ describe("Màn 07: @kido/hot-counter Core Package", () => {
         slotId: 4,
         delta: 1,
       });
-      assert.ok(incSql.sql.includes('INSERT INTO "store_hot_counter_slots"'));
-      assert.ok(incSql.sql.includes('ON CONFLICT ("entity_type", "entity_id", "slot_id")'));
-      assert.deepStrictEqual(incSql.params, ["product_views", "prod-1", 4, 1]);
+      expect(incSql.sql.includes('INSERT INTO "store_hot_counter_slots"')).toBeTruthy();
+      expect(incSql.sql.includes('ON CONFLICT ("entity_type", "entity_id", "slot_id")')).toBeTruthy();
+      expect(incSql.params).toStrictEqual(["product_views", "prod-1", 4, 1]);
 
       const aggSql = slottedCounter.generateAggregateReadSQL("product_views", "prod-1");
-      assert.ok(aggSql.sql.includes('SELECT COALESCE(SUM("value"), 0)::bigint AS total'));
-      assert.deepStrictEqual(aggSql.params, ["product_views", "prod-1"]);
+      expect(aggSql.sql.includes('SELECT COALESCE(SUM("value"), 0)::bigint AS total')).toBeTruthy();
+      expect(aggSql.params).toStrictEqual(["product_views", "prod-1"]);
 
       const deductSql = slottedCounter.generateBoundedDeductSQL({
         entityType: "flash_inventory",
@@ -326,11 +317,11 @@ describe("Màn 07: @kido/hot-counter Core Package", () => {
         qty: 1,
         callerKey: "req_123",
       });
-      assert.ok(deductSql.sql.includes("WITH candidate AS"));
-      assert.ok(deductSql.sql.includes("FOR UPDATE SKIP LOCKED"));
-      assert.strictEqual(deductSql.params[0], "flash_inventory");
-      assert.strictEqual(deductSql.params[1], "sku-hot-1");
-      assert.strictEqual(deductSql.params[2], 1);
+      expect(deductSql.sql.includes("WITH candidate AS")).toBeTruthy();
+      expect(deductSql.sql.includes("FOR UPDATE SKIP LOCKED")).toBeTruthy();
+      expect(deductSql.params[0]).toBe("flash_inventory");
+      expect(deductSql.params[1]).toBe("sku-hot-1");
+      expect(deductSql.params[2]).toBe(1);
     });
   });
 
@@ -346,10 +337,10 @@ describe("Màn 07: @kido/hot-counter Core Package", () => {
       const elapsed = performance.now() - start;
       const flushResult = await coalescer.flushNow();
 
-      assert.strictEqual(flushResult.flushedRows, 100);
-      assert.strictEqual(flushResult.inputEventsInBatch, 10000);
-      assert.strictEqual(flushResult.sqlStatementsSaved, 9999);
-      assert.ok(elapsed < 50); // Under 50ms for 10k ops in RAM (> 200,000 ops/sec)
+      expect(flushResult.flushedRows).toBe(100);
+      expect(flushResult.inputEventsInBatch).toBe(10000);
+      expect(flushResult.sqlStatementsSaved).toBe(9999);
+      expect(elapsed < 50).toBeTruthy(); // Under 50ms for 10k ops in RAM (> 200,000 ops/sec)
     });
 
     it("processes 10,000 operations through ValkeyWriteBehind in < 50ms", async () => {
@@ -364,8 +355,8 @@ describe("Màn 07: @kido/hot-counter Core Package", () => {
       const elapsed = performance.now() - start;
       const deltas = await counter.drainDirty();
 
-      assert.strictEqual(Object.keys(deltas).length, 50);
-      assert.ok(elapsed < 100);
+      expect(Object.keys(deltas).length).toBe(50);
+      expect(elapsed < 100).toBeTruthy();
     });
   });
 });

@@ -1,5 +1,4 @@
-import { describe, it, beforeEach, afterEach } from 'node:test';
-import assert from 'node:assert/strict';
+import { describe, it, beforeEach, afterEach, expect } from 'bun:test';
 import {
   HybridBatcher,
   MemoryBackend,
@@ -40,8 +39,8 @@ describe('@kido/batch-buffer Test Suite', () => {
         await batcher.push(`item-${i}`);
       }
 
-      assert.strictEqual(flushedBatches.length, 0);
-      assert.strictEqual(await batcher.size(), 49);
+      expect(flushedBatches.length).toBe(0);
+      expect(await batcher.size()).toBe(49);
 
       // Push 50th item: size trigger MUST fire immediately
       await batcher.push('item-50');
@@ -49,11 +48,11 @@ describe('@kido/batch-buffer Test Suite', () => {
       // Wait brief microtask for async flush
       await sleep(10);
 
-      assert.strictEqual(flushedBatches.length, 1);
-      assert.strictEqual(flushedBatches[0].length, 50);
-      assert.strictEqual(flushedBatches[0][0], 'item-1');
-      assert.strictEqual(flushedBatches[0][49], 'item-50');
-      assert.strictEqual(await batcher.size(), 0);
+      expect(flushedBatches.length).toBe(1);
+      expect(flushedBatches[0].length).toBe(50);
+      expect(flushedBatches[0][0]).toBe('item-1');
+      expect(flushedBatches[0][49]).toBe('item-50');
+      expect(await batcher.size()).toBe(0);
 
       await batcher.shutdown();
     });
@@ -76,16 +75,16 @@ describe('@kido/batch-buffer Test Suite', () => {
       await sleep(20);
 
       // Should have flushed 2 batches of 50 = 100 items, leaving 25 items in queue
-      assert.strictEqual(flushedBatches.length, 2);
-      assert.strictEqual(flushedBatches[0].length, 50);
-      assert.strictEqual(flushedBatches[1].length, 50);
-      assert.strictEqual(await batcher.size(), 25);
+      expect(flushedBatches.length).toBe(2);
+      expect(flushedBatches[0].length).toBe(50);
+      expect(flushedBatches[1].length).toBe(50);
+      expect(await batcher.size()).toBe(25);
 
       // Drain remaining 25 items
       await batcher.drain();
-      assert.strictEqual(flushedBatches.length, 3);
-      assert.strictEqual(flushedBatches[2].length, 25);
-      assert.strictEqual(await batcher.size(), 0);
+      expect(flushedBatches.length).toBe(3);
+      expect(flushedBatches[2].length).toBe(25);
+      expect(await batcher.size()).toBe(0);
 
       await batcher.shutdown();
     });
@@ -106,20 +105,20 @@ describe('@kido/batch-buffer Test Suite', () => {
       await batcher.push('low-traffic-item-2');
       await batcher.push('low-traffic-item-3');
 
-      assert.strictEqual(flushedBatches.length, 0);
-      assert.strictEqual(await batcher.size(), 3);
+      expect(flushedBatches.length).toBe(0);
+      expect(await batcher.size()).toBe(3);
 
       // Wait for time window trigger to fire
       await sleep(150);
 
-      assert.strictEqual(flushedBatches.length, 1);
-      assert.strictEqual(flushedBatches[0].length, 3);
-      assert.deepStrictEqual(flushedBatches[0], [
+      expect(flushedBatches.length).toBe(1);
+      expect(flushedBatches[0].length).toBe(3);
+      expect(flushedBatches[0]).toStrictEqual([
         'low-traffic-item-1',
         'low-traffic-item-2',
         'low-traffic-item-3',
       ]);
-      assert.strictEqual(await batcher.size(), 0);
+      expect(await batcher.size()).toBe(0);
 
       await batcher.shutdown();
     });
@@ -138,15 +137,15 @@ describe('@kido/batch-buffer Test Suite', () => {
       // Push 5 items to trigger SIZE flush
       await batcher.pushMany([1, 2, 3, 4, 5]);
       await sleep(10);
-      assert.strictEqual(flushTimestamps.length, 1);
+      expect(flushTimestamps.length).toBe(1);
 
       // Push 1 item: timer starts fresh at ~t=10ms, should fire at ~t=110ms
       await batcher.push(6);
       await sleep(50); // t=60ms (not yet 100ms)
-      assert.strictEqual(flushTimestamps.length, 1);
+      expect(flushTimestamps.length).toBe(1);
 
       await sleep(80); // t=140ms (now 100ms has elapsed since push(6))
-      assert.strictEqual(flushTimestamps.length, 2);
+      expect(flushTimestamps.length).toBe(2);
 
       await batcher.shutdown();
     });
@@ -195,12 +194,12 @@ describe('@kido/batch-buffer Test Suite', () => {
       await batcher.drain();
 
       // Mutex lock assertion: concurrent flushes MUST NEVER exceed 1
-      assert.strictEqual(maxConcurrentFlushes, 1);
-      assert.strictEqual(activeFlushes, 0);
+      expect(maxConcurrentFlushes).toBe(1);
+      expect(activeFlushes).toBe(0);
 
       // Verify all 50 items were flushed without loss
-      assert.strictEqual(flushedItems.length, 50);
-      assert.strictEqual(new Set(flushedItems).size, 50);
+      expect(flushedItems.length).toBe(50);
+      expect(new Set(flushedItems).size).toBe(50);
 
       await batcher.shutdown();
     });
@@ -222,26 +221,26 @@ describe('@kido/batch-buffer Test Suite', () => {
         onBackpressure: (dropped, policy) => {
           backpressureEventFired = true;
           droppedByEvent = dropped;
-          assert.strictEqual(policy, 'DROP_OLDEST');
+          expect(policy).toBe('DROP_OLDEST');
         },
         flusher: () => {},
       });
 
       // Push 5 items (queue full: [1, 2, 3, 4, 5])
       await batcher.pushMany([1, 2, 3, 4, 5]);
-      assert.strictEqual(await batcher.size(), 5);
+      expect(await batcher.size()).toBe(5);
 
       // Push 3 more items: items 1, 2, 3 must be evicted, queue has [4, 5, 6, 7, 8]
       await batcher.pushMany([6, 7, 8]);
-      assert.strictEqual(await batcher.size(), 5);
+      expect(await batcher.size()).toBe(5);
 
       const remaining = await batcher.peek();
-      assert.deepStrictEqual(remaining, [4, 5, 6, 7, 8]);
-      assert.strictEqual(backpressureEventFired, true);
-      assert.strictEqual(droppedByEvent, 3);
+      expect(remaining).toStrictEqual([4, 5, 6, 7, 8]);
+      expect(backpressureEventFired).toBe(true);
+      expect(droppedByEvent).toBe(3);
 
       const metrics = batcher.getMetrics();
-      assert.strictEqual(metrics.droppedItemsCount, 3);
+      expect(metrics.droppedItemsCount).toBe(3);
 
       await batcher.shutdown();
     });
@@ -256,8 +255,8 @@ describe('@kido/batch-buffer Test Suite', () => {
         backpressurePolicy: 'DROP_NEWEST',
         onBackpressure: (dropped, policy) => {
           backpressureEventFired = true;
-          assert.strictEqual(dropped, 3);
-          assert.strictEqual(policy, 'DROP_NEWEST');
+          expect(dropped).toBe(3);
+          expect(policy).toBe('DROP_NEWEST');
         },
         flusher: () => {},
       });
@@ -268,13 +267,13 @@ describe('@kido/batch-buffer Test Suite', () => {
       // Try pushing 3 more items: they must be rejected
       await batcher.pushMany([6, 7, 8]);
 
-      assert.strictEqual(await batcher.size(), 5);
+      expect(await batcher.size()).toBe(5);
       const remaining = await batcher.peek();
-      assert.deepStrictEqual(remaining, [1, 2, 3, 4, 5]);
-      assert.strictEqual(backpressureEventFired, true);
+      expect(remaining).toStrictEqual([1, 2, 3, 4, 5]);
+      expect(backpressureEventFired).toBe(true);
 
       const metrics = batcher.getMetrics();
-      assert.strictEqual(metrics.droppedItemsCount, 3);
+      expect(metrics.droppedItemsCount).toBe(3);
 
       await batcher.shutdown();
     });
@@ -290,21 +289,20 @@ describe('@kido/batch-buffer Test Suite', () => {
 
       await batcher.pushMany([1, 2, 3, 4, 5]);
 
-      await assert.rejects(
-        async () => {
-          await batcher.push(6);
-        },
-        (err: unknown) => {
-          assert.ok(err instanceof BatchBufferOverflowError);
-          assert.strictEqual(err.capacity, 5);
-          assert.strictEqual(err.currentSize, 5);
-          return true;
-        }
-      );
+      let thrown: unknown;
+      try {
+        await batcher.push(6);
+      } catch (err) {
+        thrown = err;
+      }
+      expect(thrown).toBeInstanceOf(BatchBufferOverflowError);
+      const overflowErr = thrown as BatchBufferOverflowError;
+      expect(overflowErr.capacity).toBe(5);
+      expect(overflowErr.currentSize).toBe(5);
 
       const metrics = batcher.getMetrics();
-      assert.strictEqual(metrics.droppedItemsCount, 1);
-      assert.strictEqual(metrics.errorCount, 1);
+      expect(metrics.droppedItemsCount).toBe(1);
+      expect(metrics.errorCount).toBe(1);
 
       await batcher.shutdown();
     });
@@ -332,24 +330,19 @@ describe('@kido/batch-buffer Test Suite', () => {
 
       await sleep(10);
       // Batches 1 and 2 (20 items) flushed by size; 5 items pending in buffer
-      assert.strictEqual(await batcher.size(), 5);
+      expect(await batcher.size()).toBe(5);
 
       // Perform graceful shutdown
       await batcher.shutdown();
 
       // Buffer must be empty and all 25 items received by flusher
-      assert.strictEqual(await batcher.size(), 0);
-      assert.strictEqual(flushed.length, 25);
-      assert.strictEqual(flushed[24], 25);
-      assert.strictEqual(batcher.getStatus(), 'stopped');
+      expect(await batcher.size()).toBe(0);
+      expect(flushed.length).toBe(25);
+      expect(flushed[24]).toBe(25);
+      expect(batcher.getStatus()).toBe('stopped');
 
       // Subsequent pushes should be rejected
-      await assert.rejects(
-        async () => {
-          await batcher.push(26);
-        },
-        (err: unknown) => err instanceof BatchBufferShutdownError
-      );
+      await expect(batcher.push(26)).rejects.toBeInstanceOf(BatchBufferShutdownError);
     });
   });
 
@@ -370,17 +363,17 @@ describe('@kido/batch-buffer Test Suite', () => {
       await sleep(25);
 
       const metrics = batcher.getMetrics();
-      assert.strictEqual(metrics.flushedBatchesCount, 3);
-      assert.strictEqual(metrics.flushedItemsCount, 30);
-      assert.strictEqual(metrics.errorCount, 0);
-      assert.strictEqual(metrics.droppedItemsCount, 0);
-      assert.ok(typeof metrics.lastFlushTimestamp === 'number');
-      assert.ok(metrics.lastFlushDurationMs !== null && metrics.lastFlushDurationMs >= 0);
+      expect(metrics.flushedBatchesCount).toBe(3);
+      expect(metrics.flushedItemsCount).toBe(30);
+      expect(metrics.errorCount).toBe(0);
+      expect(metrics.droppedItemsCount).toBe(0);
+      expect(typeof metrics.lastFlushTimestamp === 'number').toBeTruthy();
+      expect(metrics.lastFlushDurationMs !== null && metrics.lastFlushDurationMs >= 0).toBeTruthy();
 
       batcher.resetMetrics();
       const resetSnapshot = batcher.getMetrics();
-      assert.strictEqual(resetSnapshot.flushedBatchesCount, 0);
-      assert.strictEqual(resetSnapshot.flushedItemsCount, 0);
+      expect(resetSnapshot.flushedBatchesCount).toBe(0);
+      expect(resetSnapshot.flushedItemsCount).toBe(0);
 
       await batcher.shutdown();
     });
@@ -394,22 +387,22 @@ describe('@kido/batch-buffer Test Suite', () => {
       const backend = new MemoryBackend<string>({ compactionThreshold: 4 });
 
       backend.push(['a', 'b', 'c', 'd', 'e']);
-      assert.strictEqual(backend.size(), 5);
+      expect(backend.size()).toBe(5);
 
       const peeked = backend.peek(2);
-      assert.deepStrictEqual(peeked, ['a', 'b']);
-      assert.strictEqual(backend.size(), 5);
+      expect(peeked).toStrictEqual(['a', 'b']);
+      expect(backend.size()).toBe(5);
 
       const batch = backend.popBatch(3);
-      assert.deepStrictEqual(batch, ['a', 'b', 'c']);
-      assert.strictEqual(backend.size(), 2);
+      expect(batch).toStrictEqual(['a', 'b', 'c']);
+      expect(backend.size()).toBe(2);
 
       backend.dropOldest(1);
-      assert.strictEqual(backend.size(), 1);
-      assert.deepStrictEqual(backend.peek(), ['e']);
+      expect(backend.size()).toBe(1);
+      expect(backend.peek()).toStrictEqual(['e']);
 
       backend.clear();
-      assert.strictEqual(backend.size(), 0);
+      expect(backend.size()).toBe(0);
     });
 
     it('6.2 RedisBackend with MockRedisClient should perform atomic batch popping and list operations', async () => {
@@ -421,20 +414,20 @@ describe('@kido/batch-buffer Test Suite', () => {
       });
 
       await redisBackend.push(['msg-1', 'msg-2', 'msg-3', 'msg-4', 'msg-5']);
-      assert.strictEqual(await redisBackend.size(), 5);
+      expect(await redisBackend.size()).toBe(5);
 
       const peekItems = await redisBackend.peek(3);
-      assert.deepStrictEqual(peekItems, ['msg-1', 'msg-2', 'msg-3']);
+      expect(peekItems).toStrictEqual(['msg-1', 'msg-2', 'msg-3']);
 
       // Atomic pop batch of 3
       const popped = await redisBackend.popBatch(3);
-      assert.deepStrictEqual(popped, ['msg-1', 'msg-2', 'msg-3']);
-      assert.strictEqual(await redisBackend.size(), 2);
+      expect(popped).toStrictEqual(['msg-1', 'msg-2', 'msg-3']);
+      expect(await redisBackend.size()).toBe(2);
 
       // Remaining items
       const remaining = await redisBackend.popBatch(10);
-      assert.deepStrictEqual(remaining, ['msg-4', 'msg-5']);
-      assert.strictEqual(await redisBackend.size(), 0);
+      expect(remaining).toStrictEqual(['msg-4', 'msg-5']);
+      expect(await redisBackend.size()).toBe(0);
 
       await redisBackend.clear();
     });
@@ -459,9 +452,9 @@ describe('@kido/batch-buffer Test Suite', () => {
       await batcher.pushMany([10, 20, 30, 40, 50]);
       await sleep(15);
 
-      assert.strictEqual(flushed.length, 5);
-      assert.deepStrictEqual(flushed, [10, 20, 30, 40, 50]);
-      assert.strictEqual(await batcher.size(), 0);
+      expect(flushed.length).toBe(5);
+      expect(flushed).toStrictEqual([10, 20, 30, 40, 50]);
+      expect(await batcher.size()).toBe(0);
 
       await batcher.shutdown();
     });
@@ -491,10 +484,10 @@ describe('@kido/batch-buffer Test Suite', () => {
       await batcher.pushMany(['log-1', 'log-2']);
       await sleep(50);
 
-      assert.strictEqual(attempts, 3);
+      expect(attempts).toBe(3);
       const metrics = batcher.getMetrics();
-      assert.strictEqual(metrics.flushedBatchesCount, 1);
-      assert.strictEqual(metrics.errorCount, 2); // 2 transient errors before success
+      expect(metrics.flushedBatchesCount).toBe(1);
+      expect(metrics.errorCount).toBe(2); // 2 transient errors before success
 
       await batcher.shutdown();
     });
@@ -518,9 +511,9 @@ describe('@kido/batch-buffer Test Suite', () => {
       await batcher.pushMany(['err-1', 'err-2']);
       await sleep(20);
 
-      assert.ok(caughtError !== null);
-      assert.strictEqual((caughtError as Error).message, 'Downstream DB fatal disk error');
-      assert.deepStrictEqual(failedBatch, ['err-1', 'err-2']);
+      expect(caughtError !== null).toBeTruthy();
+      expect((caughtError as Error).message).toBe('Downstream DB fatal disk error');
+      expect(failedBatch).toStrictEqual(['err-1', 'err-2']);
 
       await batcher.shutdown();
     });
@@ -570,24 +563,24 @@ describe('@kido/batch-buffer Test Suite', () => {
       await bufferedAdapter.append(entry2);
 
       // Underlying storage should have 0 records
-      assert.strictEqual(underlyingStorage.getAll().length, 0);
+      expect(underlyingStorage.getAll().length).toBe(0);
 
       // But bufferedAdapter.getAll() should return all 2 records immediately!
       const visibleEntries = await bufferedAdapter.getAll();
-      assert.strictEqual(visibleEntries.length, 2);
-      assert.strictEqual(visibleEntries[0].id, entry1.id);
-      assert.strictEqual(visibleEntries[1].id, entry2.id);
+      expect(visibleEntries.length).toBe(2);
+      expect(visibleEntries[0].id).toBe(entry1.id);
+      expect(visibleEntries[1].id).toBe(entry2.id);
 
       // getById() should also find pending buffered record
       const fetched = await bufferedAdapter.getById(entry2.id);
-      assert.ok(fetched !== null);
-      assert.strictEqual(fetched?.id, entry2.id);
+      expect(fetched !== null).toBeTruthy();
+      expect(fetched?.id).toBe(entry2.id);
 
       // Flush to underlying storage
       await bufferedAdapter.flush();
 
       // Now underlying storage also has both records
-      assert.strictEqual(underlyingStorage.getAll().length, 2);
+      expect(underlyingStorage.getAll().length).toBe(2);
 
       await bufferedAdapter.shutdown();
     });
@@ -621,13 +614,13 @@ describe('@kido/batch-buffer Test Suite', () => {
 
       // Must have flushed to underlying storage automatically!
       const persisted = underlyingStorage.getAll();
-      assert.strictEqual(persisted.length, 50);
-      assert.strictEqual(persisted[0].entityId, 'ORD_1');
-      assert.strictEqual(persisted[49].entityId, 'ORD_50');
+      expect(persisted.length).toBe(50);
+      expect(persisted[0].entityId).toBe('ORD_1');
+      expect(persisted[49].entityId).toBe('ORD_50');
 
       const metrics = bufferedAdapter.getMetrics();
-      assert.strictEqual(metrics.flushedBatchesCount, 1);
-      assert.strictEqual(metrics.flushedItemsCount, 50);
+      expect(metrics.flushedBatchesCount).toBe(1);
+      expect(metrics.flushedItemsCount).toBe(50);
 
       await bufferedAdapter.shutdown();
     });

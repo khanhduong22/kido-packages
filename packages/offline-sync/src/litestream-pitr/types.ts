@@ -3,7 +3,7 @@ import { z } from 'zod';
 export const WalFrameSchema = z.object({
   generationId: z.string(),
   index: z.number().int().nonnegative(),
-  timestamp: z.string().datetime(),
+  timestamp: z.iso.datetime(),
   sql: z.string(),
   params: z.array(z.union([z.string(), z.number(), z.boolean(), z.null()])).default([]),
   description: z.string().optional(),
@@ -15,7 +15,7 @@ export type WalFrame = z.infer<typeof WalFrameSchema>;
 export const SnapshotMetadataSchema = z.object({
   generationId: z.string(),
   snapshotPath: z.string(),
-  timestamp: z.string().datetime(),
+  timestamp: z.iso.datetime(),
   tag: z.string().optional(),
   schemaVersion: z.number().int().positive().default(1),
   frameCountAtSnapshot: z.number().int().nonnegative().default(0),

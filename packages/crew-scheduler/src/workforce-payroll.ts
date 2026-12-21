@@ -73,7 +73,7 @@ export const WORKFORCE_CATEGORIES: Record<WorkforceCategoryType, WorkforceCatego
 export const WorkforceMemberPayrollSchema = z.object({
   id: z.string().min(1, 'Member ID is required'),
   name: z.string().min(1, 'Member name is required'),
-  email: z.string().email().optional(),
+  email: z.email().optional(),
   role: z.string().optional(),
   employmentType: z.string().optional(),
   isActive: z.boolean().default(true),
@@ -84,7 +84,7 @@ export const WorkforceMemberPayrollSchema = z.object({
   bonus: z.number().nonnegative().default(0).optional(),
   deductions: z.number().nonnegative().default(0).optional(),
   netPayout: z.number().optional(),
-  metadata: z.record(z.unknown()).optional(),
+  metadata: z.record(z.string(), z.unknown()).optional(),
 });
 export type WorkforceMemberPayroll = z.infer<typeof WorkforceMemberPayrollSchema>;
 

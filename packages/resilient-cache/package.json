@@ -11,12 +11,36 @@
       "import": "./dist/index.mjs",
       "require": "./dist/index.js",
       "default": "./src/index.ts"
+    },
+    "./cdn-edge-cache": {
+      "types": "./dist/cdn-edge-cache.d.ts",
+      "import": "./dist/cdn-edge-cache.mjs",
+      "require": "./dist/cdn-edge-cache.js",
+      "default": "./src/cdn-edge-cache/index.ts"
+    },
+    "./distributed-lock": {
+      "types": "./dist/distributed-lock.d.ts",
+      "import": "./dist/distributed-lock.mjs",
+      "require": "./dist/distributed-lock.js",
+      "default": "./src/distributed-lock/index.ts"
+    },
+    "./hierarchical-epoch": {
+      "types": "./dist/hierarchical-epoch.d.ts",
+      "import": "./dist/hierarchical-epoch.mjs",
+      "require": "./dist/hierarchical-epoch.js",
+      "default": "./src/hierarchical-epoch/index.ts"
+    },
+    "./rate-limiter/trusted-ip": {
+      "types": "./dist/rate-limiter/trusted-ip.d.ts",
+      "import": "./dist/rate-limiter/trusted-ip.mjs",
+      "require": "./dist/rate-limiter/trusted-ip.js",
+      "default": "./src/rate-limiter/trusted-ip.ts"
     }
   },
   "scripts": {
     "build": "tsup",
     "dev": "tsup --watch",
-    "typecheck": "tsc --noEmit",
+    "typecheck": "bunx --bun tsc --noEmit",
     "test": "bun test"
   },
   "devDependencies": {

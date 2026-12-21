@@ -1,5 +1,4 @@
-import { describe, it } from 'node:test';
-import assert from 'node:assert/strict';
+import { describe, it, expect } from 'bun:test';
 import {
   PgRangePartitionManager,
   withPartitionPruningBounds,
@@ -15,28 +14,28 @@ describe('PgRangePartitionManager (Declarative Range Partitioning)', () => {
     const octDate = new Date('2026-10-15T12:00:00.000Z');
     const spec = PgRangePartitionManager.getMonthlyPartitionSpec(octDate, 'AuditLog');
 
-    assert.equal(spec.partitionName, 'AuditLog_y2026m10');
-    assert.equal(spec.year, 2026);
-    assert.equal(spec.month, 10);
-    assert.equal(spec.rangeStartIso, '2026-10-01T00:00:00.000Z');
-    assert.equal(spec.rangeEndIso, '2026-11-01T00:00:00.000Z');
-    assert.equal(spec.baseTable, 'AuditLog');
+    expect(spec.partitionName).toBe('AuditLog_y2026m10');
+    expect(spec.year).toBe(2026);
+    expect(spec.month).toBe(10);
+    expect(spec.rangeStartIso).toBe('2026-10-01T00:00:00.000Z');
+    expect(spec.rangeEndIso).toBe('2026-11-01T00:00:00.000Z');
+    expect(spec.baseTable).toBe('AuditLog');
   });
 
   it('1.2 should cleanly handle December to January rollover in UTC', () => {
     const decDate = new Date('2026-12-31T23:59:59.999Z');
     const spec = PgRangePartitionManager.getMonthlyPartitionSpec(decDate, 'SessionAuditLog');
 
-    assert.equal(spec.partitionName, 'SessionAuditLog_y2026m12');
-    assert.equal(spec.year, 2026);
-    assert.equal(spec.month, 12);
-    assert.equal(spec.rangeStartIso, '2026-12-01T00:00:00.000Z');
-    assert.equal(spec.rangeEndIso, '2027-01-01T00:00:00.000Z');
+    expect(spec.partitionName).toBe('SessionAuditLog_y2026m12');
+    expect(spec.year).toBe(2026);
+    expect(spec.month).toBe(12);
+    expect(spec.rangeStartIso).toBe('2026-12-01T00:00:00.000Z');
+    expect(spec.rangeEndIso).toBe('2027-01-01T00:00:00.000Z');
   });
 
   it('1.3 should format PostgreSQL timestamp literals properly', () => {
     const formatted = PgRangePartitionManager.formatPgTimestampLiteral('2026-10-01T00:00:00.000Z');
-    assert.equal(formatted, '2026-10-01 00:00:00+00');
+    expect(formatted).toBe('2026-10-01 00:00:00+00');
   });
 
   it('1.4 should generate PostgreSQL declarative partition DDL with BRIN index', () => {
@@ -46,9 +45,9 @@ describe('PgRangePartitionManager (Declarative Range Partitioning)', () => {
       brinPagesPerRange: 32,
     });
 
-    assert.ok(ddl.includes('CREATE TABLE IF NOT EXISTS "AuditLog_y2026m10" PARTITION OF "AuditLog"'));
-    assert.ok(ddl.includes("FOR VALUES FROM ('2026-10-01 00:00:00+00') TO ('2026-11-01 00:00:00+00')"));
-    assert.ok(ddl.includes('USING BRIN ("timestamp") WITH (pages_per_range = 32)'));
+    expect(ddl.includes('CREATE TABLE IF NOT EXISTS "AuditLog_y2026m10" PARTITION OF "AuditLog"')).toBeTruthy();
+    expect(ddl.includes("FOR VALUES FROM ('2026-10-01 00:00:00+00') TO ('2026-11-01 00:00:00+00')")).toBeTruthy();
+    expect(ddl.includes('USING BRIN ("timestamp") WITH (pages_per_range = 32)')).toBeTruthy();
   });
 
   it('1.5 should support parent table DDL and additional local indexes', () => {
@@ -62,15 +61,15 @@ describe('PgRangePartitionManager (Declarative Range Partitioning)', () => {
       ],
     });
 
-    assert.ok(ddl.includes('PARTITION BY RANGE ("createdAt")'));
-    assert.ok(ddl.includes('CREATE TABLE IF NOT EXISTS "SessionAuditLog_default"'));
-    assert.ok(ddl.includes('USING BRIN ("createdAt")'));
-    assert.ok(ddl.includes('INDEX IF NOT EXISTS "idx_SessionAuditLog_y2026m10_userId_createdAt"'));
+    expect(ddl.includes('PARTITION BY RANGE ("createdAt")')).toBeTruthy();
+    expect(ddl.includes('CREATE TABLE IF NOT EXISTS "SessionAuditLog_default"')).toBeTruthy();
+    expect(ddl.includes('USING BRIN ("createdAt")')).toBeTruthy();
+    expect(ddl.includes('INDEX IF NOT EXISTS "idx_SessionAuditLog_y2026m10_userId_createdAt"')).toBeTruthy();
   });
 
   it('1.6 should generate zero-lock concurrent detach SQL', () => {
     const sql = PgRangePartitionManager.buildDetachPartitionConcurrentlySQL('AuditLog_y2025m06', 'AuditLog');
-    assert.equal(sql, 'ALTER TABLE "AuditLog" DETACH PARTITION "AuditLog_y2025m06" CONCURRENTLY;');
+    expect(sql).toBe('ALTER TABLE "AuditLog" DETACH PARTITION "AuditLog_y2025m06" CONCURRENTLY;');
   });
 
   it('1.7 should plan maintenance with premakeMonths and cold partitions', () => {
@@ -81,17 +80,17 @@ describe('PgRangePartitionManager (Declarative Range Partitioning)', () => {
       lookbackMonthsForDetach: 2,
     });
 
-    assert.equal(plan.currentPartition.partitionName, 'AuditLog_y2026m10');
+    expect(plan.currentPartition.partitionName).toBe('AuditLog_y2026m10');
     // Hot partitions: month 0 (Oct), month 1 (Nov), month 2 (Dec)
-    assert.equal(plan.hotPartitionsToEnsure.length, 3);
-    assert.equal(plan.hotPartitionsToEnsure[0].partitionName, 'AuditLog_y2026m10');
-    assert.equal(plan.hotPartitionsToEnsure[1].partitionName, 'AuditLog_y2026m11');
-    assert.equal(plan.hotPartitionsToEnsure[2].partitionName, 'AuditLog_y2026m12');
+    expect(plan.hotPartitionsToEnsure.length).toBe(3);
+    expect(plan.hotPartitionsToEnsure[0].partitionName).toBe('AuditLog_y2026m10');
+    expect(plan.hotPartitionsToEnsure[1].partitionName).toBe('AuditLog_y2026m11');
+    expect(plan.hotPartitionsToEnsure[2].partitionName).toBe('AuditLog_y2026m12');
 
     // Cold partitions: older than 3 months
-    assert.ok(plan.coldPartitionsToDetach.length > 0);
-    assert.ok(plan.generatedSql.detachPartitionsSql.length > 0);
-    assert.ok(plan.generatedSql.detachPartitionsSql[0].includes('DETACH PARTITION'));
+    expect(plan.coldPartitionsToDetach.length > 0).toBeTruthy();
+    expect(plan.generatedSql.detachPartitionsSql.length > 0).toBeTruthy();
+    expect(plan.generatedSql.detachPartitionsSql[0].includes('DETACH PARTITION')).toBeTruthy();
   });
 });
 
@@ -105,14 +104,14 @@ describe('withPartitionPruningBounds (Partition Pruning Query Enforcer)', () => 
       timestampField: 'createdAt',
     });
 
-    assert.equal(bounded.userId, 'usr_abc123');
-    assert.equal(bounded.action, 'LOGIN');
-    assert.ok(bounded.createdAt);
-    assert.ok(bounded.createdAt.gte instanceof Date);
-    assert.ok(bounded.createdAt.lte instanceof Date);
+    expect(bounded.userId).toBe('usr_abc123');
+    expect(bounded.action).toBe('LOGIN');
+    expect(bounded.createdAt).toBeTruthy();
+    expect(bounded.createdAt.gte instanceof Date).toBeTruthy();
+    expect(bounded.createdAt.lte instanceof Date).toBeTruthy();
 
     const diffDays = (bounded.createdAt.lte.getTime() - bounded.createdAt.gte.getTime()) / (1000 * 60 * 60 * 24);
-    assert.equal(Math.round(diffDays), 30);
+    expect(Math.round(diffDays)).toBe(30);
   });
 
   it('2.2 should respect explicit startDate and endDate', () => {
@@ -123,9 +122,9 @@ describe('withPartitionPruningBounds (Partition Pruning Query Enforcer)', () => 
       timestampField: 'timestamp',
     });
 
-    assert.equal(bounded.status, 'SUCCESS');
-    assert.equal(bounded.timestamp.gte.toISOString().slice(0, 10), '2026-10-01');
-    assert.ok(bounded.timestamp.lte.toISOString().includes('2026-10-15T23:59:59.999Z'));
+    expect(bounded.status).toBe('SUCCESS');
+    expect(bounded.timestamp.gte.toISOString().slice(0, 10)).toBe('2026-10-01');
+    expect(bounded.timestamp.lte.toISOString().includes('2026-10-15T23:59:59.999Z')).toBeTruthy();
   });
 
   it('2.3 should preserve existing where range without overwriting', () => {
@@ -137,8 +136,8 @@ describe('withPartitionPruningBounds (Partition Pruning Query Enforcer)', () => 
     };
 
     const bounded = withPartitionPruningBounds(rawWhere, { timestampField: 'createdAt' });
-    assert.equal(bounded.createdAt.gte.getTime(), customGte.getTime());
-    assert.equal(bounded.createdAt.lte.getTime(), customLte.getTime());
+    expect(bounded.createdAt.gte.getTime()).toBe(customGte.getTime());
+    expect(bounded.createdAt.lte.getTime()).toBe(customLte.getTime());
   });
 
   it('2.4 should extract diagnostic pruning bounds info', () => {
@@ -150,10 +149,10 @@ describe('withPartitionPruningBounds (Partition Pruning Query Enforcer)', () => 
     };
 
     const info = extractPruningBounds(where, 'createdAt');
-    assert.ok(info !== null);
-    assert.equal(info?.field, 'createdAt');
-    assert.equal(info?.durationDays, 10);
-    assert.equal(info?.isCustomRange, true);
+    expect(info !== null).toBeTruthy();
+    expect(info?.field).toBe('createdAt');
+    expect(info?.durationDays).toBe(10);
+    expect(info?.isCustomRange).toBe(true);
   });
 });
 
@@ -197,16 +196,16 @@ describe('ColdTierArchiver (Uber/Stripe Zero-Lock Detach & Hash Chain Boundary A
       storageUri: 's3://acme-cold-archive/audit-log/AuditLog_y2026m06.ndjson.gz',
     });
 
-    assert.equal(sealed.isValid, true);
-    assert.equal(sealed.manifest.rowCount, 10);
-    assert.equal(sealed.manifest.firstRecordId, 'entry_1');
-    assert.equal(sealed.manifest.lastRecordId, 'entry_10');
-    assert.equal(sealed.manifest.firstHash, records[0].currentHash);
-    assert.equal(sealed.manifest.lastHash, records[9].currentHash);
-    assert.equal(sealed.manifest.merkleRoot.length, 64);
-    assert.equal(sealed.manifest.payloadSha256.length, 64);
-    assert.ok(sealed.ndjsonPayload.includes('entry_1'));
-    assert.ok(sealed.ndjsonPayload.includes('entry_10'));
+    expect(sealed.isValid).toBe(true);
+    expect(sealed.manifest.rowCount).toBe(10);
+    expect(sealed.manifest.firstRecordId).toBe('entry_1');
+    expect(sealed.manifest.lastRecordId).toBe('entry_10');
+    expect(sealed.manifest.firstHash).toBe(records[0].currentHash);
+    expect(sealed.manifest.lastHash).toBe(records[9].currentHash);
+    expect(sealed.manifest.merkleRoot.length).toBe(64);
+    expect(sealed.manifest.payloadSha256.length).toBe(64);
+    expect(sealed.ndjsonPayload.includes('entry_1')).toBeTruthy();
+    expect(sealed.ndjsonPayload.includes('entry_10')).toBeTruthy();
   });
 
   it('3.2 should handle empty cold partition gracefully', () => {
@@ -217,10 +216,10 @@ describe('ColdTierArchiver (Uber/Stripe Zero-Lock Detach & Hash Chain Boundary A
       records: [],
     });
 
-    assert.equal(sealed.isValid, true);
-    assert.equal(sealed.manifest.rowCount, 0);
-    assert.equal(sealed.manifest.firstHash, GENESIS_HASH);
-    assert.equal(sealed.manifest.lastHash, GENESIS_HASH);
+    expect(sealed.isValid).toBe(true);
+    expect(sealed.manifest.rowCount).toBe(0);
+    expect(sealed.manifest.firstHash).toBe(GENESIS_HASH);
+    expect(sealed.manifest.lastHash).toBe(GENESIS_HASH);
   });
 
   it('3.3 should detect tampering when sealing a corrupted cold partition', () => {
@@ -235,8 +234,8 @@ describe('ColdTierArchiver (Uber/Stripe Zero-Lock Detach & Hash Chain Boundary A
       records,
     });
 
-    assert.equal(sealed.isValid, false);
-    assert.equal(sealed.chainVerification.tamperedIndex, 2);
+    expect(sealed.isValid).toBe(false);
+    expect(sealed.chainVerification.tamperedIndex).toBe(2);
   });
 
   it('3.4 should solve the Partition Detach Paradox: verify boundary continuity from cold manifest to hot partition', () => {
@@ -254,10 +253,10 @@ describe('ColdTierArchiver (Uber/Stripe Zero-Lock Detach & Hash Chain Boundary A
 
     // 3. Verify boundary continuity
     const boundaryCheck = ColdTierArchiver.verifyChainWithColdManifest(hotRecords, coldArchive.manifest);
-    assert.equal(boundaryCheck.isValid, true);
-    assert.equal(boundaryCheck.coldAnchorValid, true);
-    assert.equal(boundaryCheck.boundaryHash, coldArchive.manifest.lastHash);
-    assert.equal(boundaryCheck.totalRecords, 5);
+    expect(boundaryCheck.isValid).toBe(true);
+    expect(boundaryCheck.coldAnchorValid).toBe(true);
+    expect(boundaryCheck.boundaryHash).toBe(coldArchive.manifest.lastHash);
+    expect(boundaryCheck.totalRecords).toBe(5);
   });
 
   it('3.5 should instantly catch boundary tampering if a record is inserted or deleted at partition detach boundary', () => {
@@ -273,9 +272,9 @@ describe('ColdTierArchiver (Uber/Stripe Zero-Lock Detach & Hash Chain Boundary A
     const fakeHotRecords = generateTestChain(5, GENESIS_HASH);
 
     const boundaryCheck = ColdTierArchiver.verifyChainWithColdManifest(fakeHotRecords, coldArchive.manifest);
-    assert.equal(boundaryCheck.isValid, false);
-    assert.equal(boundaryCheck.coldAnchorValid, false);
-    assert.ok(boundaryCheck.reason?.includes('Partition boundary tamper detected'));
+    expect(boundaryCheck.isValid).toBe(false);
+    expect(boundaryCheck.coldAnchorValid).toBe(false);
+    expect(boundaryCheck.reason?.includes('Partition boundary tamper detected')).toBeTruthy();
   });
 
   it('3.6 should catch internal hot partition tampering even when boundary hash matches', () => {
@@ -292,8 +291,8 @@ describe('ColdTierArchiver (Uber/Stripe Zero-Lock Detach & Hash Chain Boundary A
     hotRecords[2].payload = { hacked: true };
 
     const boundaryCheck = ColdTierArchiver.verifyChainWithColdManifest(hotRecords, coldArchive.manifest);
-    assert.equal(boundaryCheck.isValid, false);
-    assert.equal(boundaryCheck.coldAnchorValid, true); // Boundary itself was correct!
-    assert.equal(boundaryCheck.tamperedIndex, 2);
+    expect(boundaryCheck.isValid).toBe(false);
+    expect(boundaryCheck.coldAnchorValid).toBe(true); // Boundary itself was correct!
+    expect(boundaryCheck.tamperedIndex).toBe(2);
   });
 });

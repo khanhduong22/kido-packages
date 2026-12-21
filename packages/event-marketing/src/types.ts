@@ -84,13 +84,13 @@ export const QuoteDetailsSchema = z.object({
   createdAt: z.union([z.string(), z.date()]),
   totalAmountVnd: z.number().nonnegative(),
   status: z.enum(['DRAFT', 'SENT', 'ACCEPTED', 'ABANDONED']),
-  quoteLink: z.string().url().optional(),
-  btsVideoUrl: z.string().url().optional(), // Clip hậu trường đính kèm
+  quoteLink: z.url().optional(),
+  btsVideoUrl: z.url().optional(), // Clip hậu trường đính kèm
 });
 export type QuoteDetails = z.infer<typeof QuoteDetailsSchema>;
 
 export const GalleryDetailsSchema = z.object({
-  url: z.string().url(),
+  url: z.url(),
   pinCode: z.string().optional(),
   photoCount: z.number().int().nonnegative().optional(),
 });
@@ -101,7 +101,7 @@ export const EventDetailsSchema = z.object({
   name: z.string().min(1),
   category: EventCategorySchema,
   clientName: z.string().min(1),
-  clientEmail: z.string().email().optional(),
+  clientEmail: z.email().optional(),
   clientPhone: z.string().optional(),
   clientTitle: z.string().optional(),
   clientCompany: z.string().optional(),
@@ -110,14 +110,14 @@ export const EventDetailsSchema = z.object({
     .object({
       name: z.string(),
       address: z.string().optional(),
-      mapUrl: z.string().url().optional(),
+      mapUrl: z.url().optional(),
     })
     .optional(),
   callTime: z.union([z.string(), z.date()]).optional(),
   assignedCrew: z.array(CrewMemberSchema).optional(),
   quoteDetails: QuoteDetailsSchema.optional(),
   galleryDetails: GalleryDetailsSchema.optional(),
-  metadata: z.record(z.unknown()).optional(),
+  metadata: z.record(z.string(), z.unknown()).optional(),
 });
 export type EventDetails = z.infer<typeof EventDetailsSchema>;
 
@@ -134,13 +134,13 @@ export const ScheduledDripMessageSchema = z.object({
   scheduledAt: z.date(),
   recipient: z.object({
     name: z.string(),
-    email: z.string().email().optional(),
+    email: z.email().optional(),
     phone: z.string().optional(),
     telegramChatId: z.union([z.string(), z.number()]).optional(),
     role: z.string().optional(),
   }),
   status: z.enum(['PENDING', 'DISPATCHED', 'SKIPPED', 'FAILED']),
-  payload: z.record(z.unknown()),
+  payload: z.record(z.string(), z.unknown()),
   dispatchedAt: z.date().optional(),
   errorMessage: z.string().optional(),
 });
@@ -209,14 +209,14 @@ export const EmailTemplateDataSchema = z.object({
   callToAction: z
     .object({
       text: z.string().min(1),
-      url: z.string().url(),
+      url: z.url(),
     })
     .optional(),
   brandInfo: z.object({
     name: z.string().min(1),
-    website: z.string().url(),
+    website: z.url(),
     phone: z.string().optional(),
-    logoUrl: z.string().url().optional(),
+    logoUrl: z.url().optional(),
     address: z.string().optional(),
   }),
 });

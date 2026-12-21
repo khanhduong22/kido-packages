@@ -1,5 +1,4 @@
-import { describe, it } from "node:test";
-import assert from "node:assert/strict";
+import { describe, it, expect } from "bun:test";
 import {
   Tier0SmeHybridFeed,
   Tier1GrowthHybridFeed,
@@ -22,10 +21,10 @@ describe("3-Tier Progressive Hybrid Feed Architecture", () => {
 
       // Single timeline read queries 50 followed authors
       const timeline = feed.readTimeline("user_1", 20);
-      assert.strictEqual(timeline.length, 20);
-      assert.strictEqual(feed.totalWrites, 50);
+      expect(timeline.length).toBe(20);
+      expect(feed.totalWrites).toBe(50);
       // 50 queries executed for 1 timeline read!
-      assert.strictEqual(feed.totalReadQueries, 50);
+      expect(feed.totalReadQueries).toBe(50);
     });
 
     it("simulates Naive On-Write explosive write amplification bottleneck", () => {
@@ -39,10 +38,10 @@ describe("3-Tier Progressive Hybrid Feed Architecture", () => {
         followerIds: celebFollowers,
       });
 
-      assert.strictEqual(result.rowsWritten, 5000);
-      assert.strictEqual(feed.totalWrites, 5000);
-      assert.strictEqual(feed.readTimeline("user_0", 10).length, 1);
-      assert.strictEqual(feed.totalReadQueries, 1);
+      expect(result.rowsWritten).toBe(5000);
+      expect(feed.totalWrites).toBe(5000);
+      expect(feed.readTimeline("user_0", 10).length).toBe(1);
+      expect(feed.totalReadQueries).toBe(1);
     });
   });
 
@@ -56,8 +55,8 @@ describe("3-Tier Progressive Hybrid Feed Architecture", () => {
         authorId: "bob",
         followerIds: ["alice"],
       });
-      assert.strictEqual(normResult.strategy, "push_fanout");
-      assert.strictEqual(normResult.rowsWritten, 1);
+      expect(normResult.strategy).toBe("push_fanout");
+      expect(normResult.rowsWritten).toBe(1);
 
       // Celebrity post: pull bypass
       const celebResult = await feed.publish({
@@ -65,8 +64,8 @@ describe("3-Tier Progressive Hybrid Feed Architecture", () => {
         authorId: "elon",
         followerCount: 2000,
       });
-      assert.strictEqual(celebResult.strategy, "pull_bypass");
-      assert.strictEqual(celebResult.rowsWritten, 1);
+      expect(celebResult.strategy).toBe("pull_bypass");
+      expect(celebResult.rowsWritten).toBe(1);
 
       // Read Alice's timeline
       const timeline = feed.read({
@@ -75,8 +74,8 @@ describe("3-Tier Progressive Hybrid Feed Architecture", () => {
         limit: 10,
       });
 
-      assert.strictEqual(timeline.items.length, 2);
-      assert.strictEqual(timeline.metrics.dbReads, 2); // 1 inbox + 1 celeb outbox
+      expect(timeline.items.length).toBe(2);
+      expect(timeline.metrics.dbReads).toBe(2); // 1 inbox + 1 celeb outbox
     });
   });
 
@@ -96,18 +95,18 @@ describe("3-Tier Progressive Hybrid Feed Architecture", () => {
         followerIds: followers,
       });
 
-      assert.strictEqual(pubResult.strategy, "push_fanout");
-      assert.strictEqual(pubResult.rowsWritten, 250);
+      expect(pubResult.strategy).toBe("push_fanout");
+      expect(pubResult.rowsWritten).toBe(250);
       // 250 followers / 100 maxBatchSize = 3 batches
-      assert.strictEqual(pubResult.batchesCount, 3);
+      expect(pubResult.batchesCount).toBe(3);
 
       // Read follower timeline
       const timeline = feed.read({
         userId: "follower_0",
         limit: 10,
       });
-      assert.strictEqual(timeline.items.length, 1);
-      assert.strictEqual(timeline.items[0].id, "post_growth_1");
+      expect(timeline.items.length).toBe(1);
+      expect(timeline.items[0].id).toBe("post_growth_1");
     });
   });
 
@@ -138,9 +137,9 @@ describe("3-Tier Progressive Hybrid Feed Architecture", () => {
         limit: 10,
       });
 
-      assert.strictEqual(output.items.length, 2);
-      assert.strictEqual(output.items[0].id, "post_celeb_1"); // Newer
-      assert.strictEqual(output.items[1].id, "post_norm_1");
+      expect(output.items.length).toBe(2);
+      expect(output.items[0].id).toBe("post_celeb_1"); // Newer
+      expect(output.items[1].id).toBe("post_norm_1");
     });
   });
 
@@ -152,7 +151,7 @@ describe("3-Tier Progressive Hybrid Feed Architecture", () => {
         maxFollowersPerUser: 50,
         monthlyBudgetUsd: 0,
       });
-      assert.strictEqual(recommendation.recommendedTier, "naive-on-read");
+      expect(recommendation.recommendedTier).toBe("naive-on-read");
     });
 
     it("recommends tier0-sme for single-VPS SME workloads (<10k DAU, low budget)", () => {
@@ -162,7 +161,7 @@ describe("3-Tier Progressive Hybrid Feed Architecture", () => {
         maxFollowersPerUser: 500,
         monthlyBudgetUsd: 10,
       });
-      assert.strictEqual(recommendation.recommendedTier, "tier0-sme");
+      expect(recommendation.recommendedTier).toBe("tier0-sme");
     });
 
     it("recommends tier1-growth for mid-market scale (<500k DAU)", () => {
@@ -172,7 +171,7 @@ describe("3-Tier Progressive Hybrid Feed Architecture", () => {
         maxFollowersPerUser: 10000,
         monthlyBudgetUsd: 200,
       });
-      assert.strictEqual(recommendation.recommendedTier, "tier1-growth");
+      expect(recommendation.recommendedTier).toBe("tier1-growth");
     });
 
     it("recommends tier2-bigtech for enterprise / high-fanout workloads", () => {
@@ -182,7 +181,7 @@ describe("3-Tier Progressive Hybrid Feed Architecture", () => {
         maxFollowersPerUser: 100000,
         monthlyBudgetUsd: 1000,
       });
-      assert.strictEqual(recommendation.recommendedTier, "tier2-bigtech");
+      expect(recommendation.recommendedTier).toBe("tier2-bigtech");
     });
   });
 
@@ -196,17 +195,15 @@ describe("3-Tier Progressive Hybrid Feed Architecture", () => {
         timelineReadCount: 20,
       });
 
-      assert.ok(bench.results["naive-on-read"].executionTimeMs >= 0);
-      assert.ok(bench.results["naive-on-write"].executionTimeMs >= 0);
-      assert.ok(bench.results["tier0-sme"].executionTimeMs >= 0);
-      assert.ok(bench.results["tier1-growth"].executionTimeMs >= 0);
-      assert.ok(bench.results["tier2-bigtech"].executionTimeMs >= 0);
+      expect(bench.results["naive-on-read"].executionTimeMs >= 0).toBeTruthy();
+      expect(bench.results["naive-on-write"].executionTimeMs >= 0).toBeTruthy();
+      expect(bench.results["tier0-sme"].executionTimeMs >= 0).toBeTruthy();
+      expect(bench.results["tier1-growth"].executionTimeMs >= 0).toBeTruthy();
+      expect(bench.results["tier2-bigtech"].executionTimeMs >= 0).toBeTruthy();
 
       // Verify write amplification in naive on-write is massively higher than tier-2 or on-read
-      assert.ok(
-        bench.results["naive-on-write"].totalWrites >
-          bench.results["tier2-bigtech"].totalWrites
-      );
+      expect(bench.results["naive-on-write"].totalWrites >
+          bench.results["tier2-bigtech"].totalWrites).toBeTruthy();
     });
   });
 });

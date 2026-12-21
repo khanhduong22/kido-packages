@@ -66,11 +66,11 @@
 ================================================================================
 ```bash
 # Run cryptographic immutability and anomaly detection test suite
-pnpm --filter @kido/audit-trail test
+bun run --cwd packages/audit-trail test
 
 # Typecheck TypeScript definitions
-pnpm --filter @kido/audit-trail typecheck
+bun run --cwd packages/audit-trail typecheck
 
 # Build bundle via tsup
-pnpm --filter @kido/audit-trail build
+bun run --cwd packages/audit-trail build
 ```

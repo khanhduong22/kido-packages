@@ -83,37 +83,33 @@ export type ZaloPhonePayload = z.infer<typeof ZaloPhonePayloadSchema>;
 /**
  * Zalo User Profile from Graph API (/v2.0/me)
  */
-export const ZaloUserProfileSchema = z
-  .object({
-    id: z.string().min(1),
-    name: z.string().default(''),
-    picture: z
-      .object({
-        data: z
-          .object({
-            url: z.string().optional(),
-          })
-          .optional(),
-      })
-      .optional(),
-  })
-  .passthrough();
+export const ZaloUserProfileSchema = z.looseObject({
+  id: z.string().min(1),
+  name: z.string().default(''),
+  picture: z
+    .object({
+      data: z
+        .object({
+          url: z.string().optional(),
+        })
+        .optional(),
+    })
+    .optional(),
+});
 
 export type ZaloUserProfile = z.infer<typeof ZaloUserProfileSchema>;
 
 /**
  * Zalo Mini App User Info (from SDK getUserInfo)
  */
-export const ZaloMiniAppUserInfoSchema = z
-  .object({
-    id: z.string().min(1),
-    name: z.string().default(''),
-    avatar: z.string().optional(),
-    idByOA: z.string().optional(),
-    isSensitive: z.boolean().optional(),
-    followedOA: z.boolean().optional(),
-  })
-  .passthrough();
+export const ZaloMiniAppUserInfoSchema = z.looseObject({
+  id: z.string().min(1),
+  name: z.string().default(''),
+  avatar: z.string().optional(),
+  idByOA: z.string().optional(),
+  isSensitive: z.boolean().optional(),
+  followedOA: z.boolean().optional(),
+});
 
 export type ZaloMiniAppUserInfo = z.infer<typeof ZaloMiniAppUserInfoSchema>;
 
@@ -126,7 +122,7 @@ export const CustomerProfileSchema = z.object({
   phoneNumber: z.string().nullable().optional(),
   avatar: z.string().nullable().optional(),
   source: z.enum(['zalo_oauth', 'zalo_mini_app']),
-  metadata: z.record(z.unknown()).optional(),
+  metadata: z.record(z.string(), z.unknown()).optional(),
 });
 
 export type CustomerProfile = z.infer<typeof CustomerProfileSchema>;

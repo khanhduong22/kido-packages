@@ -4,7 +4,7 @@
  * email domain restrictions, and complete state machine transitions.
  */
 
-import * as crypto from 'crypto';
+import { timingSafeEqual } from 'node:crypto';
 import type {
   CreateInvitationsParams,
   InvitationSummary,
@@ -22,7 +22,7 @@ const EMAIL_REGEX = /^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/;
  * Generates a high-entropy 64-character hexadecimal random token.
  */
 export function generateInvitationToken(): string {
-  return crypto.randomBytes(32).toString('hex');
+  return Buffer.from(crypto.getRandomValues(new Uint8Array(32))).toString('hex');
 }
 
 /**
@@ -30,7 +30,7 @@ export function generateInvitationToken(): string {
  * Only this hash is stored in persistent storage to prevent token leakage.
  */
 export function hashInvitationToken(token: string, secret: string): string {
-  return crypto.createHmac('sha256', secret).update(token).digest('hex');
+  return new Bun.CryptoHasher('sha256', secret).update(token).digest('hex');
 }
 
 /**
@@ -48,7 +48,7 @@ export function verifyInvitationToken(token: string, storedHash: string, secret:
     return false;
   }
 
-  return crypto.timingSafeEqual(bufA, bufB);
+  return timingSafeEqual(bufA, bufB);
 }
 
 /**

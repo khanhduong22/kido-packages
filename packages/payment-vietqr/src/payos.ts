@@ -1,4 +1,4 @@
-import { createHmac, timingSafeEqual } from 'crypto';
+import { timingSafeEqual } from 'node:crypto';
 import { extractOrderCode } from './sepay';
 import { ParsedWebhookResult, PayosWebhookData, PayosWebhookPayload, PayosWebhookPayloadSchema } from './types';
 
@@ -27,7 +27,7 @@ export function createPayosSignature(data: Record<string, any>, checksumKey: str
   }
 
   const signData = pairs.join('&');
-  return createHmac('sha256', checksumKey).update(signData).digest('hex');
+  return new Bun.CryptoHasher('sha256', checksumKey).update(signData).digest('hex');
 }
 
 /**

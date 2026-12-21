@@ -1,5 +1,4 @@
-import { test, describe, beforeEach, afterEach } from 'node:test';
-import * as assert from 'node:assert/strict';
+import { describe, test, beforeEach, afterEach, expect } from 'bun:test';
 import {
   StirlingPdfClient,
   StirlingPdfError,
@@ -36,17 +35,20 @@ describe('StirlingPdfClient Test Suite', () => {
 
     const client = createStirlingPdfClient({ baseUrl: 'http://stirling.internal:8080' });
     const available = await client.isAvailable();
-    assert.equal(available, true);
+    expect(available).toBe(true);
   });
 
   test('2. isAvailable() should return false when server connection fails', async () => {
-    globalThis.fetch = (async () => {
-      throw new Error('ECONNREFUSED 127.0.0.1:8080');
-    }) as typeof fetch;
+    globalThis.fetch = Object.assign(
+      async () => {
+        throw new Error('ECONNREFUSED 127.0.0.1:8080');
+      },
+      { preconnect: () => {} }
+    );
 
     const client = createStirlingPdfClient({ baseUrl: 'http://localhost:8080', timeoutMs: 100 });
     const available = await client.isAvailable();
-    assert.equal(available, false);
+    expect(available).toBe(false);
   });
 
   test('3. compressPdf() should return compressed bytes on 200 OK', async () => {
@@ -54,12 +56,12 @@ describe('StirlingPdfClient Test Suite', () => {
 
     globalThis.fetch = (async (url: string | URL | Request, init?: RequestInit) => {
       const urlStr = url.toString();
-      assert.ok(urlStr.includes('/api/v1/general/compress-pdf'));
-      assert.equal(init?.method, 'POST');
-      assert.ok(init?.body instanceof FormData);
+      expect(urlStr.includes('/api/v1/general/compress-pdf')).toBeTruthy();
+      expect(init?.method).toBe('POST');
+      expect(init?.body instanceof FormData).toBeTruthy();
 
-      const formData = init.body as FormData;
-      assert.equal(formData.get('optimizeLevel'), '2');
+      const formData = init?.body as FormData;
+      expect(formData.get('optimizeLevel')).toBe('2');
 
       return new Response(fakeCompressedData, {
         status: 200,
@@ -71,13 +73,16 @@ describe('StirlingPdfClient Test Suite', () => {
     const original = new Uint8Array([1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
     const compressed = await client.compressPdf(original, { optimizeLevel: 2 });
 
-    assert.deepEqual(compressed, fakeCompressedData);
+    expect(compressed).toEqual(fakeCompressedData);
   });
 
   test('4. compressPdf() should gracefully fallback to original buffer when server is offline', async () => {
-    globalThis.fetch = (async () => {
-      throw new Error('Network unreachable');
-    }) as typeof fetch;
+    globalThis.fetch = Object.assign(
+      async () => {
+        throw new Error('Network unreachable');
+      },
+      { preconnect: () => {} }
+    );
 
     const client = new StirlingPdfClient({
       baseUrl: 'http://localhost:8080',
@@ -89,14 +94,17 @@ describe('StirlingPdfClient Test Suite', () => {
     const result = await client.compressPdf(original);
 
     // Verify it returned original without throwing
-    assert.deepEqual(result, original);
-    assert.ok(warnLogs.some((l) => l.includes('Gracefully falling back')));
+    expect(result).toEqual(original);
+    expect(warnLogs.some((l) => l.includes('Gracefully falling back'))).toBeTruthy();
   });
 
   test('5. compressPdf() should throw StirlingPdfError when fallback is explicitly disabled', async () => {
-    globalThis.fetch = (async () => {
-      return new Response('Internal Server Error', { status: 500 });
-    }) as typeof fetch;
+    globalThis.fetch = Object.assign(
+      async () => {
+        return new Response('Internal Server Error', { status: 500 });
+      },
+      { preconnect: () => {} }
+    );
 
     const client = new StirlingPdfClient({
       baseUrl: 'http://localhost:8080',
@@ -104,16 +112,14 @@ describe('StirlingPdfClient Test Suite', () => {
     });
 
     const original = new Uint8Array([1, 2, 3]);
-    await assert.rejects(
-      async () => {
-        await client.compressPdf(original, { fallbackToOriginal: false });
-      },
-      (err: unknown) => {
-        assert.ok(err instanceof StirlingPdfError);
-        assert.equal(err.statusCode, 500);
-        return true;
-      }
-    );
+    let caughtError: unknown;
+    try {
+      await client.compressPdf(original, { fallbackToOriginal: false });
+    } catch (err) {
+      caughtError = err;
+    }
+    expect(caughtError).toBeInstanceOf(StirlingPdfError);
+    expect((caughtError as StirlingPdfError).statusCode).toBe(500);
   });
 
   test('6. addWatermark() should apply watermark via REST API', async () => {
@@ -121,10 +127,10 @@ describe('StirlingPdfClient Test Suite', () => {
 
     globalThis.fetch = (async (url: string | URL | Request, init?: RequestInit) => {
       const urlStr = url.toString();
-      assert.ok(urlStr.includes('/api/v1/security/add-watermark'));
+      expect(urlStr.includes('/api/v1/security/add-watermark')).toBeTruthy();
       const formData = init?.body as FormData;
-      assert.equal(formData.get('watermarkText'), 'ĐÃ THANH TOÁN');
-      assert.equal(formData.get('fontSize'), '35');
+      expect(formData.get('watermarkText')).toBe('ĐÃ THANH TOÁN');
+      expect(formData.get('fontSize')).toBe('35');
 
       return new Response(fakeWatermarkedData, {
         status: 200,
@@ -139,13 +145,16 @@ describe('StirlingPdfClient Test Suite', () => {
       rotation: 45,
     });
 
-    assert.deepEqual(watermarked, fakeWatermarkedData);
+    expect(watermarked).toEqual(fakeWatermarkedData);
   });
 
   test('7. addWatermark() should gracefully return original buffer on server failure', async () => {
-    globalThis.fetch = (async () => {
-      throw new Error('Connection reset by peer');
-    }) as typeof fetch;
+    globalThis.fetch = Object.assign(
+      async () => {
+        throw new Error('Connection reset by peer');
+      },
+      { preconnect: () => {} }
+    );
 
     const client = new StirlingPdfClient({
       baseUrl: 'http://localhost:8080',
@@ -156,8 +165,8 @@ describe('StirlingPdfClient Test Suite', () => {
     const original = new Uint8Array([55, 66, 77]);
     const result = await client.addWatermark(original, 'BẢO HÀNH');
 
-    assert.deepEqual(result, original);
-    assert.ok(warnLogs.some((l) => l.includes('falling back to unwatermarked PDF')));
+    expect(result).toEqual(original);
+    expect(warnLogs.some((l) => l.includes('falling back to unwatermarked PDF'))).toBeTruthy();
   });
 
   test('8. convertHtmlToPdf() should convert HTML into PDF bytes', async () => {
@@ -165,9 +174,9 @@ describe('StirlingPdfClient Test Suite', () => {
 
     globalThis.fetch = (async (url: string | URL | Request, init?: RequestInit) => {
       const urlStr = url.toString();
-      assert.ok(urlStr.includes('/api/v1/convert/html/pdf'));
+      expect(urlStr.includes('/api/v1/convert/html/pdf')).toBeTruthy();
       const formData = init?.body as FormData;
-      assert.ok(formData.get('fileInput'));
+      expect(formData.get('fileInput')).toBeTruthy();
 
       return new Response(fakePdfBytes, {
         status: 200,
@@ -179,13 +188,16 @@ describe('StirlingPdfClient Test Suite', () => {
     const html = '<html><body><h1>Hóa đơn bán hàng #ORD-01</h1></body></html>';
     const pdf = await client.convertHtmlToPdf(html);
 
-    assert.deepEqual(pdf, fakePdfBytes);
+    expect(pdf).toEqual(fakePdfBytes);
   });
 
   test('9. convertHtmlToPdf() should invoke fallbackHandler when server is offline', async () => {
-    globalThis.fetch = (async () => {
-      throw new Error('Service Unavailable');
-    }) as typeof fetch;
+    globalThis.fetch = Object.assign(
+      async () => {
+        throw new Error('Service Unavailable');
+      },
+      { preconnect: () => {} }
+    );
 
     const client = new StirlingPdfClient({
       baseUrl: 'http://localhost:8080',
@@ -197,31 +209,32 @@ describe('StirlingPdfClient Test Suite', () => {
 
     const pdf = await client.convertHtmlToPdf(html, {
       fallbackHandler: async (rawHtml) => {
-        assert.equal(rawHtml, html);
+        expect(rawHtml).toBe(html);
         return fallbackBytes;
       },
     });
 
-    assert.deepEqual(pdf, fallbackBytes);
-    assert.ok(warnLogs.some((l) => l.includes('custom fallbackHandler')));
+    expect(pdf).toEqual(fallbackBytes);
+    expect(warnLogs.some((l) => l.includes('custom fallbackHandler'))).toBeTruthy();
   });
 
   test('10. convertHtmlToPdf() should throw StirlingPdfError when server fails and no fallback is given', async () => {
-    globalThis.fetch = (async () => {
-      throw new Error('Connect timeout');
-    }) as typeof fetch;
+    globalThis.fetch = Object.assign(
+      async () => {
+        throw new Error('Connect timeout');
+      },
+      { preconnect: () => {} }
+    );
 
     const client = new StirlingPdfClient({ baseUrl: 'http://localhost:8080' });
 
-    await assert.rejects(
-      async () => {
-        await client.convertHtmlToPdf('<html></html>');
-      },
-      (err: unknown) => {
-        assert.ok(err instanceof StirlingPdfError);
-        assert.ok(err.message.includes('Failed to convert HTML to PDF'));
-        return true;
-      }
-    );
+    let caughtError: unknown;
+    try {
+      await client.convertHtmlToPdf('<html></html>');
+    } catch (err) {
+      caughtError = err;
+    }
+    expect(caughtError).toBeInstanceOf(StirlingPdfError);
+    expect((caughtError as StirlingPdfError).message.includes('Failed to convert HTML to PDF')).toBeTruthy();
   });
 });

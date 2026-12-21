@@ -184,7 +184,7 @@ export async function resolveCustomerIdentity(
 ## 📦 Installation
 
 ```bash
-pnpm add @kido/zalo-mini-auth
+bun add @kido/zalo-mini-auth
 ```
 
 ---
@@ -192,6 +192,6 @@ pnpm add @kido/zalo-mini-auth
 ## 🧪 Testing
 
 ```bash
-pnpm test
+bun test
 ```
 Result: 11 test cases passing (100% pass rate).

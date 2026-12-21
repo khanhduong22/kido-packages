@@ -1,5 +1,4 @@
-import assert from 'node:assert';
-import test from 'node:test';
+import { test, expect } from 'bun:test';
 import {
   DEFAULT_FNB_RECIPES,
   InventoryRecord,
@@ -22,15 +21,15 @@ import {
 // ============================================================================
 
 test('convertUnit converts between weight and volume units correctly', () => {
-  assert.strictEqual(convertUnit(1.5, 'kg', 'g'), 1500);
-  assert.strictEqual(convertUnit(2500, 'g', 'kg'), 2.5);
-  assert.strictEqual(convertUnit(2, 'l', 'ml'), 2000);
-  assert.strictEqual(convertUnit(750, 'ml', 'l'), 0.75);
-  assert.strictEqual(convertUnit(5, 'pcs', 'pcs'), 5);
+  expect(convertUnit(1.5, 'kg', 'g')).toBe(1500);
+  expect(convertUnit(2500, 'g', 'kg')).toBe(2.5);
+  expect(convertUnit(2, 'l', 'ml')).toBe(2000);
+  expect(convertUnit(750, 'ml', 'l')).toBe(0.75);
+  expect(convertUnit(5, 'pcs', 'pcs')).toBe(5);
 
-  assert.throws(() => {
+  expect(() => {
     convertUnit(10, 'kg' as any, 'ml' as any);
-  }, /Cannot convert between incompatible units/);
+  }).toThrow(/Cannot convert between incompatible units/);
 });
 
 // ============================================================================
@@ -40,39 +39,39 @@ test('convertUnit converts between weight and volume units correctly', () => {
 test('RecipeCatalog registers and retrieves standard Vietnamese F&B recipes', () => {
   const catalog = new RecipeCatalog(DEFAULT_FNB_RECIPES);
 
-  assert.strictEqual(catalog.getAllRecipes().length >= 14, true); // 10 finished + 4 semi-finished
+  expect(catalog.getAllRecipes().length >= 14).toBe(true); // 10 finished + 4 semi-finished
   const traDao = catalog.getRecipe('RECIPE-TRA-DAO-CAM-SA');
-  assert.ok(traDao);
-  assert.strictEqual(traDao?.name, 'Trà Đào Cam Sả Tươi (Size L 500ml)');
-  assert.strictEqual(traDao?.type, 'FINISHED_PRODUCT');
+  expect(traDao).toBeTruthy();
+  expect(traDao?.name).toBe('Trà Đào Cam Sả Tươi (Size L 500ml)');
+  expect(traDao?.type).toBe('FINISHED_PRODUCT');
 
   const subKemMuoi = catalog.getRecipe('SUB-KEM-MUOI');
-  assert.ok(subKemMuoi);
-  assert.strictEqual(subKemMuoi?.type, 'SEMI_FINISHED');
+  expect(subKemMuoi).toBeTruthy();
+  expect(subKemMuoi?.type).toBe('SEMI_FINISHED');
 });
 
 test('explodeBOM resolves 1-level and multi-level components for Trà Đào Cam Sả', () => {
   const catalog = new RecipeCatalog(DEFAULT_FNB_RECIPES);
   const result = explodeBOM('RECIPE-TRA-DAO-CAM-SA', 1, catalog, { includeWaste: true });
 
-  assert.strictEqual(result.recipeId, 'RECIPE-TRA-DAO-CAM-SA');
-  assert.strictEqual(result.quantity, 1);
+  expect(result.recipeId).toBe('RECIPE-TRA-DAO-CAM-SA');
+  expect(result.quantity).toBe(1);
 
   // Check packaging presence
   const ly = result.packaging.find((p) => p.itemId === 'BB-LY-PP-500');
   const nap = result.packaging.find((p) => p.itemId === 'BB-NAP-KIM-CUONG');
   const ongHut = result.packaging.find((p) => p.itemId === 'BB-ONG-HUT-BOC-MANG');
-  assert.ok(ly, 'Ly nhựa phải có trong kết quả phân rã');
-  assert.ok(nap, 'Nắp phải có trong kết quả phân rã');
-  assert.ok(ongHut, 'Ống hút phải có trong kết quả phân rã');
+  expect(ly, 'Ly nhựa phải có trong kết quả phân rã').toBeTruthy();
+  expect(nap, 'Nắp phải có trong kết quả phân rã').toBeTruthy();
+  expect(ongHut, 'Ống hút phải có trong kết quả phân rã').toBeTruthy();
 
   // Check multi-level resolution: Sub-recipe Nước Đường was decomposed into Đường Cát and Nước Lọc
   const duongCat = result.rawMaterials.find((m) => m.itemId === 'NL-DUONG-CAT');
-  assert.ok(duongCat, 'Đường cát từ công thức cấp con (Nước Đường 1:1) phải được giải phóng ra raw materials');
-  assert.strictEqual(duongCat?.parentRecipeNames.includes('Trà Đào Cam Sả Tươi (Size L 500ml)'), true);
+  expect(duongCat, 'Đường cát từ công thức cấp con (Nước Đường 1:1) phải được giải phóng ra raw materials').toBeTruthy();
+  expect(duongCat?.parentRecipeNames.includes('Trà Đào Cam Sả Tươi (Size L 500ml)')).toBe(true);
 
   // Verify total cost is positive and reasonable for 1 cup (selling price 45,000đ)
-  assert.strictEqual(result.totalCost > 5000 && result.totalCost < 35000, true);
+  expect(result.totalCost > 5000 && result.totalCost < 35000).toBe(true);
 });
 
 test('explodeBOM scales quantities proportionally for 50 cups of Trà Sữa Trân Châu Hoàng Kim', () => {
@@ -80,25 +79,25 @@ test('explodeBOM scales quantities proportionally for 50 cups of Trà Sữa Trâ
   const qty = 50;
   const result = explodeBOM('RECIPE-TS-HOANG-KIM', qty, catalog, { includeWaste: false });
 
-  assert.strictEqual(result.quantity, 50);
+  expect(result.quantity).toBe(50);
 
   // 1 cup has 20g trà đen -> 50 cups = 1000g trà đen
   const traDen = result.rawMaterials.find((m) => m.itemId === 'NL-TRA-DEN-OPA');
-  assert.ok(traDen);
-  assert.strictEqual(traDen?.totalQuantity, 1000);
+  expect(traDen).toBeTruthy();
+  expect(traDen?.totalQuantity).toBe(1000);
 
   // 1 cup has 35g bột sữa -> 50 cups = 1750g bột sữa
   const botSua = result.rawMaterials.find((m) => m.itemId === 'NL-BOT-SUA-BEO');
-  assert.ok(botSua);
-  assert.strictEqual(botSua?.totalQuantity, 1750);
+  expect(botSua).toBeTruthy();
+  expect(botSua?.totalQuantity).toBe(1750);
 
   // 1 cup uses 50g trân châu hoàng kim bán thành phẩm.
   // Trân châu hoàng kim recipe yields 1000g with 500g hạt trân châu khô.
   // 50 cups * 50g = 2500g trân châu chín.
   // 2500g trân châu chín cần: 2500 * (500/1000) = 1250g hạt trân châu khô.
   const hatTcKho = result.rawMaterials.find((m) => m.itemId === 'NL-HAT-TC-KHO');
-  assert.ok(hatTcKho);
-  assert.strictEqual(hatTcKho?.totalQuantity, 1250);
+  expect(hatTcKho).toBeTruthy();
+  expect(hatTcKho?.totalQuantity).toBe(1250);
 });
 
 test('explodeBOM detects and prevents cyclic recipe dependencies', () => {
@@ -146,9 +145,9 @@ test('explodeBOM detects and prevents cyclic recipe dependencies', () => {
 
   const catalog = new RecipeCatalog([badRecipe1, badRecipe2]);
 
-  assert.throws(() => {
+  expect(() => {
     explodeBOM('REC-CYCLIC-A', 1, catalog);
-  }, /Phát hiện vòng lặp đệ quy trong BOM/);
+  }).toThrow(/Phát hiện vòng lặp đệ quy trong BOM/);
 });
 
 test('explodeBatch simulates multiple drinks sold at POS and aggregates materials', () => {
@@ -160,24 +159,24 @@ test('explodeBatch simulates multiple drinks sold at POS and aggregates material
   ];
 
   const batchResult = explodeBatch(orderItems, catalog);
-  assert.strictEqual(batchResult.totalOrders, 3);
-  assert.strictEqual(batchResult.totalQuantity, 100);
-  assert.strictEqual(batchResult.perRecipeResults.length, 3);
-  assert.strictEqual(batchResult.aggregatedMaterials.length > 5, true);
+  expect(batchResult.totalOrders).toBe(3);
+  expect(batchResult.totalQuantity).toBe(100);
+  expect(batchResult.perRecipeResults.length).toBe(3);
+  expect(batchResult.aggregatedMaterials.length > 5).toBe(true);
 
   // Verify Robusta coffee from 20 Cà phê muối: 20 * 25g * (1 + 0.02 waste) = 510g
   const cfRobusta = batchResult.aggregatedMaterials.find(
     (m) => m.itemId === 'NL-CA-PHE-ROBUSTA'
   );
-  assert.ok(cfRobusta);
-  assert.strictEqual(cfRobusta?.totalQuantity, 510);
+  expect(cfRobusta).toBeTruthy();
+  expect(cfRobusta?.totalQuantity).toBe(510);
 });
 
 test('calculateRecipeCost calculates accurate COGS', () => {
   const catalog = new RecipeCatalog(DEFAULT_FNB_RECIPES);
   const cost = calculateRecipeCost('RECIPE-CF-MUOI', catalog);
-  assert.strictEqual(cost > 0, true);
-  assert.strictEqual(cost < 38000, true); // Cost should be less than retail selling price 38,000 VND
+  expect(cost > 0).toBe(true);
+  expect(cost < 38000).toBe(true); // Cost should be less than retail selling price 38,000 VND
 });
 
 // ============================================================================
@@ -198,11 +197,11 @@ test('calculateItemVariance categorizes NORMAL variance correctly', () => {
   };
 
   const result = calculateItemVariance(record);
-  assert.strictEqual(result.theoreticalClosing, 4000);
-  assert.strictEqual(result.varianceQty, -30);
-  assert.strictEqual(result.variancePercent, -1);
-  assert.strictEqual(result.severity, 'NORMAL');
-  assert.strictEqual(result.suggestedReason, 'NORMAL_TOLERANCE');
+  expect(result.theoreticalClosing).toBe(4000);
+  expect(result.varianceQty).toBe(-30);
+  expect(result.variancePercent).toBe(-1);
+  expect(result.severity).toBe('NORMAL');
+  expect(result.suggestedReason).toBe('NORMAL_TOLERANCE');
 });
 
 test('calculateItemVariance identifies CRITICAL and INVESTIGATION_REQUIRED leakage', () => {
@@ -220,11 +219,11 @@ test('calculateItemVariance identifies CRITICAL and INVESTIGATION_REQUIRED leaka
   };
 
   const result = calculateItemVariance(record);
-  assert.strictEqual(result.theoreticalClosing, 9000);
-  assert.strictEqual(result.varianceQty, -1500);
-  assert.strictEqual(result.variancePercent, -25);
-  assert.strictEqual(result.severity, 'INVESTIGATION_REQUIRED');
-  assert.strictEqual(result.suggestedReason, 'THEFT_OR_LEAKAGE');
+  expect(result.theoreticalClosing).toBe(9000);
+  expect(result.varianceQty).toBe(-1500);
+  expect(result.variancePercent).toBe(-25);
+  expect(result.severity).toBe('INVESTIGATION_REQUIRED');
+  expect(result.suggestedReason).toBe('THEFT_OR_LEAKAGE');
 });
 
 test('analyzeStoreVariance detects covert material leakage when cups match but materials drop', () => {
@@ -268,10 +267,10 @@ test('analyzeStoreVariance detects covert material leakage when cups match but m
   ];
 
   const summary = analyzeStoreVariance('BRANCH-HOAN-KIEM', 'Chi nhánh Hoàn Kiếm', records);
-  assert.strictEqual(summary.branchId, 'BRANCH-HOAN-KIEM');
-  assert.strictEqual(summary.leakageAlert, true, 'Hệ thống phải bật cờ cảnh báo rò rỉ nguyên vật liệu');
-  assert.strictEqual(summary.highRiskItemsCount >= 2, true);
-  assert.strictEqual(summary.overallHealthScore < 80, true);
+  expect(summary.branchId).toBe('BRANCH-HOAN-KIEM');
+  expect(summary.leakageAlert, 'Hệ thống phải bật cờ cảnh báo rò rỉ nguyên vật liệu').toBe(true);
+  expect(summary.highRiskItemsCount >= 2).toBe(true);
+  expect(summary.overallHealthScore < 80).toBe(true);
 });
 
 // ============================================================================
@@ -306,12 +305,12 @@ test('createTransferOrder creates valid STO with correct codes and items', () =>
     ],
   });
 
-  assert.strictEqual(order.status, 'DRAFT');
-  assert.strictEqual(order.orderCode.startsWith('STO-LB-CG-'), true);
-  assert.strictEqual(order.items.length, 2);
-  assert.strictEqual(order.totalItems, 2);
-  assert.strictEqual(order.totalValue, 10 * 42000 + 5 * 280000);
-  assert.strictEqual(order.hasDiscrepancy, false);
+  expect(order.status).toBe('DRAFT');
+  expect(order.orderCode.startsWith('STO-LB-CG-')).toBe(true);
+  expect(order.items.length).toBe(2);
+  expect(order.totalItems).toBe(2);
+  expect(order.totalValue).toBe(10 * 42000 + 5 * 280000);
+  expect(order.hasDiscrepancy).toBe(false);
 });
 
 test('dispatchTransfer and verifyReceiveTransfer lifecycle with and without discrepancy', () => {
@@ -348,10 +347,10 @@ test('dispatchTransfer and verifyReceiveTransfer lifecycle with and without disc
     dispatchedBy: 'Thủ kho Nguyễn Tuấn',
   });
 
-  assert.strictEqual(dispatched.status, 'DISPATCHED');
-  assert.strictEqual(dispatched.driverName, 'Trần Văn Hoàng');
-  assert.strictEqual(dispatched.sealNumber, 'SEAL-LB-9901');
-  assert.ok(dispatched.dispatchedAt);
+  expect(dispatched.status).toBe('DISPATCHED');
+  expect(dispatched.driverName).toBe('Trần Văn Hoàng');
+  expect(dispatched.sealNumber).toBe('SEAL-LB-9901');
+  expect(dispatched.dispatchedAt).toBeTruthy();
 
   // Case 1: Receive with discrepancy (Chi nhánh phát hiện hụt 1 hộp kem trứng)
   const receivedDiscrepancy = verifyReceiveTransfer({
@@ -364,9 +363,9 @@ test('dispatchTransfer and verifyReceiveTransfer lifecycle with and without disc
     generalNotes: 'Thùng hàng có 1 hộp kem trứng bị móp bung nắp',
   });
 
-  assert.strictEqual(receivedDiscrepancy.status, 'DISCREPANCY');
-  assert.strictEqual(receivedDiscrepancy.hasDiscrepancy, true);
-  assert.ok(receivedDiscrepancy.discrepancyNotes?.includes('thiếu -1'));
+  expect(receivedDiscrepancy.status).toBe('DISCREPANCY');
+  expect(receivedDiscrepancy.hasDiscrepancy).toBe(true);
+  expect(receivedDiscrepancy.discrepancyNotes?.includes('thiếu -1')).toBeTruthy();
 
   // Case 2: Receive 100% full
   const receivedPerfect = verifyReceiveTransfer({
@@ -378,8 +377,8 @@ test('dispatchTransfer and verifyReceiveTransfer lifecycle with and without disc
     receivedBy: 'Barista Trưởng Lê Linh',
   });
 
-  assert.strictEqual(receivedPerfect.status, 'RECEIVED');
-  assert.strictEqual(receivedPerfect.hasDiscrepancy, false);
+  expect(receivedPerfect.status).toBe('RECEIVED');
+  expect(receivedPerfect.hasDiscrepancy).toBe(false);
 });
 
 test('generateK80ReceiptData formats thermal receipt layout properly', () => {
@@ -399,11 +398,11 @@ test('generateK80ReceiptData formats thermal receipt layout properly', () => {
   });
 
   const receipt = generateK80ReceiptData(order);
-  assert.strictEqual(receipt.title, 'PHIẾU XUẤT ĐIỀU CHUYỂN BẾP TỔNG');
-  assert.strictEqual(receipt.receiptNumber, order.orderCode);
-  assert.strictEqual(receipt.lines.length, 1);
-  assert.strictEqual(receipt.totalPackages, 1);
-  assert.ok(receipt.signatures.dispatcher);
-  assert.ok(receipt.signatures.transporter);
-  assert.ok(receipt.signatures.receiver);
+  expect(receipt.title).toBe('PHIẾU XUẤT ĐIỀU CHUYỂN BẾP TỔNG');
+  expect(receipt.receiptNumber).toBe(order.orderCode);
+  expect(receipt.lines.length).toBe(1);
+  expect(receipt.totalPackages).toBe(1);
+  expect(receipt.signatures.dispatcher).toBeTruthy();
+  expect(receipt.signatures.transporter).toBeTruthy();
+  expect(receipt.signatures.receiver).toBeTruthy();
 });

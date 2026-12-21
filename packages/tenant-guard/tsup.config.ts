@@ -6,6 +6,7 @@ export default defineConfig({
     'team-rbac': 'src/team-rbac/index.ts',
     snapshot: 'src/snapshot/index.ts',
     sandbox: 'src/sandbox/index.ts',
+    'password-auth': 'src/password-auth/index.ts',
   },
   format: ['cjs', 'esm'],
   dts: true,

@@ -191,6 +191,6 @@ async function generateOfficialInvoicePdf(invoice: InvoiceData): Promise<Buffer>
 ## 🧪 Chạy Test
 
 ```bash
-pnpm test
-# hoặc node --test --import tsx src/index.test.ts src/stirling-client.test.ts
+bun test
+# hoặc bun test src/index.test.ts src/stirling-client.test.ts
 ```

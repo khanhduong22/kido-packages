@@ -1,5 +1,4 @@
-import assert from 'node:assert';
-import test from 'node:test';
+import { test, expect } from 'bun:test';
 import {
   formatAppointmentNotificationHtml,
   formatMoneyVND,
@@ -10,8 +9,8 @@ import {
 
 test('formatMoneyVND formats numbers to Vietnamese currency', () => {
   const result = formatMoneyVND(150000);
-  assert.ok(result.includes('150.000'));
-  assert.ok(result.includes('₫') || result.includes('VND'));
+  expect(result.includes('150.000')).toBeTruthy();
+  expect(result.includes('₫') || result.includes('VND')).toBeTruthy();
 });
 
 test('formatOrderNotificationHtml generates clean HTML with itemized list', () => {
@@ -30,13 +29,13 @@ test('formatOrderNotificationHtml generates clean HTML with itemized list', () =
     note: 'Xin thêm tương cà và tương ớt',
   });
 
-  assert.ok(html.includes('ĐƠN HÀNG MỚI #FF-10023'));
-  assert.ok(html.includes('Nguyễn Văn A'));
-  assert.ok(html.includes('0987654321'));
-  assert.ok(html.includes('Gà Giòn Cay 2 miếng'));
-  assert.ok(html.includes('Khoai Tây Chiên Vừa'));
-  assert.ok(html.includes('ĐÃ THANH TOÁN (VIETQR)'));
-  assert.ok(html.includes('Xin thêm tương cà'));
+  expect(html.includes('ĐƠN HÀNG MỚI #FF-10023')).toBeTruthy();
+  expect(html.includes('Nguyễn Văn A')).toBeTruthy();
+  expect(html.includes('0987654321')).toBeTruthy();
+  expect(html.includes('Gà Giòn Cay 2 miếng')).toBeTruthy();
+  expect(html.includes('Khoai Tây Chiên Vừa')).toBeTruthy();
+  expect(html.includes('ĐÃ THANH TOÁN (VIETQR)')).toBeTruthy();
+  expect(html.includes('Xin thêm tương cà')).toBeTruthy();
 });
 
 test('formatAppointmentNotificationHtml generates clean appointment message', () => {
@@ -54,13 +53,13 @@ test('formatAppointmentNotificationHtml generates clean appointment message', ()
     note: 'Khách có tiền sử dị ứng mỹ phẩm cồn',
   });
 
-  assert.ok(html.includes('LỊCH HẸN MỚI #SPA-8899'));
-  assert.ok(html.includes('Trần Thị B'));
-  assert.ok(html.includes('0912345678'));
-  assert.ok(html.includes('Chăm sóc da chuyên sâu'));
-  assert.ok(html.includes('Master Lan Anh'));
-  assert.ok(html.includes('Chi nhánh Quận 3'));
-  assert.ok(html.includes('Đã cọc'));
+  expect(html.includes('LỊCH HẸN MỚI #SPA-8899')).toBeTruthy();
+  expect(html.includes('Trần Thị B')).toBeTruthy();
+  expect(html.includes('0912345678')).toBeTruthy();
+  expect(html.includes('Chăm sóc da chuyên sâu')).toBeTruthy();
+  expect(html.includes('Master Lan Anh')).toBeTruthy();
+  expect(html.includes('Chi nhánh Quận 3')).toBeTruthy();
+  expect(html.includes('Đã cọc')).toBeTruthy();
 });
 
 test('formatSystemAlertHtml formats system alert with code block', () => {
@@ -73,10 +72,10 @@ test('formatSystemAlertHtml formats system alert with code block', () => {
     stack: 'Error: Connection timeout\n    at Pool.connect (/app/db.ts:42)',
   });
 
-  assert.ok(html.includes('🚨 <b>[CRITICAL] BÁO ĐỘNG HỆ THỐNG: API-GATEWAY</b>'));
-  assert.ok(html.includes('Database connection pool exhausted'));
-  assert.ok(html.includes('<pre>'));
-  assert.ok(html.includes('activeConnections'));
+  expect(html.includes('🚨 <b>[CRITICAL] BÁO ĐỘNG HỆ THỐNG: API-GATEWAY</b>')).toBeTruthy();
+  expect(html.includes('Database connection pool exhausted')).toBeTruthy();
+  expect(html.includes('<pre>')).toBeTruthy();
+  expect(html.includes('activeConnections')).toBeTruthy();
 });
 
 test('formatStayBookingTelegramHtml formats homestay/villa booking with smart lock PIN and VietQR deposit', () => {
@@ -104,12 +103,12 @@ test('formatStayBookingTelegramHtml formats homestay/villa booking with smart lo
     note: 'Chuẩn bị thêm 1 nôi em bé',
   });
 
-  assert.ok(html.includes('STAY-9988'));
-  assert.ok(html.includes('Hoàng Hải Yến'));
-  assert.ok(html.includes('Villa Thung Lũng Mây'));
-  assert.ok(html.includes('582910#'));
-  assert.ok(html.includes('Tiệc BBQ'));
-  assert.ok(html.includes('retreatpine2026'));
-  assert.ok(html.includes('2 đêm'));
+  expect(html.includes('STAY-9988')).toBeTruthy();
+  expect(html.includes('Hoàng Hải Yến')).toBeTruthy();
+  expect(html.includes('Villa Thung Lũng Mây')).toBeTruthy();
+  expect(html.includes('582910#')).toBeTruthy();
+  expect(html.includes('Tiệc BBQ')).toBeTruthy();
+  expect(html.includes('retreatpine2026')).toBeTruthy();
+  expect(html.includes('2 đêm')).toBeTruthy();
 });
 

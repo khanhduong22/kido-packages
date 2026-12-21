@@ -1,8 +1,7 @@
 /**
  * @kido/ai-stream - Level 14 Entity-Aware Strict Semantic Cache Test Suite
  */
-import { describe, it } from 'node:test';
-import assert from 'node:assert/strict';
+import { describe, it, expect } from 'bun:test';
 
 import {
   SIMILARITY_PRESETS,
@@ -20,59 +19,59 @@ describe('Level 14 Entity-Aware Strict Semantic Cache Suite', () => {
     it('differentiates apparel sizes (M vs L) and paper sizes (A4 vs A5)', () => {
       const mEnt = extractCommerceEntities('Áo hoodie form rộng size M còn không shop');
       const lEnt = extractCommerceEntities('Áo hoodie form rộng size L còn không shop');
-      assert.deepEqual(mEnt.sizes, ['m']);
-      assert.deepEqual(lEnt.sizes, ['l']);
-      assert.notEqual(computeEntityFingerprint(mEnt), computeEntityFingerprint(lEnt));
+      expect(mEnt.sizes).toEqual(['m']);
+      expect(lEnt.sizes).toEqual(['l']);
+      expect(computeEntityFingerprint(mEnt)).not.toBe(computeEntityFingerprint(lEnt));
 
       const a4 = extractCommerceEntities('Giấy vẽ màu nước khổ A4 300gsm');
       const a5 = extractCommerceEntities('Giấy vẽ màu nước khổ A5 300gsm');
-      assert.deepEqual(a4.sizes, ['a4']);
-      assert.deepEqual(a5.sizes, ['a5']);
-      assert.notEqual(computeEntityFingerprint(a4), computeEntityFingerprint(a5));
+      expect(a4.sizes).toEqual(['a4']);
+      expect(a5.sizes).toEqual(['a5']);
+      expect(computeEntityFingerprint(a4)).not.toBe(computeEntityFingerprint(a5));
     });
 
     it('differentiates paper gsm (300gsm vs 200gsm) and set counts (24 màu vs 36 màu)', () => {
       const g300 = extractCommerceEntities('Giấy Baohong 300gsm cold press');
       const g200 = extractCommerceEntities('Giấy Baohong 200gsm cold press');
-      assert.deepEqual(g300.weightsOrVolumes, ['300gsm']);
-      assert.deepEqual(g200.weightsOrVolumes, ['200gsm']);
-      assert.notEqual(computeEntityFingerprint(g300), computeEntityFingerprint(g200));
+      expect(g300.weightsOrVolumes).toEqual(['300gsm']);
+      expect(g200.weightsOrVolumes).toEqual(['200gsm']);
+      expect(computeEntityFingerprint(g300)).not.toBe(computeEntityFingerprint(g200));
 
       const s24 = extractCommerceEntities('Set màu nước Holbein 24 màu');
       const s24Tubes = extractCommerceEntities('Set màu nước Holbein 24 tuýp');
       const s36 = extractCommerceEntities('Set màu nước Holbein 36 màu');
-      assert.deepEqual(s24.quantitiesOrSets, ['24_colors']);
-      assert.deepEqual(s24Tubes.quantitiesOrSets, ['24_colors']);
-      assert.deepEqual(s36.quantitiesOrSets, ['36_colors']);
-      assert.equal(computeEntityFingerprint(s24), computeEntityFingerprint(s24Tubes));
-      assert.notEqual(computeEntityFingerprint(s24), computeEntityFingerprint(s36));
+      expect(s24.quantitiesOrSets).toEqual(['24_colors']);
+      expect(s24Tubes.quantitiesOrSets).toEqual(['24_colors']);
+      expect(s36.quantitiesOrSets).toEqual(['36_colors']);
+      expect(computeEntityFingerprint(s24)).toBe(computeEntityFingerprint(s24Tubes));
+      expect(computeEntityFingerprint(s24)).not.toBe(computeEntityFingerprint(s36));
     });
 
     it('differentiates colors (đen vs trắng), avoids "hông" filler false positives, and normalizes prices', () => {
       const black = extractCommerceEntities('Bút đi nét màu đen');
       const white = extractCommerceEntities('Bút đi nét màu trắng');
-      assert.deepEqual(black.colorsOrFinishes, ['black']);
-      assert.deepEqual(white.colorsOrFinishes, ['white']);
-      assert.notEqual(computeEntityFingerprint(black), computeEntityFingerprint(white));
+      expect(black.colorsOrFinishes).toEqual(['black']);
+      expect(white.colorsOrFinishes).toEqual(['white']);
+      expect(computeEntityFingerprint(black)).not.toBe(computeEntityFingerprint(white));
 
       const fillerHong = extractCommerceEntities('giấy baohong 300gsm còn hàng hông shop');
-      assert.equal(fillerHong.colorsOrFinishes.includes('pink'), false);
-      assert.deepEqual(fillerHong.brandsOrSkus, ['baohong']);
+      expect(fillerHong.colorsOrFinishes.includes('pink')).toBe(false);
+      expect(fillerHong.brandsOrSkus).toEqual(['baohong']);
 
       const p200 = extractCommerceEntities('Combo họa cụ dưới 200k cho người mới');
       const p500 = extractCommerceEntities('Combo họa cụ dưới 500k cho người mới');
-      assert.deepEqual(p200.priceBounds, ['max:200000']);
-      assert.deepEqual(p500.priceBounds, ['max:500000']);
-      assert.notEqual(computeEntityFingerprint(p200), computeEntityFingerprint(p500));
+      expect(p200.priceBounds).toEqual(['max:200000']);
+      expect(p500.priceBounds).toEqual(['max:500000']);
+      expect(computeEntityFingerprint(p200)).not.toBe(computeEntityFingerprint(p500));
 
-      assert.equal(computeEntityFingerprint(extractCommerceEntities('cho mình hỏi chung chút')), '__general__');
+      expect(computeEntityFingerprint(extractCommerceEntities('cho mình hỏi chung chút'))).toBe('__general__');
     });
   });
 
   describe('2. EntityAwareSemanticCache Strict Paraphrase Hit vs 1-Word Entity Mismatch', () => {
     it('hits strict paraphrase (>= 0.95) while blocking 1-word entity mismatch', async () => {
       const cache = new EntityAwareSemanticCache<string>({ similarity: 'strict' });
-      assert.equal(SIMILARITY_PRESETS.strict, 0.95);
+      expect(SIMILARITY_PRESETS.strict).toBe(0.95);
 
       const qSeed = 'áo này còn size M không';
       const qPara = 'size M áo này còn hàng hông shop';
@@ -82,7 +81,7 @@ describe('Level 14 Entity-Aware Strict Semantic Cache Suite', () => {
         computeSemanticTrigramVector(qSeed),
         computeSemanticTrigramVector(qPara)
       );
-      assert.ok(simPara >= 0.95, `Expected paraphrase cosine >= 0.95, got ${simPara}`);
+      expect(simPara >= 0.95, `Expected paraphrase cosine >= 0.95, got ${simPara}`).toBeTruthy();
 
       await cache.store({
         query: qSeed,
@@ -92,29 +91,29 @@ describe('Level 14 Entity-Aware Strict Semantic Cache Suite', () => {
       });
 
       const exact = await cache.lookup(qSeed);
-      assert.equal(exact.hit, true);
-      assert.equal(exact.status, 'HIT_EXACT');
-      assert.equal(exact.similarity, 1.0);
+      expect(exact.hit).toBe(true);
+      expect(exact.status).toBe('HIT_EXACT');
+      expect(exact.similarity).toBe(1.0);
 
       const hit = await cache.lookup(qPara);
-      assert.equal(hit.hit, true);
-      assert.equal(hit.status, 'HIT_SEMANTIC');
-      assert.ok(hit.similarity >= 0.95);
-      assert.equal(hit.response, 'Còn đủ size M ạ!');
-      assert.equal(hit.entityMismatchBlocked, false);
+      expect(hit.hit).toBe(true);
+      expect(hit.status).toBe('HIT_SEMANTIC');
+      expect(hit.similarity >= 0.95).toBeTruthy();
+      expect(hit.response).toBe('Còn đủ size M ạ!');
+      expect(hit.entityMismatchBlocked).toBe(false);
 
       const miss = await cache.lookup(qMismatch);
-      assert.equal(miss.hit, false);
-      assert.equal(miss.status, 'MISS');
+      expect(miss.hit).toBe(false);
+      expect(miss.status).toBe('MISS');
 
       // Real long commerce query + dense embedder confirming entityMismatchBlocked === true when sim >= 0.95
       const longM = 'áo khoác gió chống nước hai lớp màu đen form rộng unisex mặc đi phượt size M còn không shop';
       const longL = 'áo khoác gió chống nước hai lớp màu đen form rộng unisex mặc đi phượt size L còn không shop';
       await cache.store({ query: longM, response: 'Áo khoác gió đen size M còn 8 chiếc ạ!', skus: ['JKT-BLK-M'] });
       const longMiss = await cache.lookup(longL);
-      assert.equal(longMiss.hit, false);
-      assert.equal(longMiss.status, 'MISS');
-      assert.equal(longMiss.entityMismatchBlocked, true);
+      expect(longMiss.hit).toBe(false);
+      expect(longMiss.status).toBe('MISS');
+      expect(longMiss.entityMismatchBlocked).toBe(true);
 
       const denseCache = new EntityAwareSemanticCache<string>({
         similarity: 'strict',
@@ -122,9 +121,9 @@ describe('Level 14 Entity-Aware Strict Semantic Cache Suite', () => {
       });
       await denseCache.store({ query: qSeed, response: 'Còn size M!', skus: ['TEE-M'] });
       const denseBlocked = await denseCache.lookup(qMismatch);
-      assert.equal(denseBlocked.hit, false);
-      assert.equal(denseBlocked.entityMismatchBlocked, true);
-      assert.equal(denseCache.getStats().entityMismatchBlockedCount, 1);
+      expect(denseBlocked.hit).toBe(false);
+      expect(denseBlocked.entityMismatchBlocked).toBe(true);
+      expect(denseCache.getStats().entityMismatchBlockedCount).toBe(1);
     });
 
     it('hits Vietnamese art-supply paraphrase >= 0.95 and misses on 200gsm change', async () => {
@@ -136,13 +135,13 @@ describe('Level 14 Entity-Aware Strict Semantic Cache Suite', () => {
       });
 
       const para = await cache.lookup('shop ơi tệp giấy baohong 300gsm vẽ màu nước còn hàng hông?');
-      assert.equal(para.hit, true);
-      assert.equal(para.status, 'HIT_SEMANTIC');
-      assert.ok(para.similarity >= 0.95);
+      expect(para.hit).toBe(true);
+      expect(para.status).toBe('HIT_SEMANTIC');
+      expect(para.similarity >= 0.95).toBeTruthy();
 
       const diffGsm = await cache.lookup('giấy vẽ baohong 200gsm còn không?');
-      assert.equal(diffGsm.hit, false);
-      assert.equal(diffGsm.status, 'MISS');
+      expect(diffGsm.hit).toBe(false);
+      expect(diffGsm.status).toBe('MISS');
     });
   });
 
@@ -172,9 +171,9 @@ describe('Level 14 Entity-Aware Strict Semantic Cache Suite', () => {
 
       // Selective O(k) SKU eviction keeps unrelated SKU entry alive
       const evicted = cache.invalidateBySku('BH-300');
-      assert.equal(evicted, 1);
-      assert.equal((await cache.lookup('giấy vẽ baohong 300gsm còn không shop?')).hit, false);
-      assert.equal((await cache.lookup('đất sét tự khô mont marte 500g còn không shop?')).hit, true);
+      expect(evicted).toBe(1);
+      expect((await cache.lookup('giấy vẽ baohong 300gsm còn không shop?')).hit).toBe(false);
+      expect((await cache.lookup('đất sét tự khô mont marte 500g còn không shop?')).hit).toBe(true);
 
       // Re-store BH-300 and mutate underlying stock without explicit invalidation -> stockSignatureValidator evicts
       await cache.store({
@@ -185,10 +184,10 @@ describe('Level 14 Entity-Aware Strict Semantic Cache Suite', () => {
       });
       stockMap['BH-300'] = 'BH-300:0';
       const stale = await cache.lookup('shop ơi tệp giấy vẽ baohong 300gsm còn hàng hông?');
-      assert.equal(stale.hit, false);
-      assert.equal(stale.status, 'MISS');
-      assert.equal(cache.getStats().staleStockEvictions, 1);
-      assert.equal((await cache.lookup('đất sét tự khô mont marte 500g còn không shop?')).hit, true);
+      expect(stale.hit).toBe(false);
+      expect(stale.status).toBe('MISS');
+      expect(cache.getStats().staleStockEvictions).toBe(1);
+      expect((await cache.lookup('đất sét tự khô mont marte 500g còn không shop?')).hit).toBe(true);
     });
   });
 
@@ -204,31 +203,31 @@ describe('Level 14 Entity-Aware Strict Semantic Cache Suite', () => {
         dynamicQuery: 'Giấy Baohong 300gsm A4 còn hàng không?',
       });
 
-      assert.equal(built.messages[0].role, 'system');
-      assert.ok(Array.isArray(built.messages[0].content));
-      assert.equal(built.messages[0].content.length, 2);
-      assert.deepEqual(built.messages[0].content[0].cache_control, { type: 'ephemeral' });
-      assert.deepEqual(built.messages[0].content[1].cache_control, { type: 'ephemeral' });
-      assert.equal(built.messages[1].role, 'user');
-      assert.equal(built.messages[2].role, 'assistant');
-      assert.equal(built.messages[3].role, 'user');
-      assert.equal(built.messages[3].content, 'Giấy Baohong 300gsm A4 còn hàng không?');
-      assert.ok(built.staticPrefixTokens > built.dynamicTokens);
-      assert.ok(built.cacheableRatioPct > 50);
+      expect(built.messages[0].role).toBe('system');
+      expect(Array.isArray(built.messages[0].content)).toBeTruthy();
+      expect(built.messages[0].content.length).toBe(2);
+      expect(built.messages[0].content[0].cache_control).toEqual({ type: 'ephemeral' });
+      expect(built.messages[0].content[1].cache_control).toEqual({ type: 'ephemeral' });
+      expect(built.messages[1].role).toBe('user');
+      expect(built.messages[2].role).toBe('assistant');
+      expect(built.messages[3].role).toBe('user');
+      expect(built.messages[3].content).toBe('Giấy Baohong 300gsm A4 còn hàng không?');
+      expect(built.staticPrefixTokens > built.dynamicTokens).toBeTruthy();
+      expect(built.cacheableRatioPct > 50).toBeTruthy();
     });
   });
 
   describe('5. simulateLevel14SameQuestionNewWords (3-Star SLA Proof)', () => {
     it('proves loose/balanced fail accuracy (<93%), promptCache=false fails budget, and strict+openai_mid+promptCache+stream hits 355,889 UC', () => {
       const loose = simulateLevel14SameQuestionNewWords({ similarity: 'loose' });
-      assert.ok(loose.accuracyPct < 93);
-      assert.equal(loose.passedAccuracySla, false);
-      assert.equal(loose.passedSla, false);
+      expect(loose.accuracyPct < 93).toBeTruthy();
+      expect(loose.passedAccuracySla).toBe(false);
+      expect(loose.passedSla).toBe(false);
 
       const balanced = simulateLevel14SameQuestionNewWords({ similarity: 'balanced' });
-      assert.ok(balanced.accuracyPct < 93);
-      assert.equal(balanced.passedAccuracySla, false);
-      assert.equal(balanced.passedSla, false);
+      expect(balanced.accuracyPct < 93).toBeTruthy();
+      expect(balanced.passedAccuracySla).toBe(false);
+      expect(balanced.passedSla).toBe(false);
 
       const noPromptCache = simulateLevel14SameQuestionNewWords({
         similarity: 'strict',
@@ -236,13 +235,13 @@ describe('Level 14 Entity-Aware Strict Semantic Cache Suite', () => {
         promptCache: false,
         stream: true,
       });
-      assert.ok(noPromptCache.costPerTaskUc > 410_000);
-      assert.equal(noPromptCache.passedCostSla, false);
-      assert.equal(noPromptCache.passedSla, false);
+      expect(noPromptCache.costPerTaskUc > 410_000).toBeTruthy();
+      expect(noPromptCache.passedCostSla).toBe(false);
+      expect(noPromptCache.passedSla).toBe(false);
 
       const noSemCache = simulateLevel14SameQuestionNewWords({ hasSemanticCache: false });
-      assert.ok(noSemCache.costPerTaskUc > 410_000);
-      assert.equal(noSemCache.passedSla, false);
+      expect(noSemCache.costPerTaskUc > 410_000).toBeTruthy();
+      expect(noSemCache.passedSla).toBe(false);
 
       const optimal = simulateLevel14SameQuestionNewWords({
         similarity: 'strict',
@@ -251,13 +250,13 @@ describe('Level 14 Entity-Aware Strict Semantic Cache Suite', () => {
         stream: true,
         hasSemanticCache: true,
       });
-      assert.equal(optimal.answeredPct, 100);
-      assert.equal(optimal.ttftMs, 210);
-      assert.equal(optimal.accuracyPct, 96.25);
-      assert.equal(optimal.costPerTaskUc, 355_889);
-      assert.equal(optimal.costPerTaskCents, 0.3559);
-      assert.equal(optimal.passedSla, true);
-      assert.equal(optimal.isThreeStarRecord, true);
+      expect(optimal.answeredPct).toBe(100);
+      expect(optimal.ttftMs).toBe(210);
+      expect(optimal.accuracyPct).toBe(96.25);
+      expect(optimal.costPerTaskUc).toBe(355_889);
+      expect(optimal.costPerTaskCents).toBe(0.3559);
+      expect(optimal.passedSla).toBe(true);
+      expect(optimal.isThreeStarRecord).toBe(true);
     });
   });
 });

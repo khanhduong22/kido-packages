@@ -1,5 +1,4 @@
-import { describe, it } from 'node:test';
-import assert from 'node:assert/strict';
+import { describe, it, expect } from 'bun:test';
 import {
   DEFAULT_TIMEZONE,
   DEFAULT_TIMEZONE_LOCK_COOLDOWN_MS,
@@ -16,34 +15,25 @@ import {
 describe('Timezone Guard & Cloudflare Edge GeoIP Attestation Suite', () => {
   describe('1. IANA Timezone Validation & Normalization', () => {
     it('should validate valid IANA timezones', () => {
-      assert.strictEqual(isValidIanaTimezone('Asia/Ho_Chi_Minh'), true);
-      assert.strictEqual(isValidIanaTimezone('America/Toronto'), true);
-      assert.strictEqual(isValidIanaTimezone('UTC'), true);
-      assert.strictEqual(isValidIanaTimezone('Europe/London'), true);
-      assert.strictEqual(isValidIanaTimezone('Asia/Tokyo'), true);
+      expect(isValidIanaTimezone('Asia/Ho_Chi_Minh')).toBe(true);
+      expect(isValidIanaTimezone('America/Toronto')).toBe(true);
+      expect(isValidIanaTimezone('UTC')).toBe(true);
+      expect(isValidIanaTimezone('Europe/London')).toBe(true);
+      expect(isValidIanaTimezone('Asia/Tokyo')).toBe(true);
     });
 
     it('should reject invalid or malformed timezones', () => {
-      assert.strictEqual(isValidIanaTimezone('Mars/Olympus_Mons'), false);
-      assert.strictEqual(isValidIanaTimezone('Fake/Zone'), false);
-      assert.strictEqual(isValidIanaTimezone(''), false);
-      assert.strictEqual(isValidIanaTimezone(null), false);
-      assert.strictEqual(isValidIanaTimezone(undefined), false);
+      expect(isValidIanaTimezone('Mars/Olympus_Mons')).toBe(false);
+      expect(isValidIanaTimezone('Fake/Zone')).toBe(false);
+      expect(isValidIanaTimezone('')).toBe(false);
+      expect(isValidIanaTimezone(null)).toBe(false);
+      expect(isValidIanaTimezone(undefined)).toBe(false);
     });
 
     it('should normalize invalid timezones to fallback', () => {
-      assert.strictEqual(
-        normalizeIanaTimezone('America/New_York'),
-        'America/New_York',
-      );
-      assert.strictEqual(
-        normalizeIanaTimezone('Invalid/Zone'),
-        DEFAULT_TIMEZONE,
-      );
-      assert.strictEqual(
-        normalizeIanaTimezone(null, 'UTC'),
-        'UTC',
-      );
+      expect(normalizeIanaTimezone('America/New_York')).toBe('America/New_York');
+      expect(normalizeIanaTimezone('Invalid/Zone')).toBe(DEFAULT_TIMEZONE);
+      expect(normalizeIanaTimezone(null, 'UTC')).toBe('UTC');
     });
   });
 
@@ -53,13 +43,14 @@ describe('Timezone Guard & Cloudflare Edge GeoIP Attestation Suite', () => {
       const epochMs = Date.UTC(2026, 9, 20, 5, 30, 0, 0);
       const parts = formatTimestampInTimezone(epochMs, 'Asia/Ho_Chi_Minh');
 
-      assert.ok(parts !== null);
-      assert.strictEqual(parts.dateStr, '2026-10-20');
-      assert.strictEqual(parts.hours24, 12);
-      assert.strictEqual(parts.mins, 30);
-      assert.strictEqual(parts.time24h, '12:30');
-      assert.strictEqual(parts.time12h, '12:30 PM');
-      assert.strictEqual(parts.minutes, 12 * 60 + 30);
+      expect(parts !== null).toBeTruthy();
+      if (!parts) throw new Error('Expected timezone parts');
+      expect(parts.dateStr).toBe('2026-10-20');
+      expect(parts.hours24).toBe(12);
+      expect(parts.mins).toBe(30);
+      expect(parts.time24h).toBe('12:30');
+      expect(parts.time12h).toBe('12:30 PM');
+      expect(parts.minutes).toBe(12 * 60 + 30);
     });
 
     it('should format correctly across different global timezones (Toronto UTC-4)', () => {
@@ -67,17 +58,18 @@ describe('Timezone Guard & Cloudflare Edge GeoIP Attestation Suite', () => {
       const epochMs = Date.UTC(2026, 9, 20, 5, 30, 0, 0);
       const parts = formatTimestampInTimezone(epochMs, 'America/Toronto');
 
-      assert.ok(parts !== null);
-      assert.strictEqual(parts.dateStr, '2026-10-20');
-      assert.strictEqual(parts.hours24, 1);
-      assert.strictEqual(parts.mins, 30);
-      assert.strictEqual(parts.time12h, '01:30 AM');
+      expect(parts !== null).toBeTruthy();
+      if (!parts) throw new Error('Expected Toronto timezone parts');
+      expect(parts.dateStr).toBe('2026-10-20');
+      expect(parts.hours24).toBe(1);
+      expect(parts.mins).toBe(30);
+      expect(parts.time12h).toBe('01:30 AM');
     });
 
     it('should return null for invalid or non-positive timestamps', () => {
-      assert.strictEqual(formatTimestampInTimezone(0), null);
-      assert.strictEqual(formatTimestampInTimezone(-1000), null);
-      assert.strictEqual(formatTimestampInTimezone(NaN), null);
+      expect(formatTimestampInTimezone(0)).toBe(null);
+      expect(formatTimestampInTimezone(-1000)).toBe(null);
+      expect(formatTimestampInTimezone(NaN)).toBe(null);
     });
 
     it('should calculate roundtrip epoch moment with getTimezoneMomentMs', () => {
@@ -89,10 +81,11 @@ describe('Timezone Guard & Cloudflare Edge GeoIP Attestation Suite', () => {
       const momentMs = getTimezoneMomentMs(dateStr, hours, mins, tz);
       const roundtripParts = formatTimestampInTimezone(momentMs, tz);
 
-      assert.ok(roundtripParts !== null);
-      assert.strictEqual(roundtripParts.dateStr, dateStr);
-      assert.strictEqual(roundtripParts.hours24, hours);
-      assert.strictEqual(roundtripParts.mins, mins);
+      expect(roundtripParts !== null).toBeTruthy();
+      if (!roundtripParts) throw new Error('Expected roundtrip timezone parts');
+      expect(roundtripParts.dateStr).toBe(dateStr);
+      expect(roundtripParts.hours24).toBe(hours);
+      expect(roundtripParts.mins).toBe(mins);
     });
   });
 
@@ -102,8 +95,8 @@ describe('Timezone Guard & Cloudflare Edge GeoIP Attestation Suite', () => {
         targetTimezone: 'Asia/Ho_Chi_Minh',
         cfIpCountry: 'CA',
       });
-      assert.strictEqual(res.allowed, true);
-      assert.strictEqual(res.normalizedTimezone, 'Asia/Ho_Chi_Minh');
+      expect(res.allowed).toBe(true);
+      expect(res.normalizedTimezone).toBe('Asia/Ho_Chi_Minh');
     });
 
     it('should reject user in Vietnam (VN) attempting to spoof overseas timezone', () => {
@@ -111,8 +104,8 @@ describe('Timezone Guard & Cloudflare Edge GeoIP Attestation Suite', () => {
         targetTimezone: 'America/Toronto',
         cfIpCountry: 'VN',
       });
-      assert.strictEqual(res.allowed, false);
-      assert.ok(res.reason?.includes('Cloudflare GeoIP detected IP located in VN'));
+      expect(res.allowed).toBe(false);
+      expect(res.reason?.includes('Cloudflare GeoIP detected IP located in VN')).toBeTruthy();
     });
 
     it('should allow athlete physically in Canada (CA) to switch to Toronto timezone', () => {
@@ -120,8 +113,8 @@ describe('Timezone Guard & Cloudflare Edge GeoIP Attestation Suite', () => {
         targetTimezone: 'America/Toronto',
         cfIpCountry: 'CA',
       });
-      assert.strictEqual(res.allowed, true);
-      assert.strictEqual(res.normalizedTimezone, 'America/Toronto');
+      expect(res.allowed).toBe(true);
+      expect(res.normalizedTimezone).toBe('America/Toronto');
     });
 
     it('should allow switching when cfIpCountry header is absent (e.g. dev/staging bypass)', () => {
@@ -129,8 +122,8 @@ describe('Timezone Guard & Cloudflare Edge GeoIP Attestation Suite', () => {
         targetTimezone: 'Europe/Paris',
         cfIpCountry: null,
       });
-      assert.strictEqual(res.allowed, true);
-      assert.strictEqual(res.normalizedTimezone, 'Europe/Paris');
+      expect(res.allowed).toBe(true);
+      expect(res.normalizedTimezone).toBe('Europe/Paris');
     });
   });
 
@@ -143,9 +136,9 @@ describe('Timezone Guard & Cloudflare Edge GeoIP Attestation Suite', () => {
         lastUpdatedAtMs: lastUpdated,
       });
 
-      assert.strictEqual(res.canChange, false);
-      assert.strictEqual(res.remainingDays, 20);
-      assert.ok(res.reason?.includes('wait 20 more day(s)'));
+      expect(res.canChange).toBe(false);
+      expect(res.remainingDays).toBe(20);
+      expect(res.reason?.includes('wait 20 more day(s)')).toBeTruthy();
     });
 
     it('should allow user who changed timezone 31 days ago to update', () => {
@@ -156,9 +149,9 @@ describe('Timezone Guard & Cloudflare Edge GeoIP Attestation Suite', () => {
         lastUpdatedAtMs: lastUpdated,
       });
 
-      assert.strictEqual(res.canChange, true);
-      assert.strictEqual(res.remainingMs, 0);
-      assert.strictEqual(res.remainingDays, 0);
+      expect(res.canChange).toBe(true);
+      expect(res.remainingMs).toBe(0);
+      expect(res.remainingDays).toBe(0);
     });
   });
 
@@ -172,8 +165,8 @@ describe('Timezone Guard & Cloudflare Edge GeoIP Attestation Suite', () => {
         currentEventTimestampMs: currentWakeup,
       });
 
-      assert.strictEqual(res.allowed, false);
-      assert.ok(res.reason?.includes('remaining: 8.0h'));
+      expect(res.allowed).toBe(false);
+      expect(res.reason?.includes('remaining: 8.0h')).toBeTruthy();
     });
 
     it('should allow check-in if 21 hours have elapsed', () => {
@@ -185,8 +178,8 @@ describe('Timezone Guard & Cloudflare Edge GeoIP Attestation Suite', () => {
         currentEventTimestampMs: currentWakeup,
       });
 
-      assert.strictEqual(res.allowed, true);
-      assert.strictEqual(res.elapsedMs, 21 * 3600 * 1000);
+      expect(res.allowed).toBe(true);
+      expect(res.elapsedMs).toBe(21 * 3600 * 1000);
     });
   });
 });

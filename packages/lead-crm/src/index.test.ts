@@ -1,5 +1,4 @@
-import assert from 'node:assert';
-import test from 'node:test';
+import { test, expect } from 'bun:test';
 import {
   cleanPhoneNumber,
   createGoogleSheetsWebhookRequest,
@@ -25,42 +24,42 @@ import {
 
 test('1. Vietnam Phone Cleaning, Validation, Carrier Detection & Formatting', () => {
   // Various input formats
-  assert.strictEqual(cleanPhoneNumber('0987654321'), '0987654321');
-  assert.strictEqual(cleanPhoneNumber('+84 987 654 321'), '0987654321');
-  assert.strictEqual(cleanPhoneNumber('84987654321'), '0987654321');
-  assert.strictEqual(cleanPhoneNumber('+84987654321'), '0987654321');
-  assert.strictEqual(cleanPhoneNumber('098.765.4321'), '0987654321');
-  assert.strictEqual(cleanPhoneNumber('(098) 765-4321'), '0987654321');
-  assert.strictEqual(cleanPhoneNumber('0084987654321'), '0987654321');
+  expect(cleanPhoneNumber('0987654321')).toBe('0987654321');
+  expect(cleanPhoneNumber('+84 987 654 321')).toBe('0987654321');
+  expect(cleanPhoneNumber('84987654321')).toBe('0987654321');
+  expect(cleanPhoneNumber('+84987654321')).toBe('0987654321');
+  expect(cleanPhoneNumber('098.765.4321')).toBe('0987654321');
+  expect(cleanPhoneNumber('(098) 765-4321')).toBe('0987654321');
+  expect(cleanPhoneNumber('0084987654321')).toBe('0987654321');
 
   // Valid prefixes (03, 05, 07, 08, 09)
-  assert.strictEqual(isValidVietnamesePhone('0987654321'), true); // 098 Viettel
-  assert.strictEqual(isValidVietnamesePhone('0901234567'), true); // 090 Mobifone
-  assert.strictEqual(isValidVietnamesePhone('0912345678'), true); // 091 Vinaphone
-  assert.strictEqual(isValidVietnamesePhone('0356789123'), true); // 035 Viettel
-  assert.strictEqual(isValidVietnamesePhone('0771234567'), true); // 077 Mobifone
-  assert.strictEqual(isValidVietnamesePhone('0831234567'), true); // 083 Vinaphone
-  assert.strictEqual(isValidVietnamesePhone('0561234567'), true); // 056 Vietnamobile
-  assert.strictEqual(isValidVietnamesePhone('0871234567'), true); // 087 Wintel
+  expect(isValidVietnamesePhone('0987654321')).toBe(true); // 098 Viettel
+  expect(isValidVietnamesePhone('0901234567')).toBe(true); // 090 Mobifone
+  expect(isValidVietnamesePhone('0912345678')).toBe(true); // 091 Vinaphone
+  expect(isValidVietnamesePhone('0356789123')).toBe(true); // 035 Viettel
+  expect(isValidVietnamesePhone('0771234567')).toBe(true); // 077 Mobifone
+  expect(isValidVietnamesePhone('0831234567')).toBe(true); // 083 Vinaphone
+  expect(isValidVietnamesePhone('0561234567')).toBe(true); // 056 Vietnamobile
+  expect(isValidVietnamesePhone('0871234567')).toBe(true); // 087 Wintel
 
   // Invalid phone numbers
-  assert.strictEqual(isValidVietnamesePhone('0243825000'), false); // Hanoi landline (024)
-  assert.strictEqual(isValidVietnamesePhone('0123456789'), false); // Invalid prefix 01
-  assert.strictEqual(isValidVietnamesePhone('098765432'), false); // 9 digits (too short)
-  assert.strictEqual(isValidVietnamesePhone('09876543210'), false); // 11 digits (too long)
-  assert.strictEqual(isValidVietnamesePhone('abc0987654'), false);
+  expect(isValidVietnamesePhone('0243825000')).toBe(false); // Hanoi landline (024)
+  expect(isValidVietnamesePhone('0123456789')).toBe(false); // Invalid prefix 01
+  expect(isValidVietnamesePhone('098765432')).toBe(false); // 9 digits (too short)
+  expect(isValidVietnamesePhone('09876543210')).toBe(false); // 11 digits (too long)
+  expect(isValidVietnamesePhone('abc0987654')).toBe(false);
 
   // Carrier identification
-  assert.strictEqual(getVietnameseCarrier('0987654321'), 'Viettel');
-  assert.strictEqual(getVietnameseCarrier('0908123456'), 'Mobifone');
-  assert.strictEqual(getVietnameseCarrier('0918123456'), 'Vinaphone');
-  assert.strictEqual(getVietnameseCarrier('0568123456'), 'Vietnamobile');
-  assert.strictEqual(getVietnameseCarrier('0878123456'), 'Wintel/Itelecom');
+  expect(getVietnameseCarrier('0987654321')).toBe('Viettel');
+  expect(getVietnameseCarrier('0908123456')).toBe('Mobifone');
+  expect(getVietnameseCarrier('0918123456')).toBe('Vinaphone');
+  expect(getVietnameseCarrier('0568123456')).toBe('Vietnamobile');
+  expect(getVietnameseCarrier('0878123456')).toBe('Wintel/Itelecom');
 
   // Phone formatting
-  assert.strictEqual(formatPhoneE164('0987654321'), '+84987654321');
-  assert.strictEqual(formatPhoneDisplay('0987654321'), '0987 654 321');
-  assert.strictEqual(formatPhoneForGoogleSheets('0987654321'), "'0987654321");
+  expect(formatPhoneE164('0987654321')).toBe('+84987654321');
+  expect(formatPhoneDisplay('0987654321')).toBe('0987 654 321');
+  expect(formatPhoneForGoogleSheets('0987654321')).toBe("'0987654321");
 });
 
 test('2. UTM Normalization & FB/TikTok Ad Detection', () => {
@@ -68,28 +67,28 @@ test('2. UTM Normalization & FB/TikTok Ad Detection', () => {
   const utm1 = normalizeUtm(
     '?utm_source=Facebook&utm_medium=PAID_SOCIAL&utm_campaign=TET_SALE_2026'
   );
-  assert.strictEqual(utm1.utm_source, 'facebook');
-  assert.strictEqual(utm1.utm_medium, 'paid_social');
-  assert.strictEqual(utm1.utm_campaign, 'TET_SALE_2026');
+  expect(utm1.utm_source).toBe('facebook');
+  expect(utm1.utm_medium).toBe('paid_social');
+  expect(utm1.utm_campaign).toBe('TET_SALE_2026');
 
   // Full URL with FBCLID
   const utmFb = normalizeUtm(
     'https://shopkt.vn/landing-combo?fbclid=IwAR2V8bXy_123456&utm_campaign=flash_deal'
   );
-  assert.strictEqual(utmFb.utm_source, 'facebook');
-  assert.strictEqual(utmFb.utm_medium, 'cpc');
-  assert.strictEqual(utmFb.utm_campaign, 'flash_deal');
-  assert.strictEqual(utmFb.fbclid, 'IwAR2V8bXy_123456');
+  expect(utmFb.utm_source).toBe('facebook');
+  expect(utmFb.utm_medium).toBe('cpc');
+  expect(utmFb.utm_campaign).toBe('flash_deal');
+  expect(utmFb.fbclid).toBe('IwAR2V8bXy_123456');
 
   // TikTok Ad with TTCLID
   const utmTt = normalizeUtm({
     ttclid: 'tt_click_id_999888',
     utm_campaign: 'tiktok_live_stream',
   });
-  assert.strictEqual(utmTt.utm_source, 'tiktok');
-  assert.strictEqual(utmTt.utm_medium, 'cpc');
-  assert.strictEqual(utmTt.utm_campaign, 'tiktok_live_stream');
-  assert.strictEqual(utmTt.ttclid, 'tt_click_id_999888');
+  expect(utmTt.utm_source).toBe('tiktok');
+  expect(utmTt.utm_medium).toBe('cpc');
+  expect(utmTt.utm_campaign).toBe('tiktok_live_stream');
+  expect(utmTt.ttclid).toBe('tt_click_id_999888');
 
   // Object with camelCase properties
   const utmCamel = normalizeUtm({
@@ -97,9 +96,9 @@ test('2. UTM Normalization & FB/TikTok Ad Detection', () => {
     utmMedium: 'cpc',
     utmCampaign: 'brand_search',
   });
-  assert.strictEqual(utmCamel.utm_source, 'google');
-  assert.strictEqual(utmCamel.utm_medium, 'cpc');
-  assert.strictEqual(utmCamel.utm_campaign, 'brand_search');
+  expect(utmCamel.utm_source).toBe('google');
+  expect(utmCamel.utm_medium).toBe('cpc');
+  expect(utmCamel.utm_campaign).toBe('brand_search');
 });
 
 test('3. Lead Ingestion & Zod Schemas Validation', () => {
@@ -118,20 +117,20 @@ test('3. Lead Ingestion & Zod Schemas Validation', () => {
     },
   });
 
-  assert.strictEqual(validResult.success, true);
+  expect(validResult.success).toBe(true);
   if (validResult.success) {
     const lead = validResult.data;
-    assert.strictEqual(lead.fullName, 'Nguyễn Văn An');
-    assert.strictEqual(lead.phone, '0987654321');
-    assert.strictEqual(lead.phoneE164, '+84987654321');
-    assert.strictEqual(lead.carrier, 'Viettel');
-    assert.strictEqual(lead.status, 'NEW');
-    assert.strictEqual(lead.source, 'facebook');
-    assert.strictEqual(lead.utm.utm_campaign, 'retargeting_v2');
+    expect(lead.fullName).toBe('Nguyễn Văn An');
+    expect(lead.phone).toBe('0987654321');
+    expect(lead.phoneE164).toBe('+84987654321');
+    expect(lead.carrier).toBe('Viettel');
+    expect(lead.status).toBe('NEW');
+    expect(lead.source).toBe('facebook');
+    expect(lead.utm.utm_campaign).toBe('retargeting_v2');
 
     // Validate against LeadRecordSchema
     const parseRecord = LeadRecordSchema.safeParse(lead);
-    assert.strictEqual(parseRecord.success, true);
+    expect(parseRecord.success).toBe(true);
   }
 
   // Invalid lead (missing phone and invalid name)
@@ -139,9 +138,9 @@ test('3. Lead Ingestion & Zod Schemas Validation', () => {
     fullName: '',
     phone: '0123456789', // Invalid VN mobile prefix
   });
-  assert.strictEqual(invalidResult.success, false);
+  expect(invalidResult.success).toBe(false);
   if (!invalidResult.success) {
-    assert.ok(invalidResult.errors.length >= 2);
+    expect(invalidResult.errors.length >= 2).toBeTruthy();
   }
 
   // Validate LeadInputSchema
@@ -150,7 +149,7 @@ test('3. Lead Ingestion & Zod Schemas Validation', () => {
     phone: '0912345678',
     email: 'bich@example.com',
   });
-  assert.strictEqual(validParsedInput.success, true);
+  expect(validParsedInput.success).toBe(true);
 
   // Validate SalesAgentSchema
   const validAgent = SalesAgentSchema.safeParse({
@@ -160,7 +159,7 @@ test('3. Lead Ingestion & Zod Schemas Validation', () => {
     isActive: true,
     weight: 2,
   });
-  assert.strictEqual(validAgent.success, true);
+  expect(validAgent.success).toBe(true);
 });
 
 test('4. Round-Robin Lead Distribution Algorithm', () => {
@@ -174,8 +173,8 @@ test('4. Round-Robin Lead Distribution Algorithm', () => {
 
   // Active agents should only be agent-1 and agent-2
   const active = distributor.getActiveAgents();
-  assert.strictEqual(active.length, 2);
-  assert.strictEqual(active.map((a) => a.id).includes('agent-3'), false);
+  expect(active.length).toBe(2);
+  expect(active.map((a) => a.id).includes('agent-3')).toBe(false);
 
   // Test sequential allocation (agent-1 -> agent-2 -> agent-1 -> agent-2)
   const a1 = distributor.nextAgent();
@@ -183,14 +182,14 @@ test('4. Round-Robin Lead Distribution Algorithm', () => {
   const a3 = distributor.nextAgent();
   const a4 = distributor.nextAgent();
 
-  assert.strictEqual(a1?.id, 'agent-1');
-  assert.strictEqual(a2?.id, 'agent-2');
-  assert.strictEqual(a3?.id, 'agent-1');
-  assert.strictEqual(a4?.id, 'agent-2');
+  expect(a1?.id).toBe('agent-1');
+  expect(a2?.id).toBe('agent-2');
+  expect(a3?.id).toBe('agent-1');
+  expect(a4?.id).toBe('agent-2');
 
   const stats = distributor.getStats();
-  assert.strictEqual(stats['agent-1'], 2);
-  assert.strictEqual(stats['agent-2'], 2);
+  expect(stats['agent-1']).toBe(2);
+  expect(stats['agent-2']).toBe(2);
 
   // State persistence (export & load)
   const savedState = distributor.exportState();
@@ -198,7 +197,7 @@ test('4. Round-Robin Lead Distribution Algorithm', () => {
   newDistributor.loadState(savedState);
 
   const nextAfterRestore = newDistributor.nextAgent();
-  assert.strictEqual(nextAfterRestore?.id, 'agent-1');
+  expect(nextAfterRestore?.id).toBe('agent-1');
 
   // Weighted Round Robin
   const weightedAgents: SalesAgent[] = [
@@ -211,21 +210,21 @@ test('4. Round-Robin Lead Distribution Algorithm', () => {
   const w3 = weightedDistributor.nextAgent();
 
   // Out of 3 picks, senior gets 2, junior gets 1
-  assert.strictEqual(w1?.id, 'senior-1');
-  assert.strictEqual(w2?.id, 'senior-1');
-  assert.strictEqual(w3?.id, 'junior-1');
+  expect(w1?.id).toBe('senior-1');
+  expect(w2?.id).toBe('senior-1');
+  expect(w3?.id).toBe('junior-1');
 
   // Functional helper distributeRoundRobin
   const leadSample = ingestLead({
     fullName: 'Lê Hoàng',
     phone: '0933111222',
   });
-  assert.strictEqual(leadSample.success, true);
+  expect(leadSample.success).toBe(true);
   if (leadSample.success) {
     const distributed = distributeRoundRobin([leadSample.data], agents);
-    assert.strictEqual(distributed[0].status, 'ASSIGNED');
-    assert.strictEqual(distributed[0].assignedTo, 'agent-1');
-    assert.strictEqual(distributed[0].assignedAgentName, 'Sale 1');
+    expect(distributed[0].status).toBe('ASSIGNED');
+    expect(distributed[0].assignedTo).toBe('agent-1');
+    expect(distributed[0].assignedAgentName).toBe('Sale 1');
   }
 });
 
@@ -243,7 +242,7 @@ test('5. Google Sheets Realtime Sync Payload Formatter', () => {
     },
   });
 
-  assert.strictEqual(leadResult.success, true);
+  expect(leadResult.success).toBe(true);
   if (!leadResult.success) return;
 
   const lead = leadResult.data;
@@ -259,32 +258,32 @@ test('5. Google Sheets Realtime Sync Payload Formatter', () => {
 
   // Verify against Zod Schema
   const parseResult = GoogleSheetPayloadSchema.safeParse(payload);
-  assert.strictEqual(parseResult.success, true);
+  expect(parseResult.success).toBe(true);
 
-  assert.strictEqual(payload.action, 'APPEND_ROW');
-  assert.strictEqual(payload.sheetName, 'Data Leads Tháng 10');
-  assert.deepStrictEqual(payload.headers, DEFAULT_SHEET_HEADERS);
+  expect(payload.action).toBe('APPEND_ROW');
+  expect(payload.sheetName).toBe('Data Leads Tháng 10');
+  expect(payload.headers).toStrictEqual(DEFAULT_SHEET_HEADERS);
 
   // Verify row values
   const row = payload.row;
-  assert.strictEqual(row[1], lead.id);
-  assert.strictEqual(row[2], 'Võ Minh Trí');
+  expect(row[1]).toBe(lead.id);
+  expect(row[2]).toBe('Võ Minh Trí');
   // CRUCIAL: Must preserve leading zero with single quote
-  assert.strictEqual(row[3], "'0978123456");
-  assert.strictEqual(row[4], 'Viettel');
-  assert.strictEqual(row[5], 'tri.vo@gmail.com');
-  assert.strictEqual(row[6], 'Serum Vitamin C');
-  assert.strictEqual(row[7], 'tiktok');
-  assert.strictEqual(row[10], 'Phạm Minh Tuấn');
-  assert.strictEqual(row[11], 'ASSIGNED');
+  expect(row[3]).toBe("'0978123456");
+  expect(row[4]).toBe('Viettel');
+  expect(row[5]).toBe('tri.vo@gmail.com');
+  expect(row[6]).toBe('Serum Vitamin C');
+  expect(row[7]).toBe('tiktok');
+  expect(row[10]).toBe('Phạm Minh Tuấn');
+  expect(row[11]).toBe('ASSIGNED');
 
   // Verify Batch Payload
   const batchPayload = formatGoogleSheetBatchPayload([lead, lead], {
     sheetName: 'Leads Backup',
   });
-  assert.strictEqual(batchPayload.action, 'APPEND_ROWS');
-  assert.strictEqual(batchPayload.rows.length, 2);
-  assert.strictEqual(batchPayload.count, 2);
+  expect(batchPayload.action).toBe('APPEND_ROWS');
+  expect(batchPayload.rows.length).toBe(2);
+  expect(batchPayload.count).toBe(2);
 
   // Verify Webhook Request Builder
   const req = createGoogleSheetsWebhookRequest({
@@ -293,15 +292,15 @@ test('5. Google Sheets Realtime Sync Payload Formatter', () => {
     secretToken: 'secret_app_key_123',
   });
 
-  assert.strictEqual(req.method, 'POST');
-  assert.strictEqual(req.headers['Content-Type'], 'application/json');
-  assert.ok(req.url.includes('token=secret_app_key_123'));
-  assert.ok(req.body.includes("'0978123456"));
+  expect(req.method).toBe('POST');
+  expect(req.headers['Content-Type']).toBe('application/json');
+  expect(req.url.includes('token=secret_app_key_123')).toBeTruthy();
+  expect(req.body.includes("'0978123456")).toBeTruthy();
 });
 
 test('6. Vietnamese DateTime Formatter', () => {
   const iso = '2026-09-30T05:00:00.000Z'; // 12:00:00 VN time (UTC+7)
   const formatted = formatVietnamDateTime(iso);
-  assert.ok(formatted.includes('30/09/2026') || formatted.includes('2026'));
-  assert.ok(formatted.includes('12:00:00'));
+  expect(formatted.includes('30/09/2026') || formatted.includes('2026')).toBeTruthy();
+  expect(formatted.includes('12:00:00')).toBeTruthy();
 });

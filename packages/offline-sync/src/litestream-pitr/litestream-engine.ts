@@ -1,7 +1,6 @@
-import { DatabaseSync } from 'node:sqlite';
+import { Database } from 'bun:sqlite';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
-import * as crypto from 'node:crypto';
 import {
   LitestreamEngineConfig,
   WalFrame,
@@ -18,7 +17,7 @@ function toSqliteParam(val: string | number | boolean | null): string | number |
 }
 
 export class LitestreamPitrEngine {
-  private db: DatabaseSync | null = null;
+  private db: Database | null = null;
   public readonly dbPath: string;
   public readonly replicaDir: string;
   public readonly generationId: string;
@@ -43,12 +42,12 @@ export class LitestreamPitrEngine {
     fs.mkdirSync(walDir, { recursive: true });
   }
 
-  public initDatabase(): DatabaseSync {
+  public initDatabase(): Database {
     if (this.db) {
       return this.db;
     }
 
-    this.db = new DatabaseSync(this.dbPath);
+    this.db = new Database(this.dbPath);
 
     // Enforce SQLite WAL (Write-Ahead-Logging) mode for Litestream compatibility
     this.db.exec('PRAGMA journal_mode = WAL;');
@@ -58,7 +57,7 @@ export class LitestreamPitrEngine {
     return this.db;
   }
 
-  public getDatabase(): DatabaseSync {
+  public getDatabase(): Database {
     if (!this.db || this.isClosed) {
       return this.initDatabase();
     }
@@ -89,7 +88,7 @@ export class LitestreamPitrEngine {
     const frameIndex = this.frameSequence++;
 
     // Compute checksum
-    const hash = crypto.createHash('sha256');
+    const hash = new Bun.CryptoHasher('sha256');
     hash.update(`${this.generationId}:${frameIndex}:${timestamp}:${sql}:${JSON.stringify(params)}`);
     const checksum = hash.digest('hex');
 
@@ -221,7 +220,7 @@ export class LitestreamPitrEngine {
   public restoreToTimestamp(
     targetTimestamp: Date | string,
     restoredDbPath: string
-  ): { report: RestorationReport; db: DatabaseSync } {
+  ): { report: RestorationReport; db: Database } {
     const targetDate = new Date(targetTimestamp);
     const targetTimeMs = targetDate.getTime();
     if (isNaN(targetTimeMs)) {
@@ -262,7 +261,7 @@ export class LitestreamPitrEngine {
     fs.copyFileSync(baseSnapshot.snapshotPath, resolvedRestoredPath);
 
     // Open restored database
-    const restoredDb = new DatabaseSync(resolvedRestoredPath);
+    const restoredDb = new Database(resolvedRestoredPath);
     restoredDb.exec('PRAGMA foreign_keys = ON;');
 
     // Read WAL frames after snapshot frame sequence up to targetTimestamp

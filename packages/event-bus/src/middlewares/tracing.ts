@@ -1,4 +1,3 @@
-import { randomUUID } from 'node:crypto';
 import type { EventContext, EventMiddleware, NextFunction } from '../types';
 
 export interface TracingMiddlewareOptions {
@@ -13,7 +12,7 @@ export function createTracingMiddleware(options: TracingMiddlewareOptions = {}):
     onPublish: async (context: EventContext, next: NextFunction) => {
       // Ensure traceId and correlationId exist on publishing
       if (!context.event.metadata.traceId) {
-        context.event.metadata.traceId = randomUUID();
+        context.event.metadata.traceId = crypto.randomUUID();
       }
       if (!context.event.metadata.correlationId) {
         context.event.metadata.correlationId = context.event.metadata.traceId;

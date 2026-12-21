@@ -29,21 +29,26 @@
       "import": "./dist/sandbox.mjs",
       "require": "./dist/sandbox.js",
       "default": "./src/sandbox/index.ts"
+    },
+    "./password-auth": {
+      "types": "./dist/password-auth.d.ts",
+      "import": "./dist/password-auth.mjs",
+      "require": "./dist/password-auth.js",
+      "default": "./src/password-auth/index.ts"
     }
   },
   "scripts": {
     "build": "tsup",
     "dev": "tsup --watch",
-    "typecheck": "tsc --noEmit",
-    "test": "tsx --test src/index.test.ts src/team-rbac/index.test.ts src/snapshot/index.test.ts src/sandbox/index.test.ts"
+    "typecheck": "bunx --bun tsc --noEmit",
+    "test": "bun test"
   },
   "dependencies": {
-    "zod": "^3.24.2"
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "@types/node": "^22.10.7",
     "tsup": "^8.4.0",
-    "tsx": "^4.23.15",
     "typescript": "^5.7.3"
   }
 }

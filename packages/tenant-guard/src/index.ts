@@ -11,4 +11,5 @@ export * from './orm-cache-interceptor';
 export * from './team-rbac';
 export * from './snapshot';
 export * from './sandbox';
+export * from './password-auth';
 

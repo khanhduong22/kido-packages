@@ -1,5 +1,4 @@
-import { describe, it } from 'node:test';
-import assert from 'node:assert/strict';
+import { describe, it, expect } from 'bun:test';
 import {
   runWithTenantContext,
   getTenantContext,
@@ -144,15 +143,15 @@ describe('@kido/tenant-guard Test Suite', () => {
   // ==========================================================================
   describe('AsyncLocalStorage Tenant & User Context', () => {
     it('should propagate TenantContext automatically across async call stack', async () => {
-      assert.strictEqual(getTenantContext(), undefined);
+      expect(getTenantContext()).toBeUndefined();
 
       await runWithTenantContext(BRANCH_TENANT, async () => {
-        assert.deepStrictEqual(getTenantContext(), BRANCH_TENANT);
-        assert.strictEqual(requireTenantContext().branchId, 'branch-hcm-01');
+        expect(getTenantContext()).toEqual(BRANCH_TENANT);
+        expect(requireTenantContext().branchId).toBe('branch-hcm-01');
 
         // Nested async promise
         await new Promise((resolve) => setTimeout(resolve, 10));
-        assert.strictEqual(getTenantContext()?.tenantId, 'holding-corp-001');
+        expect(getTenantContext()?.tenantId).toBe('holding-corp-001');
 
         // Deep nested function call
         const fetchBranchInfo = async () => {
@@ -160,22 +159,22 @@ describe('@kido/tenant-guard Test Suite', () => {
           return `${ctx.tenantName} - ${ctx.branchId}`;
         };
         const result = await fetchBranchInfo();
-        assert.strictEqual(result, 'District 1 Flagship Store - branch-hcm-01');
+        expect(result).toBe('District 1 Flagship Store - branch-hcm-01');
       });
 
       // Context must be restored after execution
-      assert.strictEqual(getTenantContext(), undefined);
+      expect(getTenantContext()).toBeUndefined();
     });
 
     it('should throw TenantContextMissingError when context is required but absent', () => {
-      assert.throws(
-        () => requireTenantContext(),
-        (err: Error) => {
-          assert.ok(err instanceof TenantContextMissingError);
-          assert.strictEqual(err.code, 'TENANT_CONTEXT_MISSING');
-          return true;
-        }
-      );
+      let caught: unknown;
+      try {
+        requireTenantContext();
+      } catch (err) {
+        caught = err;
+      }
+      expect(caught).toBeInstanceOf(TenantContextMissingError);
+      expect((caught as TenantContextMissingError).code).toBe('TENANT_CONTEXT_MISSING');
     });
 
     it('should propagate both TenantContext and UserContext seamlessly', async () => {
@@ -183,14 +182,14 @@ describe('@kido/tenant-guard Test Suite', () => {
         const tenant = requireTenantContext();
         const user = requireUserContext();
 
-        assert.strictEqual(tenant.tenantId, 'holding-corp-001');
-        assert.strictEqual(tenant.hierarchyLevel, 'HOLDING');
-        assert.strictEqual(user.role, 'CFO');
-        assert.strictEqual(user.email, 'cfo@goldengate.vn');
+        expect(tenant.tenantId).toBe('holding-corp-001');
+        expect(tenant.hierarchyLevel).toBe('HOLDING');
+        expect(user.role).toBe('CFO');
+        expect(user.email).toBe('cfo@goldengate.vn');
       });
 
-      assert.strictEqual(getTenantContext(), undefined);
-      assert.strictEqual(getUserContext(), undefined);
+      expect(getTenantContext()).toBeUndefined();
+      expect(getUserContext()).toBeUndefined();
     });
   });
 
@@ -200,18 +199,17 @@ describe('@kido/tenant-guard Test Suite', () => {
   describe('RLS SQL Query Filter Generation', () => {
     it('should generate holding-wide query filter for Holding Admin', () => {
       const result = buildTenantWhereClause(HOLDING_TENANT);
-      assert.strictEqual(result.sql, 'tenant_id = ?');
-      assert.deepStrictEqual(result.params, ['holding-corp-001']);
-      assert.strictEqual(result.clause, 'WHERE tenant_id = ?');
+      expect(result.sql).toBe('tenant_id = ?');
+      expect(result.params).toEqual(['holding-corp-001']);
+      expect(result.clause).toBe('WHERE tenant_id = ?');
     });
 
     it('should generate branch IN (?, ?) filter for Region Manager', () => {
       const result = buildTenantWhereClause(REGION_TENANT, { tableAlias: 'orders' });
-      assert.strictEqual(
-        result.sql,
+      expect(result.sql).toBe(
         'orders.tenant_id = ? AND orders.branch_id IN (?, ?, ?)'
       );
-      assert.deepStrictEqual(result.params, [
+      expect(result.params).toEqual([
         'holding-corp-001',
         'branch-hcm-01',
         'branch-hcm-02',
@@ -223,11 +221,10 @@ describe('@kido/tenant-guard Test Suite', () => {
       const result = buildTenantWhereClause(BRANCH_TENANT, {
         tableName: 'pos_orders',
       });
-      assert.strictEqual(
-        result.sql,
+      expect(result.sql).toBe(
         'pos_orders.tenant_id = ? AND pos_orders.branch_id = ?'
       );
-      assert.deepStrictEqual(result.params, [
+      expect(result.params).toEqual([
         'holding-corp-001',
         'branch-hcm-01',
       ]);
@@ -235,11 +232,10 @@ describe('@kido/tenant-guard Test Suite', () => {
 
     it('should generate strict franchisee_id and branch filter for Franchisee', () => {
       const result = buildTenantWhereClause(FRANCHISE_TENANT_A);
-      assert.strictEqual(
-        result.sql,
+      expect(result.sql).toBe(
         'tenant_id = ? AND franchisee_id = ? AND branch_id = ?'
       );
-      assert.deepStrictEqual(result.params, [
+      expect(result.params).toEqual([
         'holding-corp-001',
         'franchise-an-phu',
         'branch-fc-anphu',
@@ -251,11 +247,10 @@ describe('@kido/tenant-guard Test Suite', () => {
         tableAlias: 'inv',
         paramPlaceholder: (idx) => `$${idx}`,
       });
-      assert.strictEqual(
-        result.sql,
+      expect(result.sql).toBe(
         'inv.tenant_id = $1 AND inv.franchisee_id = $2 AND inv.branch_id = $3'
       );
-      assert.deepStrictEqual(result.params, [
+      expect(result.params).toEqual([
         'holding-corp-001',
         'franchise-an-phu',
         'branch-fc-anphu',
@@ -263,38 +258,36 @@ describe('@kido/tenant-guard Test Suite', () => {
     });
 
     it('should prevent SQL injection on table and column identifiers', () => {
-      assert.throws(
-        () =>
-          buildTenantWhereClause(BRANCH_TENANT, {
-            tableName: 'orders; DROP TABLE users;--',
-          }),
-        (err: Error) => {
-          assert.ok(err instanceof SecurityViolationError);
-          assert.strictEqual(err.code, 'SECURITY_VIOLATION');
-          return true;
-        }
-      );
+      let caught1: unknown;
+      try {
+        buildTenantWhereClause(BRANCH_TENANT, {
+          tableName: 'orders; DROP TABLE users;--',
+        });
+      } catch (err) {
+        caught1 = err;
+      }
+      expect(caught1).toBeInstanceOf(SecurityViolationError);
+      expect((caught1 as SecurityViolationError).code).toBe('SECURITY_VIOLATION');
 
-      assert.throws(
-        () =>
-          buildTenantWhereClause(BRANCH_TENANT, {
-            tenantColumn: 'tenant_id OR 1=1',
-          }),
-        (err: Error) => {
-          assert.ok(err instanceof SecurityViolationError);
-          return true;
-        }
-      );
+      let caught2: unknown;
+      try {
+        buildTenantWhereClause(BRANCH_TENANT, {
+          tenantColumn: 'tenant_id OR 1=1',
+        });
+      } catch (err) {
+        caught2 = err;
+      }
+      expect(caught2).toBeInstanceOf(SecurityViolationError);
     });
 
     it('should generate ORM compatible filter objects', () => {
       const ormFilterHolding = buildTenantOrmFilter(HOLDING_TENANT);
-      assert.deepStrictEqual(ormFilterHolding, {
+      expect(ormFilterHolding).toEqual({
         tenantId: 'holding-corp-001',
       });
 
       const ormFilterRegion = buildTenantOrmFilter(REGION_TENANT);
-      assert.deepStrictEqual(ormFilterRegion, {
+      expect(ormFilterRegion).toEqual({
         tenantId: 'holding-corp-001',
         branchId: {
           in: ['branch-hcm-01', 'branch-hcm-02', 'branch-hcm-03'],
@@ -302,7 +295,7 @@ describe('@kido/tenant-guard Test Suite', () => {
       });
 
       const ormFilterFranchise = buildTenantOrmFilter(FRANCHISE_TENANT_A);
-      assert.deepStrictEqual(ormFilterFranchise, {
+      expect(ormFilterFranchise).toEqual({
         tenantId: 'holding-corp-001',
         franchiseeId: 'franchise-an-phu',
         branchId: 'branch-fc-anphu',
@@ -315,64 +308,47 @@ describe('@kido/tenant-guard Test Suite', () => {
   // ==========================================================================
   describe('Cross-Tenant Data Leakage Prevention', () => {
     it('should throw CrossTenantAccessViolationError when accessing another tenant resource', () => {
-      assert.throws(
-        () =>
-          assertTenantIsolation(BRANCH_TENANT, {
-            tenantId: OTHER_TENANT.tenantId,
-            branchId: 'branch-other',
-          }),
-        (err: Error) => {
-          assert.ok(err instanceof CrossTenantAccessViolationError);
-          assert.strictEqual(err.code, 'CROSS_TENANT_ACCESS_VIOLATION');
-          assert.strictEqual(
-            (err as CrossTenantAccessViolationError).currentTenantId,
-            'holding-corp-001'
-          );
-          assert.strictEqual(
-            (err as CrossTenantAccessViolationError).targetTenantId,
-            'rival-enterprise-999'
-          );
-          return true;
-        }
-      );
+      let caught: unknown;
+      try {
+        assertTenantIsolation(BRANCH_TENANT, {
+          tenantId: OTHER_TENANT.tenantId,
+          branchId: 'branch-other',
+        });
+      } catch (err) {
+        caught = err;
+      }
+      expect(caught).toBeInstanceOf(CrossTenantAccessViolationError);
+      expect((caught as CrossTenantAccessViolationError).code).toBe('CROSS_TENANT_ACCESS_VIOLATION');
+      expect((caught as CrossTenantAccessViolationError).currentTenantId).toBe('holding-corp-001');
+      expect((caught as CrossTenantAccessViolationError).targetTenantId).toBe('rival-enterprise-999');
     });
 
     it('should throw CrossTenantAccessViolationError when accessing another branch outside caller scope', () => {
-      assert.throws(
-        () =>
-          assertTenantIsolation(STORE_MANAGER_USER, {
-            tenantId: 'holding-corp-001',
-            branchId: 'branch-hcm-02', // Store manager of branch-hcm-01 accessing branch-hcm-02
-          }),
-        (err: Error) => {
-          assert.ok(err instanceof CrossTenantAccessViolationError);
-          return true;
-        }
-      );
+      expect(() =>
+        assertTenantIsolation(STORE_MANAGER_USER, {
+          tenantId: 'holding-corp-001',
+          branchId: 'branch-hcm-02', // Store manager of branch-hcm-01 accessing branch-hcm-02
+        })
+      ).toThrow(CrossTenantAccessViolationError);
     });
 
     it('should throw CrossTenantAccessViolationError when franchisee accesses another franchisee', () => {
-      assert.throws(
-        () =>
-          assertTenantIsolation(FRANCHISE_OWNER_USER, {
-            tenantId: 'holding-corp-001',
-            franchiseeId: 'franchise-other-partner',
-            branchId: 'branch-fc-other',
-          }),
-        (err: Error) => {
-          assert.ok(err instanceof CrossTenantAccessViolationError);
-          return true;
-        }
-      );
+      expect(() =>
+        assertTenantIsolation(FRANCHISE_OWNER_USER, {
+          tenantId: 'holding-corp-001',
+          franchiseeId: 'franchise-other-partner',
+          branchId: 'branch-fc-other',
+        })
+      ).toThrow(CrossTenantAccessViolationError);
     });
 
     it('should permit Holding Admin to access any branch within same tenant', () => {
-      assert.doesNotThrow(() => {
+      expect(() => {
         assertTenantIsolation(HOLDING_ADMIN_USER, {
           tenantId: 'holding-corp-001',
           branchId: 'branch-hcm-02',
         });
-      });
+      }).not.toThrow();
     });
   });
 
@@ -381,37 +357,37 @@ describe('@kido/tenant-guard Test Suite', () => {
   // ==========================================================================
   describe('RBAC Role Hierarchy Verification', () => {
     it('HOLDING_ADMIN should have wildcard access to all operations', () => {
-      assert.strictEqual(canAccess(HOLDING_ADMIN_USER, 'tenant:admin'), true);
-      assert.strictEqual(canAccess(HOLDING_ADMIN_USER, 'financial:approve'), true);
-      assert.strictEqual(canAccess(HOLDING_ADMIN_USER, 'inventory:adjust'), true);
+      expect(canAccess(HOLDING_ADMIN_USER, 'tenant:admin')).toBe(true);
+      expect(canAccess(HOLDING_ADMIN_USER, 'financial:approve')).toBe(true);
+      expect(canAccess(HOLDING_ADMIN_USER, 'inventory:adjust')).toBe(true);
     });
 
     it('CFO should have financial and reporting permissions, but not tenant admin', () => {
-      assert.strictEqual(canAccess(CFO_USER, 'financial:approve'), true);
-      assert.strictEqual(canAccess(CFO_USER, 'financial:export'), true);
-      assert.strictEqual(canAccess(CFO_USER, 'report:holding'), true);
-      assert.strictEqual(canAccess(CFO_USER, 'tenant:write'), false);
+      expect(canAccess(CFO_USER, 'financial:approve')).toBe(true);
+      expect(canAccess(CFO_USER, 'financial:export')).toBe(true);
+      expect(canAccess(CFO_USER, 'report:holding')).toBe(true);
+      expect(canAccess(CFO_USER, 'tenant:write')).toBe(false);
     });
 
     it('STORE_MANAGER should have store and order operations, but cannot export holding reports', () => {
-      assert.strictEqual(canAccess(STORE_MANAGER_USER, 'order:create'), true);
-      assert.strictEqual(canAccess(STORE_MANAGER_USER, 'order:discount'), true);
-      assert.strictEqual(canAccess(STORE_MANAGER_USER, 'inventory:adjust'), true);
-      assert.strictEqual(canAccess(STORE_MANAGER_USER, 'report:holding'), false);
-      assert.strictEqual(canAccess(STORE_MANAGER_USER, 'financial:approve'), false);
+      expect(canAccess(STORE_MANAGER_USER, 'order:create')).toBe(true);
+      expect(canAccess(STORE_MANAGER_USER, 'order:discount')).toBe(true);
+      expect(canAccess(STORE_MANAGER_USER, 'inventory:adjust')).toBe(true);
+      expect(canAccess(STORE_MANAGER_USER, 'report:holding')).toBe(false);
+      expect(canAccess(STORE_MANAGER_USER, 'financial:approve')).toBe(false);
     });
 
     it('CASHIER should have POS order read/create, but cannot discount or adjust inventory', () => {
-      assert.strictEqual(canAccess(CASHIER_USER, 'order:create'), true);
-      assert.strictEqual(canAccess(CASHIER_USER, 'order:read'), true);
-      assert.strictEqual(canAccess(CASHIER_USER, 'order:discount'), false);
-      assert.strictEqual(canAccess(CASHIER_USER, 'inventory:adjust'), false);
+      expect(canAccess(CASHIER_USER, 'order:create')).toBe(true);
+      expect(canAccess(CASHIER_USER, 'order:read')).toBe(true);
+      expect(canAccess(CASHIER_USER, 'order:discount')).toBe(false);
+      expect(canAccess(CASHIER_USER, 'inventory:adjust')).toBe(false);
     });
 
     it('WAREHOUSE_STAFF should have inventory permissions only', () => {
-      assert.strictEqual(canAccess(WAREHOUSE_USER, 'inventory:adjust'), true);
-      assert.strictEqual(canAccess(WAREHOUSE_USER, 'inventory:transfer'), true);
-      assert.strictEqual(canAccess(WAREHOUSE_USER, 'order:create'), false);
+      expect(canAccess(WAREHOUSE_USER, 'inventory:adjust')).toBe(true);
+      expect(canAccess(WAREHOUSE_USER, 'inventory:transfer')).toBe(true);
+      expect(canAccess(WAREHOUSE_USER, 'order:create')).toBe(false);
     });
   });
 
@@ -426,7 +402,7 @@ describe('@kido/tenant-guard Test Suite', () => {
         branchId: 'branch-hcm-01',
         amount: 500_000,
       });
-      assert.strictEqual(allowResult.allowed, true);
+      expect(allowResult.allowed).toBe(true);
 
       // 1.5M VND discount -> Denied for Store Manager (threshold is 1M VND)
       const denyResult = evaluatePolicy(STORE_MANAGER_USER, 'order:discount', {
@@ -434,10 +410,10 @@ describe('@kido/tenant-guard Test Suite', () => {
         branchId: 'branch-hcm-01',
         amount: 1_500_000,
       });
-      assert.strictEqual(denyResult.allowed, false);
-      assert.ok(
+      expect(denyResult.allowed).toBe(false);
+      expect(
         denyResult.violations.some((v) => v.includes('Approval limit exceeded'))
-      );
+      ).toBe(true);
 
       // 1.5M VND discount -> Allowed for CFO (threshold is 500M VND)
       const cfoResult = evaluatePolicy(CFO_USER, 'order:discount', {
@@ -445,7 +421,7 @@ describe('@kido/tenant-guard Test Suite', () => {
         branchId: 'branch-hcm-01',
         amount: 1_500_000,
       });
-      assert.strictEqual(cfoResult.allowed, true);
+      expect(cfoResult.allowed).toBe(true);
     });
 
     it('ABAC Time Window Constraint: Cashier denied outside shift hours, allowed within shift', () => {
@@ -456,7 +432,7 @@ describe('@kido/tenant-guard Test Suite', () => {
         branchId: 'branch-hcm-01',
         timestamp: '10:30',
       });
-      assert.strictEqual(allowedResult.allowed, true);
+      expect(allowedResult.allowed).toBe(true);
 
       // 21:00 (outside shift) -> Denied
       const deniedResult = evaluatePolicy(CASHIER_USER, 'order:create', {
@@ -464,10 +440,10 @@ describe('@kido/tenant-guard Test Suite', () => {
         branchId: 'branch-hcm-01',
         timestamp: '21:00',
       });
-      assert.strictEqual(denyResultAllowed(deniedResult), false);
-      assert.ok(
+      expect(denyResultAllowed(deniedResult)).toBe(false);
+      expect(
         deniedResult.violations.some((v) => v.includes('Time window violation'))
-      );
+      ).toBe(true);
     });
 
     function denyResultAllowed(res: any) {
@@ -479,10 +455,10 @@ describe('@kido/tenant-guard Test Suite', () => {
         tenantId: 'holding-corp-001',
         branchId: 'branch-hcm-02', // Different store
       });
-      assert.strictEqual(result.allowed, false);
-      assert.ok(
+      expect(result.allowed).toBe(false);
+      expect(
         result.violations.some((v) => v.includes('Branch lock violation'))
-      );
+      ).toBe(true);
     });
 
     it('ABAC Franchisee Confidentiality: Franchisee cannot access holding consolidated reports', () => {
@@ -492,12 +468,12 @@ describe('@kido/tenant-guard Test Suite', () => {
         franchiseeId: 'franchise-an-phu',
         resourceType: 'HOLDING_CONFIDENTIAL',
       });
-      assert.strictEqual(result.allowed, false);
-      assert.ok(
+      expect(result.allowed).toBe(false);
+      expect(
         result.violations.some((v) =>
           v.includes('Franchisee prohibited from accessing holding confidential')
         )
-      );
+      ).toBe(true);
     });
   });
 
@@ -506,44 +482,43 @@ describe('@kido/tenant-guard Test Suite', () => {
   // ==========================================================================
   describe('Permission Guard Middleware & Protect Wrapper', () => {
     it('assertAccess should throw PermissionDeniedError on unauthorized actions', () => {
-      assert.throws(
-        () => assertAccess(CASHIER_USER, 'financial:approve'),
-        (err: Error) => {
-          assert.ok(err instanceof PermissionDeniedError);
-          assert.strictEqual(err.code, 'PERMISSION_DENIED');
-          assert.strictEqual(
-            (err as PermissionDeniedError).permission,
-            'financial:approve'
-          );
-          return true;
-        }
-      );
+      let caught: unknown;
+      try {
+        assertAccess(CASHIER_USER, 'financial:approve');
+      } catch (err) {
+        caught = err;
+      }
+      expect(caught).toBeInstanceOf(PermissionDeniedError);
+      expect((caught as PermissionDeniedError).code).toBe('PERMISSION_DENIED');
+      expect((caught as PermissionDeniedError).permission).toBe('financial:approve');
     });
 
-    it('guardPermission middleware should invoke next(err) or return 403 on denial', (t, done) => {
+    it('guardPermission middleware should invoke next(err) or return 403 on denial', async () => {
       const middleware = guardPermission('financial:approve', {
         getUser: () => STORE_MANAGER_USER,
       });
 
       const mockReq = {};
-      const mockRes = {
-        status(code: number) {
-          assert.strictEqual(code, 403);
-          return {
-            json(data: any) {
-              assert.strictEqual(data.error, 'Forbidden');
-              done();
-            },
-          };
-        },
-      };
+      await new Promise<void>((resolve, reject) => {
+        const mockRes = {
+          status(code: number) {
+            expect(code).toBe(403);
+            return {
+              json(data: any) {
+                expect(data.error).toBe('Forbidden');
+                resolve();
+              },
+            };
+          },
+        };
 
-      middleware(mockReq, mockRes, () => {
-        assert.fail('Should not call next() for forbidden action');
+        middleware(mockReq, mockRes, () => {
+          reject(new Error('Should not call next() for forbidden action'));
+        });
       });
     });
 
-    it('guardPermission middleware should invoke next() when authorized', (t, done) => {
+    it('guardPermission middleware should invoke next() when authorized', async () => {
       const middleware = guardPermission('order:create', {
         getUser: () => CASHIER_USER,
         extractResource: () => ({
@@ -556,9 +531,11 @@ describe('@kido/tenant-guard Test Suite', () => {
       const mockReq = {};
       const mockRes = {};
 
-      middleware(mockReq, mockRes, (err?: any) => {
-        assert.strictEqual(err, undefined);
-        done();
+      await new Promise<void>((resolve) => {
+        middleware(mockReq, mockRes, (err?: any) => {
+          expect(err).toBeUndefined();
+          resolve();
+        });
       });
     });
 
@@ -580,19 +557,11 @@ describe('@kido/tenant-guard Test Suite', () => {
 
       // Budget <= 1M VND -> Success
       const success = await refundOrder('ORD-123', 500_000);
-      assert.strictEqual(success.refunded, true);
-      assert.strictEqual(success.amount, 500_000);
+      expect(success.refunded).toBe(true);
+      expect(success.amount).toBe(500_000);
 
       // Budget > 1M VND -> Throws PermissionDeniedError
-      await assert.rejects(
-        async () => {
-          await refundOrder('ORD-456', 2_000_000);
-        },
-        (err: Error) => {
-          assert.ok(err instanceof PermissionDeniedError);
-          return true;
-        }
-      );
+      await expect(refundOrder('ORD-456', 2_000_000)).rejects.toBeInstanceOf(PermissionDeniedError);
     });
   });
 
@@ -607,8 +576,8 @@ describe('@kido/tenant-guard Test Suite', () => {
         defaultTenantId: 'acme-retail',
         enforceIsolation: false,
       });
-      assert.strictEqual(out, originalArgs);
-      assert.deepStrictEqual(out, { where: { isActive: true } });
+      expect(out).toBe(originalArgs);
+      expect(out).toEqual({ where: { isActive: true } });
     });
 
     it('should inject where.tenantId on read/update/delete operations for non-default tenant or when enforceIsolation is true', () => {
@@ -618,7 +587,7 @@ describe('@kido/tenant-guard Test Suite', () => {
         { where: { status: 'OPEN' } },
         { tenantId: 'demo-coffee', defaultTenantId: 'acme-retail' }
       );
-      assert.deepStrictEqual(findArgs, {
+      expect(findArgs).toEqual({
         where: { status: 'OPEN', tenantId: 'demo-coffee' },
       });
 
@@ -628,7 +597,7 @@ describe('@kido/tenant-guard Test Suite', () => {
         { where: { status: 'CANCELLED' } },
         { tenantId: 'acme-retail', defaultTenantId: 'acme-retail', enforceIsolation: true }
       );
-      assert.deepStrictEqual(forcedDefaultArgs, {
+      expect(forcedDefaultArgs).toEqual({
         where: { status: 'CANCELLED', tenantId: 'acme-retail' },
       });
     });
@@ -640,7 +609,7 @@ describe('@kido/tenant-guard Test Suite', () => {
         { data: { name: 'Alice' } },
         { tenantId: 'store-b', defaultTenantId: 'acme-retail' }
       );
-      assert.deepStrictEqual(createArgs, {
+      expect(createArgs).toEqual({
         data: { name: 'Alice', tenantId: 'store-b' },
       });
 
@@ -655,7 +624,7 @@ describe('@kido/tenant-guard Test Suite', () => {
         },
         { tenantId: 'store-b', defaultTenantId: 'acme-retail' }
       );
-      assert.deepStrictEqual(createManyArgs, {
+      expect(createManyArgs).toEqual({
         data: [
           { name: 'Alice', tenantId: 'store-b' },
           { name: 'Bob', tenantId: 'custom-override' },
@@ -676,7 +645,7 @@ describe('@kido/tenant-guard Test Suite', () => {
           scopedModels,
         }
       );
-      assert.strictEqual(resUnscoped, unscopedArgs);
+      expect(resUnscoped).toBe(unscopedArgs);
 
       const resScoped = injectPrismaTenantArgs(
         'User',
@@ -688,7 +657,7 @@ describe('@kido/tenant-guard Test Suite', () => {
           scopedModels,
         }
       );
-      assert.deepStrictEqual(resScoped, {
+      expect(resScoped).toEqual({
         where: { tenantId: 'store-b' },
       });
     });
@@ -711,8 +680,8 @@ describe('@kido/tenant-guard Test Suite', () => {
           },
         });
 
-        assert.deepStrictEqual(result, [{ id: 'u1' }]);
-        assert.deepStrictEqual(capturedArgs, {
+        expect(result).toEqual([{ id: 'u1' }]);
+        expect(capturedArgs).toEqual({
           where: { role: 'CASHIER', tenantId: 'holding-corp-001' },
         });
       });
@@ -720,45 +689,41 @@ describe('@kido/tenant-guard Test Suite', () => {
 
     it('prefixTenantCacheKey and buildTenantCachePattern should namespace non-default tenants and avoid double-prefixing', () => {
       // Default tenant -> unprefixed
-      assert.strictEqual(
+      expect(
         prefixTenantCacheKey('shifts:2026-10', {
           tenantId: 'acme-retail',
           defaultTenantId: 'acme-retail',
-        }),
-        'shifts:2026-10'
-      );
+        })
+      ).toBe('shifts:2026-10');
 
       // Non-default tenant -> prefixed
       const prefixed = prefixTenantCacheKey('shifts:2026-10', {
         tenantId: 'demo-coffee',
         defaultTenantId: 'acme-retail',
       });
-      assert.strictEqual(prefixed, 'tenant:demo-coffee:shifts:2026-10');
+      expect(prefixed).toBe('tenant:demo-coffee:shifts:2026-10');
 
       // Already prefixed -> no double prefix
-      assert.strictEqual(
+      expect(
         prefixTenantCacheKey(prefixed, {
           tenantId: 'demo-coffee',
           defaultTenantId: 'acme-retail',
-        }),
-        'tenant:demo-coffee:shifts:2026-10'
-      );
+        })
+      ).toBe('tenant:demo-coffee:shifts:2026-10');
 
       // Pattern builder
-      assert.strictEqual(
+      expect(
         buildTenantCachePattern('payroll:*', {
           tenantId: 'demo-coffee',
           defaultTenantId: 'acme-retail',
-        }),
-        'tenant:demo-coffee:payroll:*'
-      );
-      assert.strictEqual(
+        })
+      ).toBe('tenant:demo-coffee:payroll:*');
+      expect(
         buildTenantCachePattern('', {
           tenantId: 'demo-coffee',
           defaultTenantId: 'acme-retail',
-        }),
-        'tenant:demo-coffee:*'
-      );
+        })
+      ).toBe('tenant:demo-coffee:*');
     });
   });
 });

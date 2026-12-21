@@ -33,5 +33,5 @@ packages/hot-counter/
 ## 3. Verification Commands
 ```bash
 bun test packages/hot-counter
-node --test packages/hot-counter/tests/hot-counter.test.ts
+bun test packages/hot-counter/tests/hot-counter.test.ts
 ```

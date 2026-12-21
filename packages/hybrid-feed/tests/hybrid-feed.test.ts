@@ -1,5 +1,4 @@
-import { describe, it, beforeEach } from "node:test";
-import assert from "node:assert/strict";
+import { describe, it, beforeEach, expect } from "bun:test";
 import {
   FeedItem,
   TimelineCursor,
@@ -32,15 +31,15 @@ describe("Màn 22: @kido/hybrid-feed Core Package", () => {
 
       const result = kWayMergeFeeds([streamA, streamB], { limit: 10 });
 
-      assert.strictEqual(result.items.length, 6);
-      assert.strictEqual(result.items[0].id, "post_100");
-      assert.strictEqual(result.items[1].id, "post_090");
-      assert.strictEqual(result.items[2].id, "post_080");
+      expect(result.items.length).toBe(6);
+      expect(result.items[0].id).toBe("post_100");
+      expect(result.items[1].id).toBe("post_090");
+      expect(result.items[2].id).toBe("post_080");
       // Tie breaker: post_050_z ('z') should come before post_050_b ('b')
-      assert.strictEqual(result.items[3].id, "post_050_z");
-      assert.strictEqual(result.items[4].id, "post_050_b");
-      assert.strictEqual(result.items[5].id, "post_010");
-      assert.strictEqual(result.nextCursor, null);
+      expect(result.items[3].id).toBe("post_050_z");
+      expect(result.items[4].id).toBe("post_050_b");
+      expect(result.items[5].id).toBe("post_010");
+      expect(result.nextCursor).toBe(null);
     });
 
     it("deduplicates identical post IDs (handles author mid-flight celebrity transition)", () => {
@@ -58,8 +57,8 @@ describe("Màn 22: @kido/hybrid-feed Core Package", () => {
       const result = kWayMergeFeeds([followerInbox, celebrityOutbox], { limit: 10 });
 
       const itemIds = result.items.map((i) => i.id);
-      assert.deepStrictEqual(itemIds, ["post_060", "post_050", "post_042"]);
-      assert.strictEqual(result.stats.duplicatesDropped, 1);
+      expect(itemIds).toStrictEqual(["post_060", "post_050", "post_042"]);
+      expect(result.stats.duplicatesDropped).toBe(1);
     });
 
     it("paginates seamlessly across pages using keyset cursor without skips or duplicates", () => {
@@ -71,31 +70,31 @@ describe("Màn 22: @kido/hybrid-feed Core Package", () => {
 
       // Page 1: limit 10
       const page1 = kWayMergeFeeds([stream], { limit: 10 });
-      assert.strictEqual(page1.items.length, 10);
-      assert.ok(page1.nextCursor !== null);
-      assert.strictEqual(page1.items[0].id, "post_100");
-      assert.strictEqual(page1.items[9].id, "post_091");
+      expect(page1.items.length).toBe(10);
+      expect(page1.nextCursor !== null).toBeTruthy();
+      expect(page1.items[0].id).toBe("post_100");
+      expect(page1.items[9].id).toBe("post_091");
 
       // Page 2: limit 10 using cursor from page 1
       const page2 = kWayMergeFeeds([stream], {
         limit: 10,
         cursor: page1.nextCursor,
       });
-      assert.strictEqual(page2.items.length, 10);
-      assert.ok(page2.nextCursor !== null);
-      assert.strictEqual(page2.items[0].id, "post_090");
-      assert.strictEqual(page2.items[9].id, "post_081");
+      expect(page2.items.length).toBe(10);
+      expect(page2.nextCursor !== null).toBeTruthy();
+      expect(page2.items[0].id).toBe("post_090");
+      expect(page2.items[9].id).toBe("post_081");
 
       // Page 3: limit 10 using cursor from page 2 (remaining 5 items)
       const page3 = kWayMergeFeeds([stream], {
         limit: 10,
         cursor: page2.nextCursor,
       });
-      assert.strictEqual(page3.items.length, 5);
-      assert.strictEqual(page3.items[0].id, "post_080");
-      assert.strictEqual(page3.items[4].id, "post_076");
+      expect(page3.items.length).toBe(5);
+      expect(page3.items[0].id).toBe("post_080");
+      expect(page3.items[4].id).toBe("post_076");
       // End of feed: nextCursor must be null!
-      assert.strictEqual(page3.nextCursor, null);
+      expect(page3.nextCursor).toBe(null);
 
       // Verify no duplicates across all 3 pages
       const allIds = [
@@ -103,33 +102,33 @@ describe("Màn 22: @kido/hybrid-feed Core Package", () => {
         ...page2.items.map((i) => i.id),
         ...page3.items.map((i) => i.id),
       ];
-      assert.strictEqual(allIds.length, 25);
+      expect(allIds.length).toBe(25);
       const uniqueIds = new Set(allIds);
-      assert.strictEqual(uniqueIds.size, 25);
+      expect(uniqueIds.size).toBe(25);
     });
 
     it("encodes and decodes TimelineCursor cleanly and safely handles malformed input", () => {
       const cursor: TimelineCursor = { createdAtMs: 1711920000000, id: "post_xyz_123" };
       const token = encodeTimelineCursor(cursor);
-      assert.ok(typeof token === "string" && token.length > 0);
+      expect(typeof token === "string" && token.length > 0).toBeTruthy();
 
       const decoded = decodeTimelineCursor(token);
-      assert.deepStrictEqual(decoded, cursor);
+      expect(decoded).toStrictEqual(cursor);
 
       // Malformed inputs return null
-      assert.strictEqual(decodeTimelineCursor(null), null);
-      assert.strictEqual(decodeTimelineCursor(""), null);
-      assert.strictEqual(decodeTimelineCursor("not-valid-base64!"), null);
-      assert.strictEqual(decodeTimelineCursor(Buffer.from("not-json").toString("base64url")), null);
-      assert.strictEqual(decodeTimelineCursor(Buffer.from(JSON.stringify({ t: "not-number", id: "x" })).toString("base64url")), null);
+      expect(decodeTimelineCursor(null)).toBe(null);
+      expect(decodeTimelineCursor("")).toBe(null);
+      expect(decodeTimelineCursor("not-valid-base64!")).toBe(null);
+      expect(decodeTimelineCursor(Buffer.from("not-json").toString("base64url"))).toBe(null);
+      expect(decodeTimelineCursor(Buffer.from(JSON.stringify({ t: "not-number", id: "x" })).toString("base64url"))).toBe(null);
 
       // Invalid cursor object throws in encodeTimelineCursor
-      assert.throws(() => {
+      expect(() => {
         encodeTimelineCursor({ createdAtMs: NaN, id: "abc" });
-      });
-      assert.throws(() => {
+      }).toThrow();
+      expect(() => {
         encodeTimelineCursor({ createdAtMs: 123, id: "" });
-      });
+      }).toThrow();
     });
 
     it("filters muted authors and deleted items", () => {
@@ -145,8 +144,8 @@ describe("Màn 22: @kido/hybrid-feed Core Package", () => {
         deletedItemIds: new Set(["post_3"]),
       });
 
-      assert.strictEqual(result.items.length, 1);
-      assert.strictEqual(result.items[0].id, "post_2");
+      expect(result.items.length).toBe(1);
+      expect(result.items[0].id).toBe("post_2");
     });
   });
 
@@ -169,12 +168,12 @@ describe("Màn 22: @kido/hybrid-feed Core Package", () => {
         followerIds: followers,
       });
 
-      assert.strictEqual(result.strategy, "push_fanout");
-      assert.strictEqual(result.rowsWritten, 150);
-      assert.strictEqual(result.batchesCount, 1);
-      assert.strictEqual(engine.getUserInbox("user_0").length, 1);
-      assert.strictEqual(engine.getUserInbox("user_149").length, 1);
-      assert.strictEqual(engine.getCelebrityOutbox("normal_user").length, 0);
+      expect(result.strategy).toBe("push_fanout");
+      expect(result.rowsWritten).toBe(150);
+      expect(result.batchesCount).toBe(1);
+      expect(engine.getUserInbox("user_0").length).toBe(1);
+      expect(engine.getUserInbox("user_149").length).toBe(1);
+      expect(engine.getCelebrityOutbox("normal_user").length).toBe(0);
     });
 
     it("executes pull bypass (fanout-on-read) for celebrity authors (>= 500 followers)", async () => {
@@ -185,14 +184,14 @@ describe("Màn 22: @kido/hybrid-feed Core Package", () => {
         followerIds: followers,
       });
 
-      assert.strictEqual(result.strategy, "pull_bypass");
-      assert.strictEqual(result.rowsWritten, 1);
-      assert.strictEqual(result.batchesCount, 1);
+      expect(result.strategy).toBe("pull_bypass");
+      expect(result.rowsWritten).toBe(1);
+      expect(result.batchesCount).toBe(1);
       // Followers should NOT have received writes in their inboxes (0 inbox writes!)
-      assert.strictEqual(engine.getUserInbox("user_0").length, 0);
+      expect(engine.getUserInbox("user_0").length).toBe(0);
       // Only 1 row written into celebrity outbox
-      assert.strictEqual(engine.getCelebrityOutbox("celebrity_star").length, 1);
-      assert.strictEqual(engine.getCelebrityOutbox("celebrity_star")[0].id, "post_celeb_1");
+      expect(engine.getCelebrityOutbox("celebrity_star").length).toBe(1);
+      expect(engine.getCelebrityOutbox("celebrity_star")[0].id).toBe("post_celeb_1");
     });
 
     it("executes pull bypass for broadcast announcements regardless of follower count", async () => {
@@ -202,9 +201,9 @@ describe("Màn 22: @kido/hybrid-feed Core Package", () => {
         isBroadcast: true,
       });
 
-      assert.strictEqual(result.strategy, "pull_bypass");
-      assert.strictEqual(result.rowsWritten, 1);
-      assert.strictEqual(engine.getBroadcastOutbox().length, 1);
+      expect(result.strategy).toBe("pull_bypass");
+      expect(result.rowsWritten).toBe(1);
+      expect(engine.getBroadcastOutbox().length).toBe(1);
     });
 
     it("chunks large follower lists into batches of inboxMaxBatchSize", async () => {
@@ -216,38 +215,38 @@ describe("Màn 22: @kido/hybrid-feed Core Package", () => {
         followerIds: followers,
       });
 
-      assert.strictEqual(result.strategy, "push_fanout");
-      assert.strictEqual(result.rowsWritten, 450);
+      expect(result.strategy).toBe("push_fanout");
+      expect(result.rowsWritten).toBe(450);
       // 450 items / 200 maxBatchSize = 3 batches (200 + 200 + 50)
-      assert.strictEqual(result.batchesCount, 3);
-      assert.strictEqual(result.generatedSqlBatches.length, 3);
+      expect(result.batchesCount).toBe(3);
+      expect(result.generatedSqlBatches.length).toBe(3);
     });
 
     it("builds parameterized SQL with strict identifier quoting and rejects injection attacks", () => {
       // Valid identifiers
-      assert.strictEqual(assertValidIdentifier("user_inbox"), "user_inbox");
-      assert.strictEqual(quoteIdentifier("user_inbox", "postgres"), '"user_inbox"');
+      expect(assertValidIdentifier("user_inbox")).toBe("user_inbox");
+      expect(quoteIdentifier("user_inbox", "postgres")).toBe('"user_inbox"');
 
       // Invalid identifiers throw
-      assert.throws(() => assertValidIdentifier("user_inbox; DROP TABLE users;--"));
-      assert.throws(() => assertValidIdentifier("table-name"));
-      assert.throws(() => assertValidIdentifier("123table"));
+      expect(() => assertValidIdentifier("user_inbox; DROP TABLE users;--")).toThrow();
+      expect(() => assertValidIdentifier("table-name")).toThrow();
+      expect(() => assertValidIdentifier("123table")).toThrow();
 
       // PostgreSQL syntax check
       const pgSql = engine.buildBulkInboxInsertSql([
         { userId: "u1", postId: "p1", authorId: "a1", createdAtMs: 1000 },
       ]);
-      assert.ok(pgSql.sql.includes('INSERT INTO "user_inbox"'));
-      assert.ok(pgSql.sql.includes("VALUES ($1, $2, $3, $4, $5)"));
-      assert.ok(pgSql.sql.includes("ON CONFLICT"));
+      expect(pgSql.sql.includes('INSERT INTO "user_inbox"')).toBeTruthy();
+      expect(pgSql.sql.includes("VALUES ($1, $2, $3, $4, $5)")).toBeTruthy();
+      expect(pgSql.sql.includes("ON CONFLICT")).toBeTruthy();
 
       // SQLite syntax check
       const sqliteEngine = new HybridFanoutEngine({ dialect: "sqlite" });
       const sqliteSql = sqliteEngine.buildBulkInboxInsertSql([
         { userId: "u1", postId: "p1", authorId: "a1", createdAtMs: 1000 },
       ]);
-      assert.ok(sqliteSql.sql.includes('INSERT OR IGNORE INTO "user_inbox"'));
-      assert.ok(sqliteSql.sql.includes("VALUES (?, ?, ?, ?, ?)"));
+      expect(sqliteSql.sql.includes('INSERT OR IGNORE INTO "user_inbox"')).toBeTruthy();
+      expect(sqliteSql.sql.includes("VALUES (?, ?, ?, ?, ?)")).toBeTruthy();
     });
 
     it("reads timeline combining personal inbox + followed celebrity outboxes + broadcasts", async () => {
@@ -282,17 +281,17 @@ describe("Màn 22: @kido/hybrid-feed Core Package", () => {
         limit: 10,
       });
 
-      assert.strictEqual(timeline.items.length, 3);
+      expect(timeline.items.length).toBe(3);
       // Ordering: broadcast (4000) > celeb (3000) > friend (2000)
-      assert.strictEqual(timeline.items[0].id, "broadcast_1");
-      assert.strictEqual(timeline.items[1].id, "celeb_post_1");
-      assert.strictEqual(timeline.items[2].id, "friend_post_1");
+      expect(timeline.items[0].id).toBe("broadcast_1");
+      expect(timeline.items[1].id).toBe("celeb_post_1");
+      expect(timeline.items[2].id).toBe("friend_post_1");
 
       // Metrics: 1 inbox read + 1 celebrity read + 1 broadcast read = 3 DB reads
-      assert.strictEqual(timeline.metrics.dbReads, 3);
-      assert.strictEqual(timeline.metrics.inboxCount, 1);
-      assert.strictEqual(timeline.metrics.celebrityOutboxCount, 1);
-      assert.strictEqual(timeline.metrics.broadcastCount, 1);
+      expect(timeline.metrics.dbReads).toBe(3);
+      expect(timeline.metrics.inboxCount).toBe(1);
+      expect(timeline.metrics.celebrityOutboxCount).toBe(1);
+      expect(timeline.metrics.broadcastCount).toBe(1);
     });
 
     it("proves GonnaCrash Level 22 exact SQL load math (15,007 on-read, 20,600 on-write, 1,201 hybrid)", () => {
@@ -310,31 +309,31 @@ describe("Màn 22: @kido/hybrid-feed Core Package", () => {
       // 6 normal writes + 1 celeb write = 7 writes/s
       // 300 reads * 50 followed = 15,000 reads/s
       // Total = 15,007 SQL req/s
-      assert.strictEqual(onRead.totalWritesPerS, 7);
-      assert.strictEqual(onRead.totalReadsPerS, 15000);
-      assert.strictEqual(onRead.totalSqlReqPerS, 15007);
+      expect(onRead.totalWritesPerS).toBe(7);
+      expect(onRead.totalReadsPerS).toBe(15000);
+      expect(onRead.totalSqlReqPerS).toBe(15007);
 
       // 2. Mode: on_write
       const onWrite = calculateLevel22SqlLoad({ ...baseParams, mode: "on_write" });
       // 6 * 50 = 300 normal writes + 1 * 20,000 = 20,000 celeb writes = 20,300 writes/s
       // 300 * 1 = 300 inbox reads/s
       // Total = 20,600 SQL req/s
-      assert.strictEqual(onWrite.totalWritesPerS, 20300);
-      assert.strictEqual(onWrite.totalReadsPerS, 300);
-      assert.strictEqual(onWrite.totalSqlReqPerS, 20600);
+      expect(onWrite.totalWritesPerS).toBe(20300);
+      expect(onWrite.totalReadsPerS).toBe(300);
+      expect(onWrite.totalSqlReqPerS).toBe(20600);
 
       // 3. Mode: hybrid
       const hybrid = calculateLevel22SqlLoad({ ...baseParams, mode: "hybrid" });
       // 6 * 50 = 300 normal writes + 1 celeb write = 301 writes/s
       // 300 reads * (1 inbox + 2 celeb outboxes) = 900 reads/s
       // Total = 1,201 SQL req/s!
-      assert.strictEqual(hybrid.totalWritesPerS, 301);
-      assert.strictEqual(hybrid.totalReadsPerS, 900);
-      assert.strictEqual(hybrid.totalSqlReqPerS, 1201);
+      expect(hybrid.totalWritesPerS).toBe(301);
+      expect(hybrid.totalReadsPerS).toBe(900);
+      expect(hybrid.totalSqlReqPerS).toBe(1201);
 
       // Verify >90% load compression
-      assert.ok(hybrid.loadReductionVsOnReadPct > 91);
-      assert.ok(hybrid.loadReductionVsOnWritePct > 94);
+      expect(hybrid.loadReductionVsOnReadPct > 91).toBeTruthy();
+      expect(hybrid.loadReductionVsOnWritePct > 94).toBeTruthy();
     });
   });
 
@@ -368,10 +367,10 @@ describe("Màn 22: @kido/hybrid-feed Core Package", () => {
       });
 
       // Must be capped at exactly 5 items
-      assert.strictEqual(timeline.items.length, 5);
+      expect(timeline.items.length).toBe(5);
       // Must retain the 5 newest items (post_10 down to post_6)
       const ids = timeline.items.map((i) => i.id);
-      assert.deepStrictEqual(ids, [
+      expect(ids).toStrictEqual([
         "post_10",
         "post_9",
         "post_8",
@@ -398,10 +397,10 @@ describe("Màn 22: @kido/hybrid-feed Core Package", () => {
 
       const stats = mixer.getStats();
       // First read should miss and hit Valkey
-      assert.strictEqual(stats.celebrityL1CacheMisses, 1);
-      assert.strictEqual(stats.celebrityValkeyReads, 1);
+      expect(stats.celebrityL1CacheMisses).toBe(1);
+      expect(stats.celebrityValkeyReads).toBe(1);
       // The remaining 49 reads must hit L1 RAM cache (0 Valkey reads)!
-      assert.strictEqual(stats.celebrityL1CacheHits, 49);
+      expect(stats.celebrityL1CacheHits).toBe(49);
     });
   });
 });

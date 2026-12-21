@@ -1,5 +1,4 @@
-import { describe, it, beforeEach, afterEach } from 'node:test';
-import assert from 'node:assert/strict';
+import { describe, it, beforeEach, afterEach, expect } from 'bun:test';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import * as os from 'node:os';
@@ -48,11 +47,8 @@ describe('@kido/audit-trail Test Suite', () => {
       const strA = canonicalJsonStringify(objA);
       const strB = canonicalJsonStringify(objB);
 
-      assert.strictEqual(strA, strB);
-      assert.strictEqual(
-        strA,
-        '{"amount":150000,"note":"Khách thanh toán VietQR","orderId":"ORD_001"}'
-      );
+      expect(strA).toBe(strB);
+      expect(strA).toBe('{"amount":150000,"note":"Khách thanh toán VietQR","orderId":"ORD_001"}');
     });
 
     it('1.2 should compute deterministic SHA-256 hash for audit entries', () => {
@@ -74,8 +70,8 @@ describe('@kido/audit-trail Test Suite', () => {
         nonce: 0,
       });
 
-      assert.strictEqual(hash1.length, 64);
-      assert.strictEqual(hash1, hash2);
+      expect(hash1.length).toBe(64);
+      expect(hash1).toBe(hash2);
     });
 
     it('1.3 should build a sequential hash chain linking records properly', () => {
@@ -112,15 +108,15 @@ describe('@kido/audit-trail Test Suite', () => {
         entry2.currentHash
       );
 
-      assert.strictEqual(entry1.previousHash, GENESIS_HASH);
-      assert.strictEqual(entry2.previousHash, entry1.currentHash);
-      assert.strictEqual(entry3.previousHash, entry2.currentHash);
+      expect(entry1.previousHash).toBe(GENESIS_HASH);
+      expect(entry2.previousHash).toBe(entry1.currentHash);
+      expect(entry3.previousHash).toBe(entry2.currentHash);
 
       const chain = [entry1, entry2, entry3];
       const result = verifyChainIntegrity(chain);
-      assert.strictEqual(result.isValid, true);
-      assert.strictEqual(result.totalRecords, 3);
-      assert.strictEqual(result.tamperedIndex, null);
+      expect(result.isValid).toBe(true);
+      expect(result.totalRecords).toBe(3);
+      expect(result.tamperedIndex).toBe(null);
     });
 
     it('1.4 should instantly detect data tampering inside a record payload', () => {
@@ -153,10 +149,10 @@ describe('@kido/audit-trail Test Suite', () => {
       const chain = [entry1, tamperedRecord];
       const verification = verifyChainIntegrity(chain);
 
-      assert.strictEqual(verification.isValid, false);
-      assert.strictEqual(verification.tamperedIndex, 1);
-      assert.strictEqual(verification.tamperedRecordId, entry2.id);
-      assert.ok(verification.reason?.includes('Data tampering detected'));
+      expect(verification.isValid).toBe(false);
+      expect(verification.tamperedIndex).toBe(1);
+      expect(verification.tamperedRecordId).toBe(entry2.id);
+      expect(verification.reason?.includes('Data tampering detected')).toBeTruthy();
     });
 
     it('1.5 should detect broken link if a record is deleted or replaced', () => {
@@ -177,10 +173,10 @@ describe('@kido/audit-trail Test Suite', () => {
       const tamperedChain = [entry1, entry3];
       const verification = verifyChainIntegrity(tamperedChain);
 
-      assert.strictEqual(verification.isValid, false);
-      assert.strictEqual(verification.tamperedIndex, 1);
-      assert.strictEqual(verification.tamperedRecordId, entry3.id);
-      assert.ok(verification.reason?.includes('Broken chain link detected'));
+      expect(verification.isValid).toBe(false);
+      expect(verification.tamperedIndex).toBe(1);
+      expect(verification.tamperedRecordId).toBe(entry3.id);
+      expect(verification.reason?.includes('Broken chain link detected')).toBeTruthy();
     });
 
     it('1.6 should reject invalid genesis hash at the start of the chain', () => {
@@ -191,9 +187,9 @@ describe('@kido/audit-trail Test Suite', () => {
       );
 
       const verification = verifyChainIntegrity([entry1], GENESIS_HASH);
-      assert.strictEqual(verification.isValid, false);
-      assert.strictEqual(verification.tamperedIndex, 0);
-      assert.ok(verification.reason?.includes('Genesis previousHash mismatch'));
+      expect(verification.isValid).toBe(false);
+      expect(verification.tamperedIndex).toBe(0);
+      expect(verification.reason?.includes('Genesis previousHash mismatch')).toBeTruthy();
     });
   });
 
@@ -216,8 +212,8 @@ describe('@kido/audit-trail Test Suite', () => {
       const expectedH34 = hashPair(leaves[2], leaves[3]);
       const expectedRoot = hashPair(expectedH12, expectedH34);
 
-      assert.strictEqual(root, expectedRoot);
-      assert.strictEqual(root.length, 64);
+      expect(root).toBe(expectedRoot);
+      expect(root.length).toBe(64);
     });
 
     it('2.2 should handle odd number of transactions by duplicating last node', () => {
@@ -234,7 +230,7 @@ describe('@kido/audit-trail Test Suite', () => {
       const hCC = hashPair(leaves[2], leaves[2]); // duplicated
       const expectedRoot = hashPair(hAB, hCC);
 
-      assert.strictEqual(root, expectedRoot);
+      expect(root).toBe(expectedRoot);
     });
 
     it('2.3 should generate and verify valid cryptographic Merkle inclusion proofs', () => {
@@ -252,11 +248,11 @@ describe('@kido/audit-trail Test Suite', () => {
       // Verify proof for each leaf
       for (let i = 0; i < leaves.length; i++) {
         const proofObj = tree.generateProof(i);
-        assert.strictEqual(proofObj.leafHash, leaves[i]);
-        assert.strictEqual(proofObj.root, root);
+        expect(proofObj.leafHash).toBe(leaves[i]);
+        expect(proofObj.root).toBe(root);
 
         const isValid = MerkleTree.verifyProof(proofObj.leafHash, proofObj.proof, root);
-        assert.strictEqual(isValid, true, `Proof verification failed for leaf index ${i}`);
+        expect(isValid, `Proof verification failed for leaf index ${i}`).toBe(true);
       }
     });
 
@@ -269,7 +265,7 @@ describe('@kido/audit-trail Test Suite', () => {
       const fakeLeaf = 'forged_tampered_leaf_hash';
 
       const isValid = MerkleTree.verifyProof(fakeLeaf, proofObj.proof, root);
-      assert.strictEqual(isValid, false);
+      expect(isValid).toBe(false);
     });
 
     it('2.5 should anchor an end-of-shift batch of entries into a ShiftSnapshot', () => {
@@ -287,12 +283,12 @@ describe('@kido/audit-trail Test Suite', () => {
         metadata: { cashierName: 'Nguyen Van A', drawerCashExpected: 5000000 },
       });
 
-      assert.strictEqual(snapshot.shiftId, 'SHIFT_20260930_CA1');
-      assert.strictEqual(snapshot.branchId, 'BRANCH_D1_HCMC');
-      assert.strictEqual(snapshot.totalTransactions, 2);
-      assert.strictEqual(snapshot.firstHash, e1.currentHash);
-      assert.strictEqual(snapshot.lastHash, e2.currentHash);
-      assert.strictEqual(snapshot.merkleRoot.length, 64);
+      expect(snapshot.shiftId).toBe('SHIFT_20260930_CA1');
+      expect(snapshot.branchId).toBe('BRANCH_D1_HCMC');
+      expect(snapshot.totalTransactions).toBe(2);
+      expect(snapshot.firstHash).toBe(e1.currentHash);
+      expect(snapshot.lastHash).toBe(e2.currentHash);
+      expect(snapshot.merkleRoot.length).toBe(64);
     });
   });
 
@@ -319,10 +315,10 @@ describe('@kido/audit-trail Test Suite', () => {
       );
 
       const anomalies = detector.detect(entry);
-      assert.strictEqual(anomalies.length, 1);
-      assert.strictEqual(anomalies[0].ruleId, 'ORDER_CANCEL_OVER_LIMIT');
-      assert.strictEqual(anomalies[0].severity, 'WARNING');
-      assert.ok(anomalies[0].message.includes('650.000'));
+      expect(anomalies.length).toBe(1);
+      expect(anomalies[0].ruleId).toBe('ORDER_CANCEL_OVER_LIMIT');
+      expect(anomalies[0].severity).toBe('WARNING');
+      expect(anomalies[0].message.includes('650.000')).toBeTruthy();
     });
 
     it('3.2 should trigger CRITICAL when ORDER_CANCEL exceeds 5M VND', () => {
@@ -338,9 +334,9 @@ describe('@kido/audit-trail Test Suite', () => {
       );
 
       const anomalies = detector.detect(entry);
-      assert.strictEqual(anomalies.length, 1);
-      assert.strictEqual(anomalies[0].ruleId, 'ORDER_CANCEL_CRITICAL_AMOUNT');
-      assert.strictEqual(anomalies[0].severity, 'CRITICAL');
+      expect(anomalies.length).toBe(1);
+      expect(anomalies[0].ruleId).toBe('ORDER_CANCEL_CRITICAL_AMOUNT');
+      expect(anomalies[0].severity).toBe('CRITICAL');
     });
 
     it('3.3 should trigger CRITICAL when ORDER_CANCEL happens after 22h night', () => {
@@ -357,9 +353,9 @@ describe('@kido/audit-trail Test Suite', () => {
 
       const anomalies = detector.detect(entry);
       const nightAnomaly = anomalies.find((a) => a.ruleId === 'ORDER_CANCEL_NIGHT_TIME');
-      assert.ok(nightAnomaly, 'Night cancellation anomaly must be flagged');
-      assert.strictEqual(nightAnomaly?.severity, 'CRITICAL');
-      assert.ok(nightAnomaly?.message.includes('sau 22h đêm'));
+      expect(nightAnomaly, 'Night cancellation anomaly must be flagged').toBeTruthy();
+      expect(nightAnomaly?.severity).toBe('CRITICAL');
+      expect(nightAnomaly?.message.includes('sau 22h đêm')).toBeTruthy();
     });
 
     it('3.4 should trigger WARNING when PRICE_OVERRIDE discount > 10% and CRITICAL for Cashier', () => {
@@ -375,9 +371,9 @@ describe('@kido/audit-trail Test Suite', () => {
       );
 
       const anomaliesA = detector.detect(entryCashier);
-      assert.strictEqual(anomaliesA.length, 1);
-      assert.strictEqual(anomaliesA[0].ruleId, 'PRICE_OVERRIDE_UNAUTHORIZED');
-      assert.strictEqual(anomaliesA[0].severity, 'CRITICAL'); // Escalate to CRITICAL for cashier
+      expect(anomaliesA.length).toBe(1);
+      expect(anomaliesA[0].ruleId).toBe('PRICE_OVERRIDE_UNAUTHORIZED');
+      expect(anomaliesA[0].severity).toBe('CRITICAL'); // Escalate to CRITICAL for cashier
 
       // Case B: Manager giving 15% discount
       const entryManager = createAuditEntry(
@@ -391,8 +387,8 @@ describe('@kido/audit-trail Test Suite', () => {
       );
 
       const anomaliesB = detector.detect(entryManager);
-      assert.strictEqual(anomaliesB.length, 1);
-      assert.strictEqual(anomaliesB[0].severity, 'WARNING');
+      expect(anomaliesB.length).toBe(1);
+      expect(anomaliesB[0].severity).toBe('WARNING');
 
       // Case C: Critical discount > 30%
       const entryExtreme = createAuditEntry(
@@ -406,9 +402,9 @@ describe('@kido/audit-trail Test Suite', () => {
       );
 
       const anomaliesC = detector.detect(entryExtreme);
-      assert.strictEqual(anomaliesC.length, 1);
-      assert.strictEqual(anomaliesC[0].ruleId, 'PRICE_OVERRIDE_CRITICAL_DISCOUNT');
-      assert.strictEqual(anomaliesC[0].severity, 'CRITICAL');
+      expect(anomaliesC.length).toBe(1);
+      expect(anomaliesC[0].ruleId).toBe('PRICE_OVERRIDE_CRITICAL_DISCOUNT');
+      expect(anomaliesC[0].severity).toBe('CRITICAL');
     });
 
     it('3.5 should flag CASH_DISCREPANCY > 200k VND on cash drawer audit', () => {
@@ -425,8 +421,8 @@ describe('@kido/audit-trail Test Suite', () => {
 
       const anomalies1 = detector.detect(entryWarning);
       const warningFlag = anomalies1.find((a) => a.ruleId === 'CASH_DISCREPANCY_WARNING');
-      assert.ok(warningFlag);
-      assert.strictEqual(warningFlag.severity, 'WARNING');
+      expect(warningFlag).toBeTruthy();
+      expect(warningFlag?.severity).toBe('WARNING');
 
       // Discrepancy 1,500,000 VND (> 1m) -> CRITICAL
       const entryCritical = createAuditEntry(
@@ -441,8 +437,8 @@ describe('@kido/audit-trail Test Suite', () => {
 
       const anomalies2 = detector.detect(entryCritical);
       const criticalFlag = anomalies2.find((a) => a.ruleId === 'CASH_DISCREPANCY_CRITICAL');
-      assert.ok(criticalFlag);
-      assert.strictEqual(criticalFlag.severity, 'CRITICAL');
+      expect(criticalFlag).toBeTruthy();
+      expect(criticalFlag?.severity).toBe('CRITICAL');
     });
 
     it('3.6 should alert on suspicious NO_SALE cash drawer open without transaction', () => {
@@ -458,8 +454,8 @@ describe('@kido/audit-trail Test Suite', () => {
 
       const anomalies = detector.detect(entry);
       const noSaleFlag = anomalies.find((a) => a.ruleId === 'CASH_DRAWER_NO_SALE_OPEN');
-      assert.ok(noSaleFlag);
-      assert.strictEqual(noSaleFlag.severity, 'WARNING');
+      expect(noSaleFlag).toBeTruthy();
+      expect(noSaleFlag?.severity).toBe('WARNING');
     });
 
     it('3.7 should alert on unauthorized DEBT_WRITEOFF attempts', () => {
@@ -474,9 +470,9 @@ describe('@kido/audit-trail Test Suite', () => {
       );
 
       const anomalies = detector.detect(entryCashier);
-      assert.strictEqual(anomalies.length, 1);
-      assert.strictEqual(anomalies[0].ruleId, 'DEBT_WRITEOFF_UNAUTHORIZED');
-      assert.strictEqual(anomalies[0].severity, 'CRITICAL');
+      expect(anomalies.length).toBe(1);
+      expect(anomalies[0].ruleId).toBe('DEBT_WRITEOFF_UNAUTHORIZED');
+      expect(anomalies[0].severity).toBe('CRITICAL');
     });
 
     it('3.8 should support registering custom anomaly rules', () => {
@@ -505,8 +501,8 @@ describe('@kido/audit-trail Test Suite', () => {
 
       const anomalies = detector.detect(entryExternal);
       const customFlag = anomalies.find((a) => a.ruleId === 'SUSPICIOUS_REMOTE_IP');
-      assert.ok(customFlag);
-      assert.strictEqual(customFlag.severity, 'CRITICAL');
+      expect(customFlag).toBeTruthy();
+      expect(customFlag?.severity).toBe('CRITICAL');
     });
   });
 
@@ -550,8 +546,8 @@ describe('@kido/audit-trail Test Suite', () => {
         entityId: 'ORD_001',
         payload: { total: 100000 },
       });
-      assert.strictEqual(res1.anomalies.length, 0);
-      assert.strictEqual(callbackInvoked, false);
+      expect(res1.anomalies.length).toBe(0);
+      expect(callbackInvoked).toBe(false);
 
       // Log suspicious order cancel > 500k
       const res2 = await logger.log({
@@ -561,14 +557,14 @@ describe('@kido/audit-trail Test Suite', () => {
         payload: { amount: 800000 },
         timestamp: new Date(2026, 8, 30, 10, 0).getTime(),
       });
-      assert.strictEqual(res2.anomalies.length, 1);
-      assert.strictEqual(callbackInvoked, true);
-      assert.strictEqual(capturedAnomaliesCount, 1);
+      expect(res2.anomalies.length).toBe(1);
+      expect(callbackInvoked).toBe(true);
+      expect(capturedAnomaliesCount).toBe(1);
 
       // Verify chain integrity in memory
       const integrity = await logger.verifyIntegrity();
-      assert.strictEqual(integrity.isValid, true);
-      assert.strictEqual(integrity.totalRecords, 2);
+      expect(integrity.isValid).toBe(true);
+      expect(integrity.totalRecords).toBe(2);
     });
 
     it('4.2 should detect tampering when memory storage records are manipulated', async () => {
@@ -592,7 +588,7 @@ describe('@kido/audit-trail Test Suite', () => {
 
       // Verification before tamper
       const before = await logger.verifyIntegrity();
-      assert.strictEqual(before.isValid, true);
+      expect(before.isValid).toBe(true);
 
       // Malicious modification of record 1 amount
       memoryStorage._tamperRecordForTesting(1, {
@@ -601,8 +597,8 @@ describe('@kido/audit-trail Test Suite', () => {
 
       // Verification after tamper
       const after = await logger.verifyIntegrity();
-      assert.strictEqual(after.isValid, false);
-      assert.strictEqual(after.tamperedIndex, 1);
+      expect(after.isValid).toBe(false);
+      expect(after.tamperedIndex).toBe(1);
     });
 
     it('4.3 should persist audit logs via FileStreamingStorageAdapter and recover chain state', async () => {
@@ -625,10 +621,10 @@ describe('@kido/audit-trail Test Suite', () => {
       });
 
       // Verify physical file on disk
-      assert.ok(fs.existsSync(tempLogFile));
+      expect(fs.existsSync(tempLogFile)).toBeTruthy();
       const content = fs.readFileSync(tempLogFile, 'utf-8');
       const lines = content.trim().split('\n');
-      assert.strictEqual(lines.length, 2);
+      expect(lines.length).toBe(2);
 
       // Re-instantiate logger with same file (simulating server reboot)
       const newFileAdapter = new FileStreamingStorageAdapter(tempLogFile);
@@ -637,7 +633,7 @@ describe('@kido/audit-trail Test Suite', () => {
 
       // The new logger should resume the hash chain from the last record
       const previousLastHash = logger.getLastHash();
-      assert.strictEqual(newLogger.getLastHash(), previousLastHash);
+      expect(newLogger.getLastHash()).toBe(previousLastHash);
 
       // Append 3rd record
       await newLogger.log({
@@ -649,8 +645,8 @@ describe('@kido/audit-trail Test Suite', () => {
 
       // Verify complete chain of 3 records
       const integrity = await newLogger.verifyIntegrity();
-      assert.strictEqual(integrity.isValid, true);
-      assert.strictEqual(integrity.totalRecords, 3);
+      expect(integrity.isValid).toBe(true);
+      expect(integrity.totalRecords).toBe(3);
     });
   });
 });

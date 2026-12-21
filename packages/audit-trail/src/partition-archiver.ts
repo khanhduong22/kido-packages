@@ -1,4 +1,3 @@
-import { createHash } from 'node:crypto';
 import { AuditEntry, IntegrityVerificationResult } from './types';
 import { GENESIS_HASH, canonicalJsonStringify, verifyChainIntegrity } from './hash-chain';
 import { MerkleTree } from './merkle-tree';
@@ -445,7 +444,7 @@ export class ColdTierArchiver {
     // Handle empty partition
     if (rowCount === 0) {
       const emptyPayload = '';
-      const emptySha = createHash('sha256').update(emptyPayload).digest('hex');
+      const emptySha = new Bun.CryptoHasher('sha256').update(emptyPayload).digest('hex');
       const manifest: ColdPartitionManifest = {
         partitionName,
         rangeStartIso,
@@ -488,7 +487,7 @@ export class ColdTierArchiver {
     // 3. Serialize records to deterministic NDJSON format
     const ndjsonLines = records.map((entry) => canonicalJsonStringify(entry));
     const ndjsonPayload = ndjsonLines.join('\n') + '\n';
-    const payloadSha256 = createHash('sha256').update(ndjsonPayload).digest('hex');
+    const payloadSha256 = new Bun.CryptoHasher('sha256').update(ndjsonPayload).digest('hex');
 
     const firstEntry = records[0];
     const lastEntry = records[rowCount - 1];

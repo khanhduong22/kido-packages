@@ -1,5 +1,4 @@
-import { describe, it, before, after } from 'node:test';
-import assert from 'node:assert/strict';
+import { describe, it, beforeAll, afterAll, expect } from 'bun:test';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import * as os from 'node:os';
@@ -11,14 +10,14 @@ describe('@kido/cli: Surgical Slice & Blueprint Extraction (add)', () => {
   let tempDir: string;
   let root: string;
 
-  before(() => {
+  beforeAll(() => {
     tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'kido-bag-test-'));
     const detectedRoot = findMonorepoRoot();
-    assert.ok(detectedRoot, 'Monorepo root should be found');
+    expect(detectedRoot, 'Monorepo root should be found').toBeTruthy();
     root = detectedRoot;
   });
 
-  after(() => {
+  afterAll(() => {
     if (fs.existsSync(tempDir)) {
       fs.rmSync(tempDir, { recursive: true, force: true });
     }
@@ -27,7 +26,7 @@ describe('@kido/cli: Surgical Slice & Blueprint Extraction (add)', () => {
   it('performs dry-run extraction without writing files', async () => {
     const registry = await loadRegistry();
     const { slice } = findSlice('slotted-counter', registry);
-    assert.ok(slice);
+    expect(slice).toBeTruthy();
 
     const outDir = path.join(tempDir, 'dry-run-test');
     const result = await addSlice(slice, root, {
@@ -35,15 +34,15 @@ describe('@kido/cli: Surgical Slice & Blueprint Extraction (add)', () => {
       dryRun: true,
     });
 
-    assert.strictEqual(result.dryRun, true);
-    assert.ok(result.files.length > 0);
-    assert.strictEqual(fs.existsSync(outDir), false, 'Dry-run must not create destination directory');
+    expect(result.dryRun).toBe(true);
+    expect(result.files.length > 0).toBeTruthy();
+    expect(fs.existsSync(outDir), 'Dry-run must not create destination directory').toBe(false);
   });
 
   it('surgically copies single-file slice and companion types', async () => {
     const registry = await loadRegistry();
     const { slice } = findSlice('tenant-context', registry);
-    assert.ok(slice);
+    expect(slice).toBeTruthy();
 
     const outDir = path.join(tempDir, 'slices/tenant');
     const result = await addSlice(slice, root, {
@@ -51,20 +50,20 @@ describe('@kido/cli: Surgical Slice & Blueprint Extraction (add)', () => {
       dryRun: false,
     });
 
-    assert.ok(fs.existsSync(result.targetPath), 'Target file must exist');
+    expect(fs.existsSync(result.targetPath), 'Target file must exist').toBeTruthy();
     const content = fs.readFileSync(result.targetPath, 'utf-8');
-    assert.ok(content.includes('runWithTenantContext'), 'Content should contain runWithTenantContext');
+    expect(content.includes('runWithTenantContext'), 'Content should contain runWithTenantContext').toBeTruthy();
 
     // Check if companion types.ts was copied because tenant-context.ts imports ./types
     const companionPath = path.join(outDir, 'types.ts');
-    assert.ok(fs.existsSync(companionPath), 'Companion types.ts should be automatically copied');
+    expect(fs.existsSync(companionPath), 'Companion types.ts should be automatically copied').toBeTruthy();
   });
 
   it('surgically copies directory slice recursively', async () => {
     const registry = await loadRegistry();
     const { slice } = findSlice('rpm-rate-guard', registry);
-    assert.ok(slice);
-    assert.strictEqual(slice.type, 'directory');
+    expect(slice).toBeTruthy();
+    expect(slice.type).toBe('directory');
 
     const outDir = path.join(tempDir, 'slices/rpm');
     const result = await addSlice(slice, root, {
@@ -72,17 +71,17 @@ describe('@kido/cli: Surgical Slice & Blueprint Extraction (add)', () => {
       dryRun: false,
     });
 
-    assert.ok(fs.existsSync(result.targetPath), 'Target directory must exist');
-    assert.ok(fs.statSync(result.targetPath).isDirectory(), 'Must be a directory');
+    expect(fs.existsSync(result.targetPath), 'Target directory must exist').toBeTruthy();
+    expect(fs.statSync(result.targetPath).isDirectory(), 'Must be a directory').toBeTruthy();
     const files = fs.readdirSync(result.targetPath);
-    assert.ok(files.length > 0, 'Directory should contain files');
-    assert.ok(files.some((f) => f.endsWith('.ts')), 'Should contain .ts files');
+    expect(files.length > 0, 'Directory should contain files').toBeTruthy();
+    expect(files.some((f) => f.endsWith('.ts')), 'Should contain .ts files').toBeTruthy();
   });
 
   it('enforces overwrite protection unless --force is specified', async () => {
     const registry = await loadRegistry();
     const { slice } = findSlice('slotted-counter', registry);
-    assert.ok(slice);
+    expect(slice).toBeTruthy();
 
     const outDir = path.join(tempDir, 'overwrite-test');
     // First copy
@@ -93,17 +92,14 @@ describe('@kido/cli: Surgical Slice & Blueprint Extraction (add)', () => {
     fs.writeFileSync(destFile, '// user customized code', 'utf-8');
 
     // Second copy without force -> should throw because file was modified
-    await assert.rejects(
-      async () => {
+    await expect(async () => {
         await addSlice(slice, root, { outDir, force: false, dryRun: false });
-      },
-      /already exists/
-    );
+      }).rejects.toThrow(/already exists/);
 
     // Third copy with force -> should succeed and overwrite
     const res = await addSlice(slice, root, { outDir, force: true, dryRun: false });
-    assert.ok(res.files.length > 0);
-    assert.notStrictEqual(fs.readFileSync(destFile, 'utf-8'), '// user customized code');
+    expect(res.files.length > 0).toBeTruthy();
+    expect(fs.readFileSync(destFile, 'utf-8')).not.toBe('// user customized code');
   });
 
   it('extracts Master Architecture Blueprint 01 with composed slices', async () => {
@@ -114,14 +110,14 @@ describe('@kido/cli: Surgical Slice & Blueprint Extraction (add)', () => {
       rootPath: root,
     });
 
-    assert.strictEqual(results.length, 4, 'Blueprint 01 should compose exactly 4 slices');
+    expect(results.length, 'Blueprint 01 should compose exactly 4 slices').toBe(4);
     const bpDir = path.join(outDir, '01-youtube-scale-video-view-counter');
-    assert.ok(fs.existsSync(bpDir), 'Blueprint subfolder should be created');
+    expect(fs.existsSync(bpDir), 'Blueprint subfolder should be created').toBeTruthy();
 
     const sliceNames = results.map((r) => r.sliceName);
-    assert.ok(sliceNames.includes('youtube-view-engine'));
-    assert.ok(sliceNames.includes('valkey-write-behind'));
-    assert.ok(sliceNames.includes('slotted-counter'));
-    assert.ok(sliceNames.includes('hll-analytics'));
+    expect(sliceNames.includes('youtube-view-engine')).toBeTruthy();
+    expect(sliceNames.includes('valkey-write-behind')).toBeTruthy();
+    expect(sliceNames.includes('slotted-counter')).toBeTruthy();
+    expect(sliceNames.includes('hll-analytics')).toBeTruthy();
   });
 });

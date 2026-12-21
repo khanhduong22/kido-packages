@@ -1,5 +1,4 @@
-import { describe, it } from 'node:test';
-import assert from 'node:assert/strict';
+import { describe, it, expect } from 'bun:test';
 import {
   isApiOrRscRequest,
   isStaticChunkAsset,
@@ -37,66 +36,56 @@ class MemoryStorage implements StorageLike {
 
 describe('@kido/pwa-swr-guard — Service Worker SWR & 404 Self-Heal Engine', () => {
   it('detects API routes, Next.js RSC requests, and analytics domains via isApiOrRscRequest', () => {
-    assert.equal(
-      isApiOrRscRequest(new URL('https://app.example.com/api/auth/me')),
-      true
-    );
-    assert.equal(
+    expect(
+      isApiOrRscRequest(new URL('https://app.example.com/api/auth/me'))
+    ).toBe(true);
+    expect(
       isApiOrRscRequest(
         new URL('https://app.example.com/workspace-hub/today?_rsc=1a2b3c')
-      ),
-      true
-    );
-    assert.equal(
+      )
+    ).toBe(true);
+    expect(
       isApiOrRscRequest(new URL('https://app.example.com/workspace-hub/today'), {
         RSC: '1',
-      }),
-      true
-    );
-    assert.equal(
+      })
+    ).toBe(true);
+    expect(
       isApiOrRscRequest(new URL('https://app.example.com/workspace-hub/today'), {
         Accept: 'text/x-component, */*',
-      }),
-      true
-    );
-    assert.equal(
-      isApiOrRscRequest(new URL('https://www.clarity.ms/tag/yp6igzldno')),
-      true
-    );
-    assert.equal(
+      })
+    ).toBe(true);
+    expect(
+      isApiOrRscRequest(new URL('https://www.clarity.ms/tag/yp6igzldno'))
+    ).toBe(true);
+    expect(
       isApiOrRscRequest(new URL('https://app.example.com/workspace-hub/today'), {
         Accept: 'text/html',
-      }),
-      false
-    );
+      })
+    ).toBe(false);
   });
 
   it('detects static chunk assets via isStaticChunkAsset', () => {
-    assert.equal(isStaticChunkAsset('/_next/static/chunks/main-abc.js'), true);
-    assert.equal(isStaticChunkAsset('/assets/bundle.css'), true);
-    assert.equal(isStaticChunkAsset('/fonts/inter-vietnamese.woff2'), true);
-    assert.equal(isStaticChunkAsset('/hero.webp'), true);
-    assert.equal(isStaticChunkAsset('/workspace-hub/today', 'script'), true);
-    assert.equal(isStaticChunkAsset('/workspace-hub/today', 'document'), false);
+    expect(isStaticChunkAsset('/_next/static/chunks/main-abc.js')).toBe(true);
+    expect(isStaticChunkAsset('/assets/bundle.css')).toBe(true);
+    expect(isStaticChunkAsset('/fonts/inter-vietnamese.woff2')).toBe(true);
+    expect(isStaticChunkAsset('/hero.webp')).toBe(true);
+    expect(isStaticChunkAsset('/workspace-hub/today', 'script')).toBe(true);
+    expect(isStaticChunkAsset('/workspace-hub/today', 'document')).toBe(false);
   });
 
   it('triggers 404 self-heal only when hashed static chunks return HTTP 404', () => {
-    assert.equal(
-      shouldTrigger404SelfHeal(404, '/_next/static/chunks/app/page-9f8e7d.js'),
-      true
-    );
-    assert.equal(
-      shouldTrigger404SelfHeal(404, '/assets/index-12345.css'),
-      true
-    );
-    assert.equal(
-      shouldTrigger404SelfHeal(200, '/_next/static/chunks/app/page-9f8e7d.js'),
-      false
-    );
-    assert.equal(
-      shouldTrigger404SelfHeal(404, '/workspace-hub/unknown-route'),
-      false
-    );
+    expect(
+      shouldTrigger404SelfHeal(404, '/_next/static/chunks/app/page-9f8e7d.js')
+    ).toBe(true);
+    expect(
+      shouldTrigger404SelfHeal(404, '/assets/index-12345.css')
+    ).toBe(true);
+    expect(
+      shouldTrigger404SelfHeal(200, '/_next/static/chunks/app/page-9f8e7d.js')
+    ).toBe(false);
+    expect(
+      shouldTrigger404SelfHeal(404, '/workspace-hub/unknown-route')
+    ).toBe(false);
   });
 
   it('generates production-ready SWR Service Worker code with NavigationPreload and 404 self-healing', () => {
@@ -108,12 +97,11 @@ describe('@kido/pwa-swr-guard — Service Worker SWR & 404 Self-Heal Engine', ()
       canonicalPathPrefixes: ['/workspace-hub'],
     });
 
-    assert.match(code, /const CACHE_NAME = "workspace-hub-v13";/);
-    assert.match(code, /self\.registration\.navigationPreload\.enable\(\)/);
-    assert.match(code, /WARM_SHELL_ROUTES/);
-    assert.match(code, /event\.preloadResponse/);
-    assert.match(
-      code,
+    expect(code).toMatch(/const CACHE_NAME = "workspace-hub-v13";/);
+    expect(code).toMatch(/self\.registration\.navigationPreload\.enable\(\)/);
+    expect(code).toMatch(/WARM_SHELL_ROUTES/);
+    expect(code).toMatch(/event\.preloadResponse/);
+    expect(code).toMatch(
       /networkResponse\.status === 404 && isImmutableChunk\(url\.pathname\)/
     );
   });
@@ -128,19 +116,19 @@ describe('@kido/pwa-swr-guard — 0ms Synchronous Preloadable Tab/Modal Cache', 
       return { default: { componentName: 'LeaderboardTab' } };
     });
 
-    assert.equal(loader.getSync(), null);
-    assert.equal(loader.isLoaded(), false);
+    expect(loader.getSync()).toBeNull();
+    expect(loader.isLoaded()).toBe(false);
 
     // Trigger via hover/touch handlers and explicit preload concurrently
     loader.onPointerEnter();
     loader.onTouchStart();
     const [r1, r2] = await Promise.all([loader.preload(), loader.preload()]);
 
-    assert.equal(loadCount, 1);
-    assert.deepEqual(r1, { componentName: 'LeaderboardTab' });
-    assert.deepEqual(r2, { componentName: 'LeaderboardTab' });
-    assert.equal(loader.isLoaded(), true);
-    assert.deepEqual(loader.getSync(), { componentName: 'LeaderboardTab' });
+    expect(loadCount).toBe(1);
+    expect(r1).toEqual({ componentName: 'LeaderboardTab' });
+    expect(r2).toEqual({ componentName: 'LeaderboardTab' });
+    expect(loader.isLoaded()).toBe(true);
+    expect(loader.getSync()).toEqual({ componentName: 'LeaderboardTab' });
   });
 
   it('recovers and retries cleanly after a transient network chunk error', async () => {
@@ -153,14 +141,14 @@ describe('@kido/pwa-swr-guard — 0ms Synchronous Preloadable Tab/Modal Cache', 
       return { default: 'RecoveredModalComponent' };
     });
 
-    await assert.rejects(() => loader.preload(), /Network chunk load failed/);
-    assert.equal(loader.getSync(), null);
-    assert.equal(loader.isLoaded(), false);
+    await expect(loader.preload()).rejects.toThrow(/Network chunk load failed/);
+    expect(loader.getSync()).toBeNull();
+    expect(loader.isLoaded()).toBe(false);
 
     const recovered = await loader.preload();
-    assert.equal(recovered, 'RecoveredModalComponent');
-    assert.equal(loader.getSync(), 'RecoveredModalComponent');
-    assert.equal(attempts, 2);
+    expect(recovered).toBe('RecoveredModalComponent');
+    expect(loader.getSync()).toBe('RecoveredModalComponent');
+    expect(attempts).toBe(2);
   });
 });
 
@@ -183,14 +171,14 @@ describe('@kido/pwa-swr-guard — Zero-CLS Font Metric Override Generator', () =
       ],
     });
 
-    assert.match(css, /font-family: 'Inter Fallback';/);
-    assert.match(css, /font-display: optional;/);
-    assert.match(css, /ascent-override: 90\.44%;/);
-    assert.match(css, /descent-override: 22\.52%;/);
-    assert.match(css, /line-gap-override: 0\.00%;/);
-    assert.match(css, /size-adjust: 107\.12%;/);
-    assert.match(css, /\/fonts\/inter-vietnamese\.woff2/);
-    assert.match(css, /--font-inter: 'Inter', 'Inter Fallback', sans-serif;/);
+    expect(css).toMatch(/font-family: 'Inter Fallback';/);
+    expect(css).toMatch(/font-display: optional;/);
+    expect(css).toMatch(/ascent-override: 90\.44%;/);
+    expect(css).toMatch(/descent-override: 22\.52%;/);
+    expect(css).toMatch(/line-gap-override: 0\.00%;/);
+    expect(css).toMatch(/size-adjust: 107\.12%;/);
+    expect(css).toMatch(/\/fonts\/inter-vietnamese\.woff2/);
+    expect(css).toMatch(/--font-inter: 'Inter', 'Inter Fallback', sans-serif;/);
   });
 });
 
@@ -214,8 +202,8 @@ describe('@kido/pwa-swr-guard — Zombie Auth Storage Auto-Heal Guard', () => {
       status: 200,
       isAuthenticated: true,
     });
-    assert.equal(healthyResult.healed, false);
-    assert.equal(storage.getItem('winter_arc_session_token'), 'expired-jwt');
+    expect(healthyResult.healed).toBe(false);
+    expect(storage.getItem('winter_arc_session_token')).toBe('expired-jwt');
 
     // Should purge immediately on HTTP 401
     const healResult = healZombieAuthSession({
@@ -223,20 +211,20 @@ describe('@kido/pwa-swr-guard — Zombie Auth Storage Auto-Heal Guard', () => {
       storage,
       status: 401,
     });
-    assert.equal(healResult.healed, true);
-    assert.deepEqual(healResult.purgedKeys, [
+    expect(healResult.healed).toBe(true);
+    expect(healResult.purgedKeys).toEqual([
       'winter_arc_session_token',
       'winter_arc_user_cache',
     ]);
-    assert.equal(storage.getItem('winter_arc_session_token'), null);
-    assert.equal(storage.getItem('winter_arc_user_cache'), null);
-    assert.equal(storage.getItem('unrelated_preference'), 'dark');
+    expect(storage.getItem('winter_arc_session_token')).toBeNull();
+    expect(storage.getItem('winter_arc_user_cache')).toBeNull();
+    expect(storage.getItem('unrelated_preference')).toBe('dark');
 
     // Direct call to purgeZombieAuthStorage
     storage.setItem('winter_arc_user_id', 'zombie-uid');
     const directPurged = purgeZombieAuthStorage(keysToPurge, storage);
-    assert.deepEqual(directPurged, ['winter_arc_user_id']);
-    assert.equal(storage.getItem('winter_arc_user_id'), null);
+    expect(directPurged).toEqual(['winter_arc_user_id']);
+    expect(storage.getItem('winter_arc_user_id')).toBeNull();
   });
 });
 
@@ -254,15 +242,15 @@ describe('@kido/pwa-swr-guard — Confirmed Mutation Ledger (Client-Side Optimis
     ledger.record({ id: 'c2', timestamp: now - 500, type: 'checkin', note: 'Afternoon' });
 
     let records = ledger.getRecords();
-    assert.equal(records.length, 2);
-    assert.equal(records[0].id, 'c1');
-    assert.equal(records[1].id, 'c2');
+    expect(records.length).toBe(2);
+    expect(records[0].id).toBe('c1');
+    expect(records[1].id).toBe('c2');
 
     // Update c1 note
     ledger.record({ id: 'c1', timestamp: now, type: 'checkin', note: 'Morning Updated' });
     records = ledger.getRecords();
-    assert.equal(records.length, 2);
-    assert.equal(records[0].note, 'Morning Updated');
+    expect(records.length).toBe(2);
+    expect(records[0].note).toBe('Morning Updated');
 
     // Prunes expired record
     const expiredLedger = createConfirmedLedger({
@@ -277,8 +265,8 @@ describe('@kido/pwa-swr-guard — Confirmed Mutation Ledger (Client-Side Optimis
     );
     expiredLedger.record({ id: 'c_new', timestamp: now, type: 'checkin' });
     const freshRecords = expiredLedger.getRecords();
-    assert.equal(freshRecords.length, 1);
-    assert.equal(freshRecords[0].id, 'c_new');
+    expect(freshRecords.length).toBe(1);
+    expect(freshRecords[0].id).toBe('c_new');
   });
 
   it('reconciles server response with locally confirmed records, preventing stale 304 overwrite', () => {
@@ -306,17 +294,17 @@ describe('@kido/pwa-swr-guard — Confirmed Mutation Ledger (Client-Side Optimis
       sortByTimestamp: true,
     });
 
-    assert.equal(result.mergedCount, 1);
-    assert.equal(result.list.length, 2);
-    assert.equal(result.list[0].id, 'chk_server_1');
-    assert.equal(result.list[1].id, 'chk_local_confirmed');
+    expect(result.mergedCount).toBe(1);
+    expect(result.list.length).toBe(2);
+    expect(result.list[0].id).toBe('chk_server_1');
+    expect(result.list[1].id).toBe('chk_local_confirmed');
 
     // Does not merge if userId does not match
     const diffUserResult = ledger.reconcileList(staleServerList, {
       userId: 'other_user',
     });
-    assert.equal(diffUserResult.mergedCount, 0);
-    assert.equal(diffUserResult.list.length, 1);
+    expect(diffUserResult.mergedCount).toBe(0);
+    expect(diffUserResult.list.length).toBe(1);
   });
 
   it('deterministically resolves latest entity by timestamp', () => {
@@ -327,14 +315,14 @@ describe('@kido/pwa-swr-guard — Confirmed Mutation Ledger (Client-Side Optimis
     ];
 
     const latest = getLatestEntityByTimestamp(items);
-    assert.equal(latest?.id, '2');
-    assert.equal(latest?.val, 'latest');
+    expect(latest?.id).toBe('2');
+    expect(latest?.val).toBe('latest');
 
-    assert.equal(getLatestEntityByTimestamp([]), null);
+    expect(getLatestEntityByTimestamp([])).toBeNull();
   });
 
   it('safely handles legacy cache storage purge in environments without caches', async () => {
     const purged = await purgeLegacyCacheStorage(['app-v2-api-cache', 'old-cache']);
-    assert.deepEqual(purged, []);
+    expect(purged).toEqual([]);
   });
 });

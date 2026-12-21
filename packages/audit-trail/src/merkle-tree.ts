@@ -1,4 +1,3 @@
-import { createHash } from 'node:crypto';
 import { AuditEntry, MerkleProof, MerkleProofStep, ShiftSnapshot } from './types';
 import { GENESIS_HASH } from './hash-chain';
 
@@ -6,7 +5,7 @@ import { GENESIS_HASH } from './hash-chain';
  * Hash two child nodes to compute the parent node in the Merkle Tree
  */
 export function hashPair(left: string, right: string): string {
-  return createHash('sha256').update(left + right).digest('hex');
+  return new Bun.CryptoHasher('sha256').update(left + right).digest('hex');
 }
 
 /**
@@ -18,7 +17,7 @@ export class MerkleTree {
 
   constructor(inputs: string[] | AuditEntry[]) {
     if (inputs.length === 0) {
-      this.leaves = [createHash('sha256').update('').digest('hex')];
+      this.leaves = [new Bun.CryptoHasher('sha256').update('').digest('hex')];
     } else if (typeof inputs[0] === 'string') {
       this.leaves = [...(inputs as string[])];
     } else {

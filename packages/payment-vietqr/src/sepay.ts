@@ -1,4 +1,4 @@
-import { timingSafeEqual } from 'crypto';
+import { timingSafeEqual } from 'node:crypto';
 import { ParsedWebhookResult, SepayWebhookPayload, SepayWebhookPayloadSchema } from './types';
 
 export interface SepayWebhookOptions {

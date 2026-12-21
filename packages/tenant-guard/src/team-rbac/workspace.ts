@@ -3,7 +3,6 @@
  * Multi-tenant workspace lifecycle, member governance, and active workspace context switching.
  */
 
-import * as crypto from 'crypto';
 import type {
   ActiveWorkspaceContext,
   CustomPermissions,
@@ -42,7 +41,7 @@ export function createWorkspace(params: CreateWorkspaceParams): {
 } {
   const now = new Date();
   const id = `ws_${crypto.randomUUID()}`;
-  const slug = params.slug || `${slugify(params.name)}-${crypto.randomBytes(3).toString('hex')}`;
+  const slug = params.slug || `${slugify(params.name)}-${Buffer.from(crypto.getRandomValues(new Uint8Array(3))).toString('hex')}`;
 
   const workspace: Workspace = {
     id,

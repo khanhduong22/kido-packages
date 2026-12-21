@@ -1,8 +1,7 @@
 /**
  * @kido/ai-stream - Level 26 Conversation Memory Compression Test Suite
  */
-import { describe, it } from 'node:test';
-import assert from 'node:assert/strict';
+import { describe, it, expect } from 'bun:test';
 
 import {
   estimateMemoryTextTokens,
@@ -60,36 +59,36 @@ function makeLongCommerceHistory(): ConversationTurn[] {
 describe('Level 26 Conversation Memory Compression (`conversation-memory`)', () => {
   describe('1. UTF-8 / CJK / Vietnamese Token Budget Estimator', () => {
     it('estimates English, Vietnamese, CJK, and emoji text deterministically with denser weighting', () => {
-      assert.equal(estimateMemoryTextTokens(''), 0);
-      assert.equal(estimateMemoryTextTokens('   '), 0);
+      expect(estimateMemoryTextTokens('')).toBe(0);
+      expect(estimateMemoryTextTokens('   ')).toBe(0);
 
       const enTokens = estimateMemoryTextTokens('hello world order check');
       const viTokens = estimateMemoryTextTokens('kiểm tra đơn hàng mẫu màu nước');
       const cjkTokens = estimateMemoryTextTokens('注文番号確認お願いします');
       const emojiTokens = estimateMemoryTextTokens('🚀🎉📦');
 
-      assert.ok(enTokens >= 5 && enTokens <= 10);
-      assert.ok(viTokens > enTokens, 'Vietnamese diacritics should estimate denser than ASCII');
-      assert.ok(cjkTokens >= 15, 'CJK ideographs should estimate >= 1.5 tokens/char');
-      assert.ok(emojiTokens >= 6, 'Astral-plane emojis should estimate ~2 tokens each');
+      expect(enTokens >= 5 && enTokens <= 10).toBeTruthy();
+      expect(viTokens > enTokens, 'Vietnamese diacritics should estimate denser than ASCII').toBeTruthy();
+      expect(cjkTokens >= 15, 'CJK ideographs should estimate >= 1.5 tokens/char').toBeTruthy();
+      expect(emojiTokens >= 6, 'Astral-plane emojis should estimate ~2 tokens each').toBeTruthy();
 
       const turnTokens = estimateTurnTokens({ role: 'user', content: 'Order #ORD-4821 status?' });
-      assert.ok(turnTokens > estimateMemoryTextTokens('Order #ORD-4821 status?'));
+      expect(turnTokens > estimateMemoryTextTokens('Order #ORD-4821 status?')).toBeTruthy();
 
       const convTokens = estimateConversationTokens([
         { role: 'user', content: 'Hi' },
         { role: 'assistant', content: 'Hello there!' },
       ]);
-      assert.ok(convTokens > 10);
-      assert.equal(estimateConversationTokens([]), 0);
+      expect(convTokens > 10).toBeTruthy();
+      expect(estimateConversationTokens([])).toBe(0);
     });
 
     it('truncates UTF-8/emoji strings safely without surrogate splitting and computes budget snapshots', () => {
       const text = 'CommerceCopilot 🚀 tracking Order #ORD-4821 với ngân sách 150.000đ cho khách hàng thân thiết';
       const truncated = truncateTextToTokenBudget(text, 10);
-      assert.ok(truncated.length > 0 && truncated.length < text.length);
-      assert.ok(!truncated.includes('\uFFFD'), 'Must never emit broken UTF-16 surrogate chars');
-      assert.ok(estimateMemoryTextTokens(truncated) <= 12);
+      expect(truncated.length > 0 && truncated.length < text.length).toBeTruthy();
+      expect(!truncated.includes('\uFFFD'), 'Must never emit broken UTF-16 surrogate chars').toBeTruthy();
+      expect(estimateMemoryTextTokens(truncated) <= 12).toBeTruthy();
 
       const budget = computeMemoryTokenBudget({
         systemPrompt: 'You are CommerceCopilot.',
@@ -99,9 +98,9 @@ describe('Level 26 Conversation Memory Compression (`conversation-memory`)', () 
         currentTurn: 'Can we expedite that order?',
         maxTotalTokens: 300,
       });
-      assert.equal(budget.withinBudget, true);
-      assert.ok(budget.totalPromptTokens < 300);
-      assert.equal(budget.remainingBudgetTokens, 300 - budget.totalPromptTokens);
+      expect(budget.withinBudget).toBe(true);
+      expect(budget.totalPromptTokens < 300).toBeTruthy();
+      expect(budget.remainingBudgetTokens).toBe(300 - budget.totalPromptTokens);
     });
   });
 
@@ -124,44 +123,44 @@ describe('Level 26 Conversation Memory Compression (`conversation-memory`)', () 
       const merged = mergeMemoryFacts([], extracted);
 
       const byKey = new Map(merged.activeFacts.map((f) => [f.key, f]));
-      assert.equal(byKey.get('order_id:ORD-4821')?.value, 'ORD-4821');
-      assert.equal(byKey.get('sku:SKU-204')?.value, 'SKU-204');
-      assert.equal(byKey.get('budget')?.value, '$150');
-      assert.equal(byKey.get('color')?.value, 'emerald green');
-      assert.equal(byKey.get('plan')?.value, 'pro plan');
-      assert.equal(byKey.get('shipping')?.value, 'express shipping');
-      assert.equal(byKey.get('quantity')?.value, '2 sets');
+      expect(byKey.get('order_id:ORD-4821')?.value).toBe('ORD-4821');
+      expect(byKey.get('sku:SKU-204')?.value).toBe('SKU-204');
+      expect(byKey.get('budget')?.value).toBe('$150');
+      expect(byKey.get('color')?.value).toBe('emerald green');
+      expect(byKey.get('plan')?.value).toBe('pro plan');
+      expect(byKey.get('shipping')?.value).toBe('express shipping');
+      expect(byKey.get('quantity')?.value).toBe('2 sets');
 
       // Verify old values were temporally superseded at turn 2
       const supersededBudget = merged.supersededFacts.find((f) => f.key === 'budget');
       const supersededColor = merged.supersededFacts.find((f) => f.key === 'color');
-      assert.equal(supersededBudget?.value, '$120');
-      assert.equal(supersededBudget?.supersededAtTurn, 2);
-      assert.equal(supersededColor?.value, 'cobalt blue');
-      assert.equal(supersededColor?.supersededAtTurn, 2);
+      expect(supersededBudget?.value).toBe('$120');
+      expect(supersededBudget?.supersededAtTurn).toBe(2);
+      expect(supersededColor?.value).toBe('cobalt blue');
+      expect(supersededColor?.supersededAtTurn).toBe(2);
 
       const pinned = formatPinnedFactsBlock(merged.allFacts, 120);
-      assert.ok(pinned.startsWith('[PINNED_FACTS] '));
-      assert.ok(pinned.includes('order_id=ORD-4821'));
-      assert.ok(pinned.includes('budget=$150'));
-      assert.ok(!pinned.includes('budget=$120'), 'Superseded values must not pollute pinned facts');
+      expect(pinned.startsWith('[PINNED_FACTS] ')).toBeTruthy();
+      expect(pinned.includes('order_id=ORD-4821')).toBeTruthy();
+      expect(pinned.includes('budget=$150')).toBeTruthy();
+      expect(!pinned.includes('budget=$120'), 'Superseded values must not pollute pinned facts').toBeTruthy();
     });
 
     it('detects English and Vietnamese back-references accurately', () => {
       const en = hasBackReference('Can you expedite that order from earlier within my updated budget?');
-      assert.equal(en.detected, true);
-      assert.ok(en.matchedPhrases.length >= 2);
-      assert.ok(en.referencedCategories.includes('order_id'));
-      assert.ok(en.referencedCategories.includes('budget'));
+      expect(en.detected).toBe(true);
+      expect(en.matchedPhrases.length >= 2).toBeTruthy();
+      expect(en.referencedCategories.includes('order_id')).toBeTruthy();
+      expect(en.referencedCategories.includes('budget')).toBeTruthy();
 
       const vi = hasBackReference('Đơn hàng đó lúc nãy có đổi sang màu đó được không?');
-      assert.equal(vi.detected, true);
-      assert.ok(vi.referencedCategories.includes('order_id'));
-      assert.ok(vi.referencedCategories.includes('color'));
+      expect(vi.detected).toBe(true);
+      expect(vi.referencedCategories.includes('order_id')).toBeTruthy();
+      expect(vi.referencedCategories.includes('color')).toBeTruthy();
 
       const standalone = hasBackReference('What are your standard return policy hours?');
-      assert.equal(standalone.detected, false);
-      assert.equal(standalone.matchedPhrases.length, 0);
+      expect(standalone.detected).toBe(false);
+      expect(standalone.matchedPhrases.length).toBe(0);
     });
   });
 
@@ -183,9 +182,9 @@ describe('Level 26 Conversation Memory Compression (`conversation-memory`)', () 
         ],
         currentTurn: 'Thanks!',
       });
-      assert.equal(shortRes.metrics.mode, 'passthrough');
-      assert.equal(shortRes.metrics.summarizedTurnsCount, 0);
-      assert.equal(shortRes.rollingSummary, '');
+      expect(shortRes.metrics.mode).toBe('passthrough');
+      expect(shortRes.metrics.summarizedTurnsCount).toBe(0);
+      expect(shortRes.rollingSummary).toBe('');
 
       const history = makeLongCommerceHistory();
       const longRes = await memory.buildPrompt({
@@ -195,17 +194,17 @@ describe('Level 26 Conversation Memory Compression (`conversation-memory`)', () 
         currentTurn: 'Can we still ship that order from earlier under my updated budget?',
       });
 
-      assert.equal(longRes.metrics.mode, 'rolling_summary');
-      assert.equal(longRes.metrics.summarizedTurnsCount, history.length - 4);
-      assert.equal(longRes.recentWindow.length, 4);
-      assert.equal(longRes.metrics.backReferenceDetected, true);
-      assert.equal(longRes.metrics.tokenBudget.withinBudget, true);
-      assert.ok(longRes.metrics.tokensSaved > 150, `Expected substantial token savings, got ${longRes.metrics.tokensSaved}`);
-      assert.ok(longRes.metrics.compressionRatio < 0.7);
-      assert.ok(longRes.pinnedFactsBlock.includes('ORD-4821'));
-      assert.ok(longRes.pinnedFactsBlock.includes('$150'));
-      assert.ok(longRes.messages.some((m) => m.content.startsWith('[CONVERSATION_SUMMARY]')));
-      assert.ok(longRes.messages.some((m) => m.content.startsWith('[PINNED_FACTS]')));
+      expect(longRes.metrics.mode).toBe('rolling_summary');
+      expect(longRes.metrics.summarizedTurnsCount).toBe(history.length - 4);
+      expect(longRes.recentWindow.length).toBe(4);
+      expect(longRes.metrics.backReferenceDetected).toBe(true);
+      expect(longRes.metrics.tokenBudget.withinBudget).toBe(true);
+      expect(longRes.metrics.tokensSaved > 150, `Expected substantial token savings, got ${longRes.metrics.tokensSaved}`).toBeTruthy();
+      expect(longRes.metrics.compressionRatio < 0.7).toBeTruthy();
+      expect(longRes.pinnedFactsBlock.includes('ORD-4821')).toBeTruthy();
+      expect(longRes.pinnedFactsBlock.includes('$150')).toBeTruthy();
+      expect(longRes.messages.some((m) => m.content.startsWith('[CONVERSATION_SUMMARY]'))).toBeTruthy();
+      expect(longRes.messages.some((m) => m.content.startsWith('[PINNED_FACTS]'))).toBeTruthy();
     });
 
     it('supports custom async summarizer and recovers safely to extractive fallback on failure', async () => {
@@ -219,9 +218,9 @@ describe('Level 26 Conversation Memory Compression (`conversation-memory`)', () 
         turns: makeLongCommerceHistory().slice(0, 6),
         currentTurn: 'Status of that order?',
       });
-      assert.equal(okRes.metrics.summarizerUsed, 'custom');
-      assert.equal(okRes.metrics.summarizerErrorRecovered, false);
-      assert.ok(okRes.rollingSummary.includes('Custom summary'));
+      expect(okRes.metrics.summarizerUsed).toBe('custom');
+      expect(okRes.metrics.summarizerErrorRecovered).toBe(false);
+      expect(okRes.rollingSummary.includes('Custom summary')).toBeTruthy();
 
       const capturedErrors: string[] = [];
       const failingMemory = createRollingSummaryMemory({
@@ -238,12 +237,12 @@ describe('Level 26 Conversation Memory Compression (`conversation-memory`)', () 
         turns: makeLongCommerceHistory().slice(0, 6),
         currentTurn: 'Status of that order?',
       });
-      assert.equal(fallbackRes.metrics.summarizerUsed, 'extractive_fallback');
-      assert.equal(fallbackRes.metrics.summarizerErrorRecovered, true);
-      assert.ok(fallbackRes.rollingSummary.length > 0, 'Must preserve extractive summary on failure');
-      assert.equal(capturedErrors.length, 1);
-      assert.ok(capturedErrors[0]!.includes('upstream_summarizer_503'));
-      assert.equal(failingMemory.getStats().totalSummarizerFallbacks, 1);
+      expect(fallbackRes.metrics.summarizerUsed).toBe('extractive_fallback');
+      expect(fallbackRes.metrics.summarizerErrorRecovered).toBe(true);
+      expect(fallbackRes.rollingSummary.length > 0, 'Must preserve extractive summary on failure').toBeTruthy();
+      expect(capturedErrors.length).toBe(1);
+      expect(capturedErrors[0]!.includes('upstream_summarizer_503')).toBeTruthy();
+      expect(failingMemory.getStats().totalSummarizerFallbacks).toBe(1);
 
       const standaloneExtractive = buildExtractiveRollingSummary({
         sessionId: 'direct',
@@ -252,7 +251,7 @@ describe('Level 26 Conversation Memory Compression (`conversation-memory`)', () 
         activeFacts: [],
         maxSummaryTokens: 80,
       });
-      assert.ok(standaloneExtractive.includes('ORD-4821'));
+      expect(standaloneExtractive.includes('ORD-4821')).toBeTruthy();
     });
 
     it('enforces per_chat vs global scope, one_bot vs all_bots sharing, LRU eviction, and TTL expiry', async () => {
@@ -270,19 +269,19 @@ describe('Level 26 Conversation Memory Compression (`conversation-memory`)', () 
       await isolated.addTurns('user-B', [{ role: 'user', content: 'Hello from user B' }], 'CommerceCopilot');
 
       // Touch user-A so user-B becomes LRU victim
-      assert.ok(isolated.getSession('user-A', 'CommerceCopilot') !== undefined);
+      expect(isolated.getSession('user-A', 'CommerceCopilot') !== undefined).toBeTruthy();
       const otherBot = isolated.getSession('user-A', 'BillingBot');
-      assert.equal(otherBot, undefined, 'one_bot must isolate CommerceCopilot from BillingBot');
+      expect(otherBot, 'one_bot must isolate CommerceCopilot from BillingBot').toBe(undefined);
 
       // Adding user-C evicts user-B (LRU)
       await isolated.addTurns('user-C', [{ role: 'user', content: 'Hello from user C' }], 'CommerceCopilot');
-      assert.equal(isolated.getSession('user-B', 'CommerceCopilot'), undefined);
-      assert.equal(isolated.getStats().evictedLruSessions, 1);
+      expect(isolated.getSession('user-B', 'CommerceCopilot')).toBe(undefined);
+      expect(isolated.getStats().evictedLruSessions).toBe(1);
 
       // Advance clock past TTL -> remaining sessions expire
       clockMs += 10_000;
-      assert.equal(isolated.getSession('user-A', 'CommerceCopilot'), undefined);
-      assert.ok(isolated.getStats().expiredTtlSessions >= 2);
+      expect(isolated.getSession('user-A', 'CommerceCopilot')).toBe(undefined);
+      expect(isolated.getStats().expiredTtlSessions >= 2).toBeTruthy();
 
       // Shared across bots for same chat session
       const sharedBots = createRollingSummaryMemory({ scope: 'per_chat', sharedWith: 'all_bots' });
@@ -292,7 +291,7 @@ describe('Level 26 Conversation Memory Compression (`conversation-memory`)', () 
         botId: 'BillingBot',
         currentTurn: 'Verify that order from earlier.',
       });
-      assert.ok(billingView.pinnedFactsBlock.includes('ORD-4821'));
+      expect(billingView.pinnedFactsBlock.includes('ORD-4821')).toBeTruthy();
 
       // Global scope shares memory across session IDs when explicitly enabled
       const globalMem = createRollingSummaryMemory({ scope: 'global', sharedWith: 'all_bots' });
@@ -301,7 +300,7 @@ describe('Level 26 Conversation Memory Compression (`conversation-memory`)', () 
         sessionId: 'session-2',
         currentTurn: 'Check that order.',
       });
-      assert.ok(fromSession2.pinnedFactsBlock.includes('ORD-9999'));
+      expect(fromSession2.pinnedFactsBlock.includes('ORD-9999')).toBeTruthy();
     });
 
     it('flags buildLastTurnOnlyPrompt as the memory_dropped anti-pattern dropping earlier facts', () => {
@@ -312,12 +311,12 @@ describe('Level 26 Conversation Memory Compression (`conversation-memory`)', () 
         currentTurn: 'Expedite that order from earlier under my updated budget.',
       });
 
-      assert.equal(trapped.antiPattern, 'last_turn_only_memory_dropped');
-      assert.equal(trapped.metrics.mode, 'last_turn_only_antipattern');
-      assert.equal(trapped.droppedTurnsCount, history.length - 1);
-      assert.ok(trapped.droppedFactsCount >= 4);
-      assert.equal(trapped.backReferenceDetected, true);
-      assert.ok(!trapped.messages.map((m) => m.content).join('\n').includes('ORD-4821'));
+      expect(trapped.antiPattern).toBe('last_turn_only_memory_dropped');
+      expect(trapped.metrics.mode).toBe('last_turn_only_antipattern');
+      expect(trapped.droppedTurnsCount).toBe(history.length - 1);
+      expect(trapped.droppedFactsCount >= 4).toBeTruthy();
+      expect(trapped.backReferenceDetected).toBe(true);
+      expect(!trapped.messages.map((m) => m.content).join('\n').includes('ORD-4821')).toBeTruthy();
     });
   });
 
@@ -325,69 +324,66 @@ describe('Level 26 Conversation Memory Compression (`conversation-memory`)', () 
     it('proves all 5 Level 26 strategies and exact 40,289 UC 3-Star Record', () => {
       const sim = simulateLevel26LongConversationMemory();
 
-      assert.equal(sim.levelKey, 'long_conversation_memory');
-      assert.equal(sim.strategy, 'rolling_summary_three_star');
-      assert.equal(sim.passedSla, true);
-      assert.equal(sim.isThreeStarRecord, true);
-      assert.equal(sim.costPerTaskUc, 40_289);
-      assert.equal(sim.costPerTaskCents, 0.0403);
-      assert.equal(
-        sim.costBreakdownUc.appServerUc + sim.costBreakdownUc.memoryUc + sim.costBreakdownUc.llmUc,
-        LEVEL26_SLA_TARGETS.threeStarBestCostUc
-      );
-      assert.equal(LEVEL26_COST_COMPONENTS_UC.appServerSmallUc, 289);
-      assert.equal(LEVEL26_COST_COMPONENTS_UC.conversationMemoryRollingUc, 0);
-      assert.equal(LEVEL26_COST_COMPONENTS_UC.openaiSmallRollingUc, 40_000);
-      assert.ok(sim.answeredPct >= LEVEL26_SLA_TARGETS.minAnsweredPct);
-      assert.ok(sim.accuracyPct >= LEVEL26_SLA_TARGETS.minAccuracyPct);
-      assert.ok(sim.costPerTaskUc <= LEVEL26_SLA_TARGETS.maxCostPerTaskUc);
+      expect(sim.levelKey).toBe('long_conversation_memory');
+      expect(sim.strategy).toBe('rolling_summary_three_star');
+      expect(sim.passedSla).toBe(true);
+      expect(sim.isThreeStarRecord).toBe(true);
+      expect(sim.costPerTaskUc).toBe(40_289);
+      expect(sim.costPerTaskCents).toBe(0.0403);
+      expect(sim.costBreakdownUc.appServerUc + sim.costBreakdownUc.memoryUc + sim.costBreakdownUc.llmUc).toBe(LEVEL26_SLA_TARGETS.threeStarBestCostUc);
+      expect(LEVEL26_COST_COMPONENTS_UC.appServerSmallUc).toBe(289);
+      expect(LEVEL26_COST_COMPONENTS_UC.conversationMemoryRollingUc).toBe(0);
+      expect(LEVEL26_COST_COMPONENTS_UC.openaiSmallRollingUc).toBe(40_000);
+      expect(sim.answeredPct >= LEVEL26_SLA_TARGETS.minAnsweredPct).toBeTruthy();
+      expect(sim.accuracyPct >= LEVEL26_SLA_TARGETS.minAccuracyPct).toBeTruthy();
+      expect(sim.costPerTaskUc <= LEVEL26_SLA_TARGETS.maxCostPerTaskUc).toBeTruthy();
 
       // Verify all 4 failing topologies fail for their exact GonnaCrash reasons
       const fullHist = sim.comparisons.full_history_naive;
-      assert.equal(fullHist.passedSla, false);
-      assert.equal(fullHist.passedCostSla, false);
-      assert.ok(fullHist.reasonCodes.includes('history_resent'));
-      assert.ok(fullHist.costPerTaskUc > LEVEL26_SLA_TARGETS.maxCostPerTaskUc);
+      expect(fullHist.passedSla).toBe(false);
+      expect(fullHist.passedCostSla).toBe(false);
+      expect(fullHist.reasonCodes.includes('history_resent')).toBeTruthy();
+      expect(fullHist.costPerTaskUc > LEVEL26_SLA_TARGETS.maxCostPerTaskUc).toBeTruthy();
 
       const lastTurnTrap = sim.comparisons.last_turn_only_trap;
-      assert.equal(lastTurnTrap.passedSla, false);
-      assert.equal(lastTurnTrap.passedAccuracySla, false);
-      assert.ok(lastTurnTrap.reasonCodes.includes('memory_dropped'));
-      assert.ok(lastTurnTrap.accuracyPct < LEVEL26_SLA_TARGETS.minAccuracyPct);
+      expect(lastTurnTrap.passedSla).toBe(false);
+      expect(lastTurnTrap.passedAccuracySla).toBe(false);
+      expect(lastTurnTrap.reasonCodes.includes('memory_dropped')).toBeTruthy();
+      expect(lastTurnTrap.accuracyPct < LEVEL26_SLA_TARGETS.minAccuracyPct).toBeTruthy();
 
       const chainedTrap = sim.comparisons.context_builder_before_memory_trap;
-      assert.equal(chainedTrap.passedSla, false);
-      assert.equal(chainedTrap.passedAccuracySla, false);
-      assert.ok(chainedTrap.reasonCodes.includes('memory_dropped'));
-      assert.ok(chainedTrap.reasonCodes.includes('upstream_context_truncated'));
+      expect(chainedTrap.passedSla).toBe(false);
+      expect(chainedTrap.passedAccuracySla).toBe(false);
+      expect(chainedTrap.reasonCodes.includes('memory_dropped')).toBeTruthy();
+      expect(chainedTrap.reasonCodes.includes('upstream_context_truncated')).toBeTruthy();
 
       const midModel = sim.comparisons.rolling_summary_mid_model;
-      assert.equal(midModel.passedSla, false);
-      assert.equal(midModel.passedCostSla, false);
-      assert.ok(midModel.reasonCodes.includes('budget_exceeded'));
-      assert.ok(midModel.costPerTaskUc > LEVEL26_SLA_TARGETS.maxCostPerTaskUc);
+      expect(midModel.passedSla).toBe(false);
+      expect(midModel.passedCostSla).toBe(false);
+      expect(midModel.reasonCodes.includes('budget_exceeded')).toBeTruthy();
+      expect(midModel.costPerTaskUc > LEVEL26_SLA_TARGETS.maxCostPerTaskUc).toBeTruthy();
 
       // Live probes validate real engine behavior
-      assert.equal(sim.probes.backReferenceDetected, true);
-      assert.equal(sim.probes.orderAnchorRetainedInRollingSummary, true);
-      assert.equal(sim.probes.budgetSupersededCorrectly, true);
-      assert.equal(sim.probes.lastTurnOnlyDroppedAnchor, true);
-      assert.equal(sim.probes.contextBuilderBeforeMemoryDroppedAnchor, true);
-      assert.equal(sim.probes.perChatIsolationPreserved, true);
-      assert.ok(sim.probes.tokenSavingsPct > 35);
+      expect(sim.probes.backReferenceDetected).toBe(true);
+      expect(sim.probes.orderAnchorRetainedInRollingSummary).toBe(true);
+      expect(sim.probes.budgetSupersededCorrectly).toBe(true);
+      expect(sim.probes.lastTurnOnlyDroppedAnchor).toBe(true);
+      expect(sim.probes.contextBuilderBeforeMemoryDroppedAnchor).toBe(true);
+      expect(sim.probes.perChatIsolationPreserved).toBe(true);
+      expect(sim.probes.tokenSavingsPct > 35).toBeTruthy();
     });
 
     it('re-exports Level 26 symbols cleanly from @kido/ai-stream root without collisions', () => {
-      assert.equal(typeof rootPackage.RollingSummaryMemory, 'function');
-      assert.equal(typeof rootPackage.createRollingSummaryMemory, 'function');
-      assert.equal(typeof rootPackage.extractConversationFacts, 'function');
-      assert.equal(typeof rootPackage.mergeMemoryFacts, 'function');
-      assert.equal(typeof rootPackage.formatPinnedFactsBlock, 'function');
-      assert.equal(typeof rootPackage.hasBackReference, 'function');
-      assert.equal(typeof rootPackage.buildLastTurnOnlyPrompt, 'function');
-      assert.equal(typeof rootPackage.simulateLevel26LongConversationMemory, 'function');
+      expect(typeof rootPackage.RollingSummaryMemory).toBe('function');
+      expect(typeof rootPackage.createRollingSummaryMemory).toBe('function');
+      expect(typeof rootPackage.extractConversationFacts).toBe('function');
+      expect(typeof rootPackage.mergeMemoryFacts).toBe('function');
+      expect(typeof rootPackage.formatPinnedFactsBlock).toBe('function');
+      expect(typeof rootPackage.hasBackReference).toBe('function');
+      expect(typeof rootPackage.buildLastTurnOnlyPrompt).toBe('function');
+      expect(typeof rootPackage.simulateLevel26LongConversationMemory).toBe('function');
       // Verify Level 25 voice-pipeline exports remain intact alongside Level 26
-      assert.equal(typeof rootPackage.simulateLevel25VoiceAssistantLatency, 'function');
+      expect(typeof rootPackage.simulateLevel25VoiceAssistantLatency).toBe('function');
     });
   });
 });

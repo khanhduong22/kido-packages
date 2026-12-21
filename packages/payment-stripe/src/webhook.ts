@@ -1,4 +1,4 @@
-import * as crypto from 'node:crypto';
+import { timingSafeEqual } from 'node:crypto';
 import type {
   IdempotencyStore,
   StripeEventType,
@@ -112,7 +112,7 @@ export function computeStripeSignature(
 ): string {
   const rawBody = typeof payload === 'string' ? payload : payload.toString('utf8');
   const signedPayload = `${timestamp}.${rawBody}`;
-  return crypto.createHmac('sha256', secret).update(signedPayload, 'utf8').digest('hex');
+  return new Bun.CryptoHasher('sha256', secret).update(signedPayload).digest('hex');
 }
 
 /**
@@ -158,7 +158,7 @@ export function verifyStripeWebhook<T = any>(
     const candidateBuffer = Buffer.from(candidateHex, 'hex');
     if (
       candidateBuffer.length === expectedBuffer.length &&
-      crypto.timingSafeEqual(expectedBuffer, candidateBuffer)
+      timingSafeEqual(expectedBuffer, candidateBuffer)
     ) {
       isValid = true;
       break;

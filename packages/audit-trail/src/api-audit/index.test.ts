@@ -1,7 +1,6 @@
-import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-import { describe, it } from 'node:test';
+import { describe, it, expect } from 'bun:test';
 import { Hono } from 'hono';
 import {
   ApiAuditService,
@@ -13,14 +12,14 @@ import {
 
 describe('1. Sanitizer Engine (sanitizePayload)', () => {
   it('should return null for null or undefined input', () => {
-    assert.equal(sanitizePayload(null), null);
-    assert.equal(sanitizePayload(undefined), null);
+    expect(sanitizePayload(null)).toBe(null);
+    expect(sanitizePayload(undefined)).toBe(null);
   });
 
   it('should pass through primitive types untouched', () => {
-    assert.equal(sanitizePayload('hello'), 'hello');
-    assert.equal(sanitizePayload(12345), 12345);
-    assert.equal(sanitizePayload(true), true);
+    expect(sanitizePayload('hello')).toBe('hello');
+    expect(sanitizePayload(12345)).toBe(12345);
+    expect(sanitizePayload(true)).toBe(true);
   });
 
   it('should redact sensitive keys (password, token, authorization, secret, etc.)', () => {
@@ -40,15 +39,15 @@ describe('1. Sanitizer Engine (sanitizePayload)', () => {
 
     const sanitized = sanitizePayload(raw);
 
-    assert.equal(sanitized.username, 'johndoe');
-    assert.equal(sanitized.password, '[REDACTED]');
-    assert.equal(sanitized.accessToken, '[REDACTED]');
-    assert.equal(sanitized.refreshToken, '[REDACTED]');
-    assert.equal(sanitized.authorization, '[REDACTED]');
-    assert.equal(sanitized.privateKey, '[REDACTED]');
-    assert.equal(sanitized.apiKey, '[REDACTED]');
-    assert.equal(sanitized.nested.secret, '[REDACTED]');
-    assert.equal(sanitized.nested.publicNote, 'visible');
+    expect(sanitized.username).toBe('johndoe');
+    expect(sanitized.password).toBe('[REDACTED]');
+    expect(sanitized.accessToken).toBe('[REDACTED]');
+    expect(sanitized.refreshToken).toBe('[REDACTED]');
+    expect(sanitized.authorization).toBe('[REDACTED]');
+    expect(sanitized.privateKey).toBe('[REDACTED]');
+    expect(sanitized.apiKey).toBe('[REDACTED]');
+    expect(sanitized.nested.secret).toBe('[REDACTED]');
+    expect(sanitized.nested.publicNote).toBe('visible');
   });
 
   it('should prevent circular reference crashes', () => {
@@ -56,8 +55,8 @@ describe('1. Sanitizer Engine (sanitizePayload)', () => {
     obj.self = obj;
 
     const sanitized = sanitizePayload(obj);
-    assert.equal(sanitized.name, 'circular-test');
-    assert.equal(sanitized.self, '[CIRCULAR_REFERENCE]');
+    expect(sanitized.name).toBe('circular-test');
+    expect(sanitized.self).toBe('[CIRCULAR_REFERENCE]');
   });
 
   it('should cap recursive depth at 5 ([NESTED_TOO_DEEP])', () => {
@@ -78,17 +77,17 @@ describe('1. Sanitizer Engine (sanitizePayload)', () => {
     };
 
     const sanitized = sanitizePayload(deepObj);
-    assert.equal(sanitized.l1.l2.l3.l4.l5.l6, '[NESTED_TOO_DEEP]');
+    expect(sanitized.l1.l2.l3.l4.l5.l6).toBe('[NESTED_TOO_DEEP]');
   });
 
   it('should slice large arrays to at most 20 elements', () => {
     const largeArray = Array.from({ length: 50 }, (_, i) => ({ index: i }));
     const sanitized = sanitizePayload(largeArray);
 
-    assert.equal(Array.isArray(sanitized), true);
-    assert.equal(sanitized.length, 20);
-    assert.equal(sanitized[0].index, 0);
-    assert.equal(sanitized[19].index, 19);
+    expect(Array.isArray(sanitized)).toBe(true);
+    expect(sanitized.length).toBe(20);
+    expect(sanitized[0].index).toBe(0);
+    expect(sanitized[19].index).toBe(19);
   });
 
   it('should clamp payloads exceeding 2KB with _truncated and preview', () => {
@@ -97,9 +96,9 @@ describe('1. Sanitizer Engine (sanitizePayload)', () => {
     };
 
     const sanitized = sanitizePayload(hugePayload, { maxBytes: 2048 });
-    assert.equal(sanitized._truncated, true);
-    assert.equal(typeof sanitized.preview, 'string');
-    assert.equal(sanitized.preview.endsWith('...'), true);
+    expect(sanitized._truncated).toBe(true);
+    expect(typeof sanitized.preview).toBe('string');
+    expect(sanitized.preview.endsWith('...')).toBe(true);
   });
 });
 
@@ -116,12 +115,12 @@ describe('2. ApiAuditService & Batching Engine', () => {
     });
 
     const res = await service.getAuditLogs();
-    assert.equal(res.total, 1);
-    assert.ok(res.logs[0].id);
-    assert.ok(res.logs[0].createdAt);
-    assert.equal(res.logs[0].method, 'GET');
-    assert.equal(res.logs[0].endpoint, '/api/v1/users');
-    assert.equal(res.logs[0].userId, 'user_123');
+    expect(res.total).toBe(1);
+    expect(res.logs[0].id).toBeTruthy();
+    expect(res.logs[0].createdAt).toBeTruthy();
+    expect(res.logs[0].method).toBe('GET');
+    expect(res.logs[0].endpoint).toBe('/api/v1/users');
+    expect(res.logs[0].userId).toBe('user_123');
 
     await service.destroy();
   });
@@ -155,22 +154,22 @@ describe('2. ApiAuditService & Batching Engine', () => {
 
     // Filter by userId
     const aliceLogs = await service.getAuditLogs({ userId: 'user_alice' });
-    assert.equal(aliceLogs.total, 1);
-    assert.equal(aliceLogs.logs[0].userId, 'user_alice');
+    expect(aliceLogs.total).toBe(1);
+    expect(aliceLogs.logs[0].userId).toBe('user_alice');
 
     // Filter by endpoint substring
     const orderLogs = await service.getAuditLogs({ endpoint: 'orders' });
-    assert.equal(orderLogs.total, 2);
+    expect(orderLogs.total).toBe(2);
 
     // Filter by method
     const postLogs = await service.getAuditLogs({ method: 'POST' });
-    assert.equal(postLogs.total, 1);
-    assert.equal(postLogs.logs[0].method, 'POST');
+    expect(postLogs.total).toBe(1);
+    expect(postLogs.logs[0].method).toBe('POST');
 
     // Filter by statusCode
     const notFoundLogs = await service.getAuditLogs({ statusCode: 404 });
-    assert.equal(notFoundLogs.total, 1);
-    assert.equal(notFoundLogs.logs[0].statusCode, 404);
+    expect(notFoundLogs.total).toBe(1);
+    expect(notFoundLogs.logs[0].statusCode).toBe(404);
 
     await service.destroy();
   });
@@ -188,14 +187,14 @@ describe('2. ApiAuditService & Batching Engine', () => {
     }
 
     const page1 = await service.getAuditLogs({ limit: 4, offset: 0 });
-    assert.equal(page1.total, 10);
-    assert.equal(page1.limit, 4);
-    assert.equal(page1.offset, 0);
-    assert.equal(page1.logs.length, 4);
+    expect(page1.total).toBe(10);
+    expect(page1.limit).toBe(4);
+    expect(page1.offset).toBe(0);
+    expect(page1.logs.length).toBe(4);
 
     const page2 = await service.getAuditLogs({ limit: 4, offset: 4 });
-    assert.equal(page2.total, 10);
-    assert.equal(page2.logs.length, 4);
+    expect(page2.total).toBe(10);
+    expect(page2.logs.length).toBe(4);
 
     await service.destroy();
   });
@@ -226,8 +225,8 @@ describe('2. ApiAuditService & Batching Engine', () => {
     // Wait a tick for microtask
     await new Promise((resolve) => setTimeout(resolve, 50));
 
-    assert.ok(flushedBatches.length >= 1);
-    assert.equal(flushedBatches[0].length, 5);
+    expect(flushedBatches.length >= 1).toBeTruthy();
+    expect(flushedBatches[0].length).toBe(5);
 
     await service.destroy();
   });
@@ -262,14 +261,14 @@ describe('2. ApiAuditService & Batching Engine', () => {
 
     // First flush fails
     const count1 = await service.flushLogs();
-    assert.equal(count1, 0);
-    assert.ok(errorCaught);
-    assert.equal(service.getQueueLength(), 1);
+    expect(count1).toBe(0);
+    expect(errorCaught).toBeTruthy();
+    expect(service.getQueueLength()).toBe(1);
 
     // Second flush succeeds
     const count2 = await service.flushLogs();
-    assert.equal(count2, 1);
-    assert.equal(service.getQueueLength(), 0);
+    expect(count2).toBe(1);
+    expect(service.getQueueLength()).toBe(0);
 
     await service.destroy();
   });
@@ -296,14 +295,14 @@ describe('2. ApiAuditService & Batching Engine', () => {
 
     await service.flushLogs();
 
-    assert.equal(fs.existsSync(testFilePath), true);
+    expect(fs.existsSync(testFilePath)).toBe(true);
     const queryRes = await fileAdapter.query({ userId: 'admin_user' });
-    assert.equal(queryRes.total, 1);
-    assert.equal(queryRes.logs[0].endpoint, '/api/settings');
+    expect(queryRes.total).toBe(1);
+    expect(queryRes.logs[0].endpoint).toBe('/api/settings');
 
     await fileAdapter.clear();
     const afterClear = await fileAdapter.query({});
-    assert.equal(afterClear.total, 0);
+    expect(afterClear.total).toBe(0);
 
     // Cleanup
     if (fs.existsSync(testFilePath)) {
@@ -340,19 +339,19 @@ describe('3. Hono Middleware & Sub-Router Integration', () => {
       }),
     });
 
-    assert.equal(res.status, 201);
+    expect(res.status).toBe(201);
 
     const logs = await service.getAuditLogs();
-    assert.equal(logs.total, 1);
+    expect(logs.total).toBe(1);
     const log = logs.logs[0];
-    assert.equal(log.endpoint, '/api/login');
-    assert.equal(log.method, 'POST');
-    assert.equal(log.statusCode, 201);
-    assert.equal(log.userId, 'user_99');
-    assert.ok(log.durationMs >= 0);
-    assert.equal(log.payload.username, 'alice');
-    assert.equal(log.payload.password, '[REDACTED]');
-    assert.equal(log.errorMessage, null);
+    expect(log.endpoint).toBe('/api/login');
+    expect(log.method).toBe('POST');
+    expect(log.statusCode).toBe(201);
+    expect(log.userId).toBe('user_99');
+    expect(log.durationMs >= 0).toBeTruthy();
+    expect(log.payload.username).toBe('alice');
+    expect(log.payload.password).toBe('[REDACTED]');
+    expect(log.errorMessage).toBe(null);
 
     await service.destroy();
   });
@@ -378,13 +377,13 @@ describe('3. Hono Middleware & Sub-Router Integration', () => {
       method: 'GET',
     });
 
-    assert.equal(res.status, 503);
+    expect(res.status).toBe(503);
 
     const logs = await service.getAuditLogs();
-    assert.equal(logs.total, 1);
+    expect(logs.total).toBe(1);
     const log = logs.logs[0];
-    assert.equal(log.statusCode, 503);
-    assert.equal(log.errorMessage, 'Database connection timeout');
+    expect(log.statusCode).toBe(503);
+    expect(log.errorMessage).toBe('Database connection timeout');
 
     await service.destroy();
   });
@@ -402,7 +401,7 @@ describe('3. Hono Middleware & Sub-Router Integration', () => {
     await app.request('/api/health');
 
     const logs = await service.getAuditLogs();
-    assert.equal(logs.total, 0);
+    expect(logs.total).toBe(0);
 
     await service.destroy();
   });
@@ -422,25 +421,25 @@ describe('3. Hono Middleware & Sub-Router Integration', () => {
 
     // Query audit router
     const listRes = await app.request('/audit');
-    assert.equal(listRes.status, 200);
+    expect(listRes.status).toBe(200);
     const listData = await listRes.json();
-    assert.equal(listData.total, 2);
+    expect(listData.total).toBe(2);
 
     // Query stats
     const statsRes = await app.request('/audit/stats');
-    assert.equal(statsRes.status, 200);
+    expect(statsRes.status).toBe(200);
     const statsData = await statsRes.json();
-    assert.equal(statsData.inMemoryCount, 2);
-    assert.equal(statsData.healthy, true);
+    expect(statsData.inMemoryCount).toBe(2);
+    expect(statsData.healthy).toBe(true);
 
     // Clear logs
     const clearRes = await app.request('/audit/clear', { method: 'DELETE' });
-    assert.equal(clearRes.status, 200);
+    expect(clearRes.status).toBe(200);
 
     // Verify empty
     const afterClearRes = await app.request('/audit');
     const afterClearData = await afterClearRes.json();
-    assert.equal(afterClearData.total, 0);
+    expect(afterClearData.total).toBe(0);
 
     await service.destroy();
   });

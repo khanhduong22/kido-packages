@@ -1,4 +1,3 @@
-import { createHash } from 'node:crypto';
 import { SnapshotIntegrityResult, TenantSnapshotPayload } from './types';
 
 // ============================================================================
@@ -46,7 +45,7 @@ export function canonicalizeJson(data: unknown): string {
  */
 export function computeSnapshotChecksum(data: unknown): string {
   const canonical = canonicalizeJson(data);
-  return createHash('sha256').update(canonical, 'utf8').digest('hex');
+  return new Bun.CryptoHasher('sha256').update(canonical).digest('hex');
 }
 
 /**

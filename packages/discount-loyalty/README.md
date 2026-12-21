@@ -240,6 +240,6 @@ pnpm add @kido/discount-loyalty
 ## 🧪 Kiểm Thử
 
 ```bash
-pnpm test
+bun test
 ```
-Toàn bộ test cases được viết trên chuẩn native `node:test` và `node:assert/strict`, không phụ thuộc testing framework cồng kềnh.
+Toàn bộ test cases được viết trên chuẩn native `bun:test`, không phụ thuộc testing framework cồng kềnh.

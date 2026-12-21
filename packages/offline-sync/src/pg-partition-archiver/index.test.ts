@@ -7,8 +7,7 @@
  * 3. TimescaleDB Hypertable & Storage Policy Builder
  */
 
-import assert from 'node:assert/strict';
-import { describe, it } from 'node:test';
+import { describe, it, expect } from 'bun:test';
 import {
   ColdTierPartitionArchiver,
   assertValidPgIdentifier,
@@ -34,21 +33,18 @@ describe('@kido/offline-sync — pg-partition-archiver', () => {
 
       const bounds = buildPartitionPruningBounds(startMs, endMs, 60_000);
 
-      assert.equal(bounds.startTimestampMs, startMs - 60_000);
-      assert.equal(bounds.endTimestampMs, endMs + 60_000);
-      assert.equal(bounds.minCreatedIso, new Date(startMs - 60_000).toISOString());
-      assert.equal(bounds.maxCreatedIso, new Date(endMs + 60_000).toISOString());
+      expect(bounds.startTimestampMs).toBe(startMs - 60_000);
+      expect(bounds.endTimestampMs).toBe(endMs + 60_000);
+      expect(bounds.minCreatedIso).toBe(new Date(startMs - 60_000).toISOString());
+      expect(bounds.maxCreatedIso).toBe(new Date(endMs + 60_000).toISOString());
     });
 
     it('buildPartitionPruningBounds: defaults end timestamp and handles zero floor', () => {
       const bounds = buildPartitionPruningBounds(10_000, 20_000, 30_000);
-      assert.equal(bounds.startTimestampMs, 0); // Math.max(0, 10000 - 30000)
-      assert.equal(bounds.minCreatedIso, '1970-01-01T00:00:00.000Z');
+      expect(bounds.startTimestampMs).toBe(0); // Math.max(0, 10000 - 30000)
+      expect(bounds.minCreatedIso).toBe('1970-01-01T00:00:00.000Z');
 
-      assert.throws(
-        () => buildPartitionPruningBounds(5000, 1000),
-        /endTimestampMs cannot be earlier than startTimestampMs/,
-      );
+      expect(() => buildPartitionPruningBounds(5000, 1000)).toThrow(/endTimestampMs cannot be earlier than startTimestampMs/);
     });
 
     it('resolveColdFallbackCutoffIso: computes deterministic cutoff date', () => {
@@ -56,12 +52,9 @@ describe('@kido/offline-sync — pg-partition-archiver', () => {
       const cutoff = resolveColdFallbackCutoffIso(90, nowMs);
 
       const expectedDate = new Date(nowMs - 90 * 86_400_000).toISOString();
-      assert.equal(cutoff, expectedDate);
+      expect(cutoff).toBe(expectedDate);
 
-      assert.throws(
-        () => resolveColdFallbackCutoffIso(0),
-        /coldFallbackDays must be a positive number/,
-      );
+      expect(() => resolveColdFallbackCutoffIso(0)).toThrow(/coldFallbackDays must be a positive number/);
     });
 
     it('planMonthlyPartitions: generates deterministic monthly partition specs', () => {
@@ -74,18 +67,15 @@ describe('@kido/offline-sync — pg-partition-archiver', () => {
         premakeMonths: 1,
       });
 
-      assert.equal(specs.length, 3);
-      assert.equal(specs[0].partitionName, 'activity_log_2026_09');
-      assert.equal(specs[1].partitionName, 'activity_log_2026_10');
-      assert.equal(specs[2].partitionName, 'activity_log_2026_11');
+      expect(specs.length).toBe(3);
+      expect(specs[0].partitionName).toBe('activity_log_2026_09');
+      expect(specs[1].partitionName).toBe('activity_log_2026_10');
+      expect(specs[2].partitionName).toBe('activity_log_2026_11');
 
-      assert.equal(specs[1].rangeStartIso, '2026-10-01T00:00:00.000Z');
-      assert.equal(specs[1].rangeEndIso, '2026-11-01T00:00:00.000Z');
-      assert.equal(specs[1].qualifiedPartitionName, 'analytics.activity_log_2026_10');
-      assert.match(
-        specs[1].createSql,
-        /CREATE TABLE IF NOT EXISTS analytics\.activity_log_2026_10 PARTITION OF analytics\.activity_log FOR VALUES FROM \('2026-10-01T00:00:00\.000Z'\) TO \('2026-11-01T00:00:00\.000Z'\);/,
-      );
+      expect(specs[1].rangeStartIso).toBe('2026-10-01T00:00:00.000Z');
+      expect(specs[1].rangeEndIso).toBe('2026-11-01T00:00:00.000Z');
+      expect(specs[1].qualifiedPartitionName).toBe('analytics.activity_log_2026_10');
+      expect(specs[1].createSql).toMatch(/CREATE TABLE IF NOT EXISTS analytics\.activity_log_2026_10 PARTITION OF analytics\.activity_log FOR VALUES FROM \('2026-10-01T00:00:00\.000Z'\) TO \('2026-11-01T00:00:00\.000Z'\);/);
     });
 
     it('planWeeklyPartitions: generates deterministic UTC 7-day specs with ISO week number', () => {
@@ -98,12 +88,12 @@ describe('@kido/offline-sync — pg-partition-archiver', () => {
         premakeWeeks: 0,
       });
 
-      assert.equal(specs.length, 1);
-      assert.equal(specs[0].partitionName, 'activity_log_2026_w44');
-      assert.equal(specs[0].qualifiedPartitionName, 'public.activity_log_2026_w44');
-      assert.equal(specs[0].rangeStartIso, '2026-10-26T00:00:00.000Z'); // Monday
-      assert.equal(specs[0].rangeEndIso, '2026-11-02T00:00:00.000Z'); // Next Monday
-      assert.match(specs[0].createSql, /PARTITION OF public\.activity_log/);
+      expect(specs.length).toBe(1);
+      expect(specs[0].partitionName).toBe('activity_log_2026_w44');
+      expect(specs[0].qualifiedPartitionName).toBe('public.activity_log_2026_w44');
+      expect(specs[0].rangeStartIso).toBe('2026-10-26T00:00:00.000Z'); // Monday
+      expect(specs[0].rangeEndIso).toBe('2026-11-02T00:00:00.000Z'); // Next Monday
+      expect(specs[0].createSql).toMatch(/PARTITION OF public\.activity_log/);
     });
 
     it('buildDeclarativePartParentSql: builds parent table DDL and optional default partition', () => {
@@ -115,28 +105,22 @@ describe('@kido/offline-sync — pg-partition-archiver', () => {
         createDefaultPartition: true,
       });
 
-      assert.match(ddl, /CREATE TABLE IF NOT EXISTS security\.audit_events/);
-      assert.match(ddl, /PARTITION BY RANGE \(recorded_at\);/);
-      assert.match(
-        ddl,
-        /CREATE TABLE IF NOT EXISTS security\.audit_events_default PARTITION OF security\.audit_events DEFAULT;/,
-      );
+      expect(ddl).toMatch(/CREATE TABLE IF NOT EXISTS security\.audit_events/);
+      expect(ddl).toMatch(/PARTITION BY RANGE \(recorded_at\);/);
+      expect(ddl).toMatch(/CREATE TABLE IF NOT EXISTS security\.audit_events_default PARTITION OF security\.audit_events DEFAULT;/);
 
       const statements = buildDeclarativePartParentStatements({
         tableName: 'events',
         columnsSql: 'id text, created_at timestamptz',
         createDefaultPartition: false,
       });
-      assert.equal(statements.length, 1);
+      expect(statements.length).toBe(1);
     });
 
     it('assertValidPgIdentifier: prevents SQL injection in identifiers', () => {
-      assert.throws(
-        () => assertValidPgIdentifier('evil; DROP TABLE users;--'),
-        /Invalid PostgreSQL identifier/,
-      );
-      assert.throws(() => assertValidPgIdentifier(''), /non-empty string/);
-      assert.equal(assertValidPgIdentifier('valid_table_name_1'), 'valid_table_name_1');
+      expect(() => assertValidPgIdentifier('evil; DROP TABLE users;--')).toThrow(/Invalid PostgreSQL identifier/);
+      expect(() => assertValidPgIdentifier('')).toThrow(/non-empty string/);
+      expect(assertValidPgIdentifier('valid_table_name_1')).toBe('valid_table_name_1');
     });
   });
 
@@ -146,18 +130,12 @@ describe('@kido/offline-sync — pg-partition-archiver', () => {
         schema: 'ecommerce',
         concurrently: true,
       });
-      assert.equal(
-        concurrentSql,
-        'ALTER TABLE ecommerce.orders DETACH PARTITION ecommerce.orders_2026_09 CONCURRENTLY;',
-      );
+      expect(concurrentSql).toBe('ALTER TABLE ecommerce.orders DETACH PARTITION ecommerce.orders_2026_09 CONCURRENTLY;');
 
       const standardSql = buildDetachPartitionSql('orders', 'orders_2026_09', {
         concurrently: false,
       });
-      assert.equal(
-        standardSql,
-        'ALTER TABLE public.orders DETACH PARTITION public.orders_2026_09;',
-      );
+      expect(standardSql).toBe('ALTER TABLE public.orders DETACH PARTITION public.orders_2026_09;');
     });
 
     it('compressRowsToNdjsonGzip & decompress: verifies round-trip row parity and checksum', () => {
@@ -174,28 +152,22 @@ describe('@kido/offline-sync — pg-partition-archiver', () => {
         keyPrefix: 'cold-storage',
       });
 
-      assert.equal(manifest.rowCount, 2);
-      assert.equal(manifest.tableName, 'transactions');
-      assert.equal(manifest.partitionName, 'transactions_2026_08');
-      assert.equal(
-        manifest.objectKey,
-        'cold-storage/transactions/transactions_2026_08.ndjson.gz',
-      );
-      assert.ok(manifest.compressedBytes > 0);
-      assert.ok(manifest.sha256Checksum.length === 64);
+      expect(manifest.rowCount).toBe(2);
+      expect(manifest.tableName).toBe('transactions');
+      expect(manifest.partitionName).toBe('transactions_2026_08');
+      expect(manifest.objectKey).toBe('cold-storage/transactions/transactions_2026_08.ndjson.gz');
+      expect(manifest.compressedBytes > 0).toBeTruthy();
+      expect(manifest.sha256Checksum.length === 64).toBeTruthy();
 
       // Decompress and verify
       const restored = decompressNdjsonGzipToRows<typeof sampleRows[0]>(
         buffer,
         manifest.sha256Checksum,
       );
-      assert.deepEqual(restored, sampleRows);
+      expect(restored).toEqual(sampleRows);
 
       // Checksum mismatch detection
-      assert.throws(
-        () => decompressNdjsonGzipToRows(buffer, '0000000000000000000000000000000000000000000000000000000000000000'),
-        /SHA-256 checksum mismatch/,
-      );
+      expect(() => decompressNdjsonGzipToRows(buffer, '0000000000000000000000000000000000000000000000000000000000000000')).toThrow(/SHA-256 checksum mismatch/);
     });
 
     it('ColdTierPartitionArchiver: end-to-end archiver workflow with safe drop', async () => {
@@ -243,23 +215,17 @@ describe('@kido/offline-sync — pg-partition-archiver', () => {
         dropAfterVerify: true,
       });
 
-      assert.equal(result.detached, true);
-      assert.equal(result.dropped, true);
-      assert.equal(result.manifest.rowCount, 2);
+      expect(result.detached).toBe(true);
+      expect(result.dropped).toBe(true);
+      expect(result.manifest.rowCount).toBe(2);
 
       // Verify SQL execution order
-      assert.equal(
-        executedSql[0],
-        'ALTER TABLE public.activity_log DETACH PARTITION public.activity_log_2026_07 CONCURRENTLY;',
-      );
-      assert.equal(
-        executedSql[1],
-        'DROP TABLE IF EXISTS public.activity_log_2026_07;',
-      );
+      expect(executedSql[0]).toBe('ALTER TABLE public.activity_log DETACH PARTITION public.activity_log_2026_07 CONCURRENTLY;');
+      expect(executedSql[1]).toBe('DROP TABLE IF EXISTS public.activity_log_2026_07;');
 
       // Verify upload occurred
-      assert.ok(uploadedObjects[result.manifest.objectKey]);
-      assert.ok(uploadedObjects[`${result.manifest.objectKey}.manifest.json`]);
+      expect(uploadedObjects[result.manifest.objectKey]).toBeTruthy();
+      expect(uploadedObjects[`${result.manifest.objectKey}.manifest.json`]).toBeTruthy();
     });
 
     it('ColdTierPartitionArchiver: strict safety invariant prevents DROP TABLE on checksum mismatch', async () => {
@@ -290,8 +256,7 @@ describe('@kido/offline-sync — pg-partition-archiver', () => {
         storageAdapter: faultyStorageAdapter,
       });
 
-      await assert.rejects(
-        () =>
+      await expect((() =>
           archiver.archivePartition({
             parentTable: 'activity_log',
             partitionName: 'activity_log_2026_07',
@@ -299,13 +264,11 @@ describe('@kido/offline-sync — pg-partition-archiver', () => {
             rangeStartIso: '2026-07-01T00:00:00.000Z',
             rangeEndIso: '2026-08-01T00:00:00.000Z',
             dropAfterVerify: true,
-          }),
-        /Cold archive verification failed.*Detached partition was NOT dropped/,
-      );
+          }))()).rejects.toThrow(/Cold archive verification failed.*Detached partition was NOT dropped/);
 
       // CRITICAL ASSERTION: executedSql MUST NOT contain DROP TABLE
       const dropAttempt = executedSql.find((sql) => sql.includes('DROP TABLE'));
-      assert.equal(dropAttempt, undefined, 'DROP TABLE must never be executed on verification failure');
+      expect(dropAttempt, 'DROP TABLE must never be executed on verification failure').toBe(undefined);
     });
   });
 
@@ -322,26 +285,11 @@ describe('@kido/offline-sync — pg-partition-archiver', () => {
         retainAfter: '90 days',
       });
 
-      assert.match(
-        sql,
-        /SELECT create_hypertable\('iot\.device_telemetry', 'recorded_at', chunk_time_interval => INTERVAL '7 days', if_not_exists => TRUE\);/,
-      );
-      assert.match(
-        sql,
-        /SELECT set_chunk_time_interval\('iot\.device_telemetry', INTERVAL '7 days'\);/,
-      );
-      assert.match(
-        sql,
-        /ALTER TABLE iot\.device_telemetry SET \(timescaledb\.compress, timescaledb\.compress_segmentby = 'tenant_id, device_type', timescaledb\.compress_orderby = 'recorded_at DESC'\);/,
-      );
-      assert.match(
-        sql,
-        /SELECT add_compression_policy\('iot\.device_telemetry', INTERVAL '14 days', if_not_exists => TRUE\);/,
-      );
-      assert.match(
-        sql,
-        /SELECT add_retention_policy\('iot\.device_telemetry', INTERVAL '90 days', if_not_exists => TRUE\);/,
-      );
+      expect(sql).toMatch(/SELECT create_hypertable\('iot\.device_telemetry', 'recorded_at', chunk_time_interval => INTERVAL '7 days', if_not_exists => TRUE\);/);
+      expect(sql).toMatch(/SELECT set_chunk_time_interval\('iot\.device_telemetry', INTERVAL '7 days'\);/);
+      expect(sql).toMatch(/ALTER TABLE iot\.device_telemetry SET \(timescaledb\.compress, timescaledb\.compress_segmentby = 'tenant_id, device_type', timescaledb\.compress_orderby = 'recorded_at DESC'\);/);
+      expect(sql).toMatch(/SELECT add_compression_policy\('iot\.device_telemetry', INTERVAL '14 days', if_not_exists => TRUE\);/);
+      expect(sql).toMatch(/SELECT add_retention_policy\('iot\.device_telemetry', INTERVAL '90 days', if_not_exists => TRUE\);/);
 
       const statements = buildTimescaleHypertablePolicyStatements({
         tableName: 'price_ticks',
@@ -349,22 +297,16 @@ describe('@kido/offline-sync — pg-partition-archiver', () => {
         spacePartitions: 4,
         compressAfter: '7 days',
       });
-      assert.equal(statements.length, 5);
-      assert.equal(
-        statements[2],
-        "SELECT add_dimension('public.price_ticks', by_hash('symbol', 4), if_not_exists => TRUE);",
-      );
+      expect(statements.length).toBe(5);
+      expect(statements[2]).toBe("SELECT add_dimension('public.price_ticks', by_hash('symbol', 4), if_not_exists => TRUE);");
     });
 
     it('buildTimescaleHypertablePolicySql: rejects invalid interval strings to prevent SQL injection', () => {
-      assert.throws(
-        () =>
+      expect(() =>
           buildTimescaleHypertablePolicySql({
             tableName: 'logs',
             chunkInterval: "7 days'; DROP TABLE logs; --",
-          }),
-        /Invalid PostgreSQL chunkInterval/,
-      );
+          })).toThrow(/Invalid PostgreSQL chunkInterval/);
     });
   });
 });

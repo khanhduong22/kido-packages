@@ -42,6 +42,12 @@ const totalDomainOps = new Counter('total_domain_operations');
 
 const BASE_URL = __ENV.TARGET_URL || 'http://127.0.0.1:4040';
 
+function recordOutcome(ok) {
+  successRate.add(ok ? 1 : 0);
+  failedRate.add(ok ? 0 : 1);
+  totalDomainOps.add(1);
+}
+
 export const options = {
   scenarios: {
     full_suite_multidomain: {
@@ -92,12 +98,7 @@ export default function () {
       'infra counter 200': (r) => r.status === 200,
       'infra counter slot present': (r) => JSON.parse(r.body).slotId !== undefined,
     });
-    if (okCounter) {
-      successRate.add(1);
-    } else {
-      failedRate.add(1);
-    }
-    totalDomainOps.add(1);
+    recordOutcome(okCounter);
 
     const resCache = http.get(
       `${BASE_URL}/tier2/singleflight-cache`,
@@ -108,12 +109,7 @@ export default function () {
       'infra cache 200': (r) => r.status === 200,
       'infra singleflight collapsed': (r) => JSON.parse(r.body).mode === 'tier2-singleflight',
     });
-    if (okCache) {
-      successRate.add(1);
-    } else {
-      failedRate.add(1);
-    }
-    totalDomainOps.add(1);
+    recordOutcome(okCache);
 
   } else if (domainSelector === 1) {
     // -------------------------------------------------------------------------
@@ -129,8 +125,7 @@ export default function () {
       'security spam 200': (r) => r.status === 200,
       'security simhash present': (r) => JSON.parse(r.body).simhash !== undefined,
     });
-    if (okSpam) successRate.add(1); else failedRate.add(1);
-    totalDomainOps.add(1);
+    recordOutcome(okSpam);
 
     const resAudit = http.post(
       `${BASE_URL}/benchmark/security/audit-trail`,
@@ -142,8 +137,7 @@ export default function () {
       'security audit 200': (r) => r.status === 200,
       'security hash present': (r) => JSON.parse(r.body).hash !== undefined,
     });
-    if (okAudit) successRate.add(1); else failedRate.add(1);
-    totalDomainOps.add(1);
+    recordOutcome(okAudit);
 
     const resTenant = http.post(
       `${BASE_URL}/benchmark/security/tenant-guard`,
@@ -155,8 +149,7 @@ export default function () {
       'security tenant 200': (r) => r.status === 200,
       'security rls injected': (r) => JSON.parse(r.body).whereClause !== undefined,
     });
-    if (okTenant) successRate.add(1); else failedRate.add(1);
-    totalDomainOps.add(1);
+    recordOutcome(okTenant);
 
   } else if (domainSelector === 2) {
     // -------------------------------------------------------------------------
@@ -172,8 +165,7 @@ export default function () {
       'fintech ledger 200': (r) => r.status === 200,
       'fintech balance valid': (r) => JSON.parse(r.body).balance !== undefined,
     });
-    if (okLedger) successRate.add(1); else failedRate.add(1);
-    totalDomainOps.add(1);
+    recordOutcome(okLedger);
 
     const resVietqr = http.post(
       `${BASE_URL}/benchmark/fintech/payment-vietqr`,
@@ -185,8 +177,7 @@ export default function () {
       'fintech vietqr 200': (r) => r.status === 200,
       'fintech crc valid': (r) => JSON.parse(r.body).crc.length === 4,
     });
-    if (okVietqr) successRate.add(1); else failedRate.add(1);
-    totalDomainOps.add(1);
+    recordOutcome(okVietqr);
 
   } else if (domainSelector === 3) {
     // -------------------------------------------------------------------------
@@ -202,8 +193,7 @@ export default function () {
       'ecommerce discount 200': (r) => r.status === 200,
       'ecommerce finalTotal valid': (r) => JSON.parse(r.body).finalTotal > 0,
     });
-    if (okDiscount) successRate.add(1); else failedRate.add(1);
-    totalDomainOps.add(1);
+    recordOutcome(okDiscount);
 
     const resBundle = http.post(
       `${BASE_URL}/benchmark/ecommerce/bundle-pricing`,
@@ -215,8 +205,7 @@ export default function () {
       'ecommerce bundle 200': (r) => r.status === 200,
       'ecommerce savings valid': (r) => JSON.parse(r.body).savings > 0,
     });
-    if (okBundle) successRate.add(1); else failedRate.add(1);
-    totalDomainOps.add(1);
+    recordOutcome(okBundle);
 
   } else {
     // -------------------------------------------------------------------------
@@ -232,8 +221,7 @@ export default function () {
       'logistics bom 200': (r) => r.status === 200,
       'logistics route stops valid': (r) => JSON.parse(r.body).routeStopsCount > 0,
     });
-    if (okBom) successRate.add(1); else failedRate.add(1);
-    totalDomainOps.add(1);
+    recordOutcome(okBom);
 
     const resGeo = http.post(
       `${BASE_URL}/benchmark/logistics/geocoding-routing`,
@@ -245,8 +233,7 @@ export default function () {
       'logistics geo 200': (r) => r.status === 200,
       'logistics haversine km valid': (r) => JSON.parse(r.body).haversineKm > 0,
     });
-    if (okGeo) successRate.add(1); else failedRate.add(1);
-    totalDomainOps.add(1);
+    recordOutcome(okGeo);
   }
 
   sleep(0.01);

@@ -1,5 +1,3 @@
-import type { IncomingMessage, ServerResponse, Server } from 'node:http';
-import { createServer } from 'node:http';
 import type {
   AlertBridgeConfig,
   AlertBridgeResult,
@@ -62,13 +60,12 @@ function verifySecret(req: Request, expectedSecret?: string): boolean {
 
 export interface AlertBridgeHandler {
   handleRequest(req: Request): Promise<Response>;
-  handleNodeHttp(req: IncomingMessage, res: ServerResponse): Promise<void>;
-  startStandaloneServer(port?: number, host?: string): Server;
+  startStandaloneServer(port?: number, host?: string): ReturnType<typeof Bun.serve>;
 }
 
 /**
- * Creates a zero-dependency Alert Bridge handler compatible with Web Standard Request (Hono, Bun.serve, Next.js),
- * Node.js http (Express, Fastify), and standalone HTTP server.
+ * Creates a zero-dependency Alert Bridge handler compatible with Web Standard Request (Hono, Bun.serve, Next.js)
+ * and standalone Bun.serve HTTP server.
  */
 export function createAlertBridgeHandler(config: AlertBridgeConfig): AlertBridgeHandler {
   const handleRequest = async (req: Request): Promise<Response> => {
@@ -143,76 +140,37 @@ export function createAlertBridgeHandler(config: AlertBridgeConfig): AlertBridge
     }
   };
 
-  const handleNodeHttp = async (req: IncomingMessage, res: ServerResponse): Promise<void> => {
-    // Read request body from stream
-    const chunks: Buffer[] = [];
-    for await (const chunk of req) {
-      chunks.push(typeof chunk === 'string' ? Buffer.from(chunk) : chunk);
-    }
-    const bodyBuffer = Buffer.concat(chunks);
-
-    const protocol = req.headers['x-forwarded-proto'] || 'http';
-    const host = req.headers.host || 'localhost';
-    const fullUrl = `${protocol}://${host}${req.url || '/'}`;
-
-    const headers = new Headers();
-    for (const [key, value] of Object.entries(req.headers)) {
-      if (value) {
-        if (Array.isArray(value)) {
-          for (const v of value) headers.append(key, v);
-        } else {
-          headers.set(key, value);
+  const startStandaloneServer = (port = 3030, host = '0.0.0.0') => {
+    return Bun.serve({
+      port,
+      hostname: host,
+      fetch: async (req) => {
+        try {
+          return await handleRequest(req);
+        } catch (err) {
+          return new Response(
+            JSON.stringify({ error: 'Server Handler Failed', details: String(err) }),
+            { status: 500, headers: { 'Content-Type': 'application/json' } }
+          );
         }
-      }
-    }
-
-    const webReq = new Request(fullUrl, {
-      method: req.method || 'GET',
-      headers,
-      body: req.method !== 'GET' && req.method !== 'HEAD' ? bodyBuffer : undefined,
+      },
     });
-
-    const webRes = await handleRequest(webReq);
-
-    res.statusCode = webRes.status;
-    for (const [headerKey, headerVal] of webRes.headers.entries()) {
-      res.setHeader(headerKey, headerVal);
-    }
-
-    const resBody = await webRes.text();
-    res.end(resBody);
-  };
-
-  const startStandaloneServer = (port = 3030, host = '0.0.0.0'): Server => {
-    const server = createServer(async (req, res) => {
-      try {
-        await handleNodeHttp(req, res);
-      } catch (err) {
-        res.statusCode = 500;
-        res.setHeader('Content-Type', 'application/json');
-        res.end(JSON.stringify({ error: 'Server Handler Failed', details: String(err) }));
-      }
-    });
-
-    server.listen(port, host);
-    return server;
   };
 
   return {
     handleRequest,
-    handleNodeHttp,
     startStandaloneServer,
   };
 }
 
 /**
- * Starts a standalone HTTP webhook server for the Alert Bridge.
+ * Starts a standalone Bun.serve HTTP webhook server for the Alert Bridge.
  */
 export function startStandaloneServer(
   config: AlertBridgeConfig,
   port = 3030,
   host = '0.0.0.0'
-): Server {
+): ReturnType<typeof Bun.serve> {
   return createAlertBridgeHandler(config).startStandaloneServer(port, host);
 }
 

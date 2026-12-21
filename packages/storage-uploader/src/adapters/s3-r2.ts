@@ -1,4 +1,3 @@
-import * as crypto from 'crypto';
 import {
   ImageTransformOptions,
   PresignedPutUrlResult,
@@ -16,11 +15,11 @@ import { FileUploadInput, StorageAdapter } from './base';
 // ==========================================
 
 function sha256Hex(data: string | Buffer): string {
-  return crypto.createHash('sha256').update(data).digest('hex');
+  return new Bun.CryptoHasher('sha256').update(data).digest('hex');
 }
 
 function hmacSha256(key: string | Buffer, data: string): Buffer {
-  return crypto.createHmac('sha256', key).update(data).digest();
+  return Buffer.from(new Bun.CryptoHasher('sha256', key).update(data).digest());
 }
 
 function getSigningKey(
@@ -115,7 +114,7 @@ export function generatePresignedPutUrl(
   ].join('\n');
 
   const signingKey = getSigningKey(parsedConfig.secretAccessKey, dateStamp, region, service);
-  const signature = crypto.createHmac('sha256', signingKey).update(stringToSign).digest('hex');
+  const signature = new Bun.CryptoHasher('sha256', signingKey).update(stringToSign).digest('hex');
 
   const presignedUrl = `${endpointUrl.origin}${objectPath}?${canonicalQueryString}&X-Amz-Signature=${signature}`;
 

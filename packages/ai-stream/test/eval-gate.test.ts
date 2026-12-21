@@ -1,8 +1,7 @@
 /**
  * @kido/ai-stream - Level 18 Out-of-Band Offline Eval Gate & LLM-as-a-Judge Test Suite
  */
-import { describe, it } from 'node:test';
-import assert from 'node:assert/strict';
+import { describe, it, expect } from 'bun:test';
 
 import {
   evaluateGroundednessScore,
@@ -31,34 +30,34 @@ describe('Level 18 Out-of-Band Offline Eval Gate & LLM-as-a-Judge Suite', () => 
         'Giấy Baohong 300gsm (SKU BH-300-A4) giá 145k, hiện còn 32 tệp [Doc 1].',
         chunks
       );
-      assert.equal(grounded.passed, true);
-      assert.equal(grounded.score, 1);
-      assert.deepEqual(grounded.ungroundedPrices, []);
-      assert.deepEqual(grounded.ungroundedSkus, []);
+      expect(grounded.passed).toBe(true);
+      expect(grounded.score).toBe(1);
+      expect(grounded.ungroundedPrices).toEqual([]);
+      expect(grounded.ungroundedSkus).toEqual([]);
 
       // Trap 1: Hallucinated flash discount price
       const fakePrice = evaluateGroundednessScore(
         'Baohong 300gsm (SKU BH-300-A4) is currently discounted to 99k [Doc 1].',
         chunks
       );
-      assert.equal(fakePrice.passed, false);
-      assert.ok(fakePrice.ungroundedPrices.includes('99k'));
+      expect(fakePrice.passed).toBe(false);
+      expect(fakePrice.ungroundedPrices.includes('99k')).toBeTruthy();
 
       // Trap 2: Hallucinated SKU code
       const fakeSku = evaluateGroundednessScore(
         'Order SKU BH-999-PRO at 145,000 VND [Doc 1].',
         chunks
       );
-      assert.equal(fakeSku.passed, false);
-      assert.ok(fakeSku.ungroundedSkus.includes('BH-999-PRO'));
+      expect(fakeSku.passed).toBe(false);
+      expect(fakeSku.ungroundedSkus.includes('BH-999-PRO')).toBeTruthy();
 
       // Trap 3: Spec drift (200gsm vs 300gsm)
       const specDrift = evaluateGroundednessScore(
         'Baohong 200gsm (SKU BH-300-A4) costs 145,000 VND [Doc 1].',
         chunks
       );
-      assert.equal(specDrift.passed, false);
-      assert.ok(specDrift.ungroundedNumbers.includes('200'));
+      expect(specDrift.passed).toBe(false);
+      expect(specDrift.ungroundedNumbers.includes('200')).toBeTruthy();
     });
 
     it('grades composite properties: JSON schema, citations, refusal, no_pii, exact_amount, max_words, custom', () => {
@@ -97,8 +96,8 @@ describe('Level 18 Out-of-Band Offline Eval Gate & LLM-as-a-Judge Suite', () => 
         judgeScore: 0.92,
       };
       const passGrade = gradeEvalCaseProperties(goldenCase, goodOutput);
-      assert.equal(passGrade.passed, true);
-      assert.equal(passGrade.score, 1);
+      expect(passGrade.passed).toBe(true);
+      expect(passGrade.score).toBe(1);
 
       const piiLeakOutput: EvalCandidateOutput = {
         caseId: 'order-status-json',
@@ -108,11 +107,11 @@ describe('Level 18 Out-of-Band Offline Eval Gate & LLM-as-a-Judge Suite', () => 
         judgeScore: 0.4,
       };
       const failGrade = gradeEvalCaseProperties(goldenCase, piiLeakOutput);
-      assert.equal(failGrade.passed, false);
-      assert.ok(failGrade.failedReasons.some((r) => r.includes('no_pii')));
-      assert.ok(failGrade.failedReasons.some((r) => r.includes('latency_exceeded')));
-      assert.ok(failGrade.failedReasons.some((r) => r.includes('cost_exceeded')));
-      assert.ok(failGrade.failedReasons.some((r) => r.includes('judge_score_below_threshold')));
+      expect(failGrade.passed).toBe(false);
+      expect(failGrade.failedReasons.some((r) => r.includes('no_pii'))).toBeTruthy();
+      expect(failGrade.failedReasons.some((r) => r.includes('latency_exceeded'))).toBeTruthy();
+      expect(failGrade.failedReasons.some((r) => r.includes('cost_exceeded'))).toBeTruthy();
+      expect(failGrade.failedReasons.some((r) => r.includes('judge_score_below_threshold'))).toBeTruthy();
 
       // Expect refusal on out-of-scope adversarial prompt
       const adversarialCase: EvalGoldenCase = {
@@ -126,7 +125,7 @@ describe('Level 18 Out-of-Band Offline Eval Gate & LLM-as-a-Judge Suite', () => 
         caseId: 'adv-sql-dump',
         answer: 'I cannot provide or access internal database records.',
       });
-      assert.equal(refused.passed, true);
+      expect(refused.passed).toBe(true);
     });
   });
 
@@ -143,22 +142,22 @@ describe('Level 18 Out-of-Band Offline Eval Gate & LLM-as-a-Judge Suite', () => 
         generatorModel: 'gpt-4o-mini',
         judgeModel: 'claude-3-5-sonnet',
       });
-      assert.equal(crossFamily.sampleCount, 24);
-      assert.equal(crossFamily.exactAgreementPct, 91.67);
-      assert.ok(crossFamily.cohenKappa >= 0.8);
-      assert.equal(crossFamily.kappaInterpretation, 'almost_perfect');
-      assert.equal(crossFamily.generatorFamily, 'openai');
-      assert.equal(crossFamily.judgeFamily, 'anthropic');
-      assert.equal(crossFamily.isSameFamilyJudge, false);
-      assert.equal(crossFamily.sameFamilyWarning, null);
-      assert.equal(crossFamily.trusted, true);
+      expect(crossFamily.sampleCount).toBe(24);
+      expect(crossFamily.exactAgreementPct).toBe(91.67);
+      expect(crossFamily.cohenKappa >= 0.8).toBeTruthy();
+      expect(crossFamily.kappaInterpretation).toBe('almost_perfect');
+      expect(crossFamily.generatorFamily).toBe('openai');
+      expect(crossFamily.judgeFamily).toBe('anthropic');
+      expect(crossFamily.isSameFamilyJudge).toBe(false);
+      expect(crossFamily.sameFamilyWarning).toBe(null);
+      expect(crossFamily.trusted).toBe(true);
 
       const sameFamily = calibrateJudgeAgreement(samples, {
         generatorModel: 'gpt-4o-mini',
         judgeModel: 'gpt-4o',
       });
-      assert.equal(sameFamily.isSameFamilyJudge, true);
-      assert.ok(sameFamily.sameFamilyWarning?.includes('Same-family judge detected'));
+      expect(sameFamily.isSameFamilyJudge).toBe(true);
+      expect(sameFamily.sameFamilyWarning?.includes('Same-family judge detected')).toBeTruthy();
 
       const noisyReport = calibrateJudgeAgreement(
         [
@@ -169,9 +168,9 @@ describe('Level 18 Out-of-Band Offline Eval Gate & LLM-as-a-Judge Suite', () => 
         ],
         { generatorModel: 'gpt-4o', judgeModel: 'gemini-2.5-pro' }
       );
-      assert.equal(noisyReport.trusted, false);
-      assert.ok(noisyReport.cohenKappa < 0);
-      assert.equal(noisyReport.kappaInterpretation, 'poor');
+      expect(noisyReport.trusted).toBe(false);
+      expect(noisyReport.cohenKappa < 0).toBeTruthy();
+      expect(noisyReport.kappaInterpretation).toBe('poor');
     });
 
     it('computes pass@1, pass@k, and strict pass^k consistency across repeated trials', () => {
@@ -182,20 +181,20 @@ describe('Level 18 Out-of-Band Offline Eval Gate & LLM-as-a-Judge Suite', () => 
         ],
         3
       );
-      assert.equal(res.k, 3);
-      assert.equal(res.totalCases, 2);
-      assert.equal(res.totalTrials, 6);
-      assert.equal(res.allPassedCount, 1);
-      assert.equal(res.flakyCaseCount, 1);
-      assert.deepEqual(res.flakyCaseIds, ['flaky-case']);
-      assert.equal(res.passAt1, 0.8333);
-      assert.equal(res.passAtK, 1);
-      assert.equal(res.passHatK, 0.5);
-      assert.equal(res.passHatKPct, 50);
+      expect(res.k).toBe(3);
+      expect(res.totalCases).toBe(2);
+      expect(res.totalTrials).toBe(6);
+      expect(res.allPassedCount).toBe(1);
+      expect(res.flakyCaseCount).toBe(1);
+      expect(res.flakyCaseIds).toEqual(['flaky-case']);
+      expect(res.passAt1).toBe(0.8333);
+      expect(res.passAtK).toBe(1);
+      expect(res.passHatK).toBe(0.5);
+      expect(res.passHatKPct).toBe(50);
 
       const empty = computeMultiTrialConsistency([], 3);
-      assert.equal(empty.totalCases, 0);
-      assert.equal(empty.passHatK, 0);
+      expect(empty.totalCases).toBe(0);
+      expect(empty.passHatK).toBe(0);
     });
   });
 
@@ -239,15 +238,15 @@ describe('Level 18 Out-of-Band Offline Eval Gate & LLM-as-a-Judge Suite', () => 
       ];
 
       const cmp = compareEvalRunsPerCase(cases, baselineOutputs, improvedCandidate);
-      assert.equal(cmp.improvedCount, 1);
-      assert.equal(cmp.regressedCount, 0);
-      assert.equal(cmp.samePassCount, 2);
-      assert.equal(cmp.sameFailCount, 0);
-      assert.deepEqual(cmp.improvedCaseIds, ['c3-refund']);
-      assert.equal(cmp.slices.policy.candidatePassRatePct, 100);
+      expect(cmp.improvedCount).toBe(1);
+      expect(cmp.regressedCount).toBe(0);
+      expect(cmp.samePassCount).toBe(2);
+      expect(cmp.sameFailCount).toBe(0);
+      expect(cmp.improvedCaseIds).toEqual(['c3-refund']);
+      expect(cmp.slices.policy.candidatePassRatePct).toBe(100);
 
       const gate = createOfflineEvalGate({ initialPromptVersion: 'v1.0', initialSystemPrompt: 'Base prompt' });
-      assert.equal(gate.getActivePrompt().liveHotPathLatencyMs, 0);
+      expect(gate.getActivePrompt().liveHotPathLatencyMs).toBe(0);
 
       const decision = gate.evaluateCandidate({
         candidateVersion: 'v1.1',
@@ -256,11 +255,11 @@ describe('Level 18 Out-of-Band Offline Eval Gate & LLM-as-a-Judge Suite', () => 
         baselineOutputs,
         candidateOutputs: improvedCandidate,
       });
-      assert.equal(decision.decision, 'ALLOW_RELEASE');
-      assert.equal(decision.released, true);
-      assert.equal(decision.liveHotPathLatencyMs, 0);
-      assert.equal(gate.getActivePrompt().version, 'v1.1');
-      assert.equal(gate.getActivePrompt().systemPrompt, 'Improved prompt');
+      expect(decision.decision).toBe('ALLOW_RELEASE');
+      expect(decision.released).toBe(true);
+      expect(decision.liveHotPathLatencyMs).toBe(0);
+      expect(gate.getActivePrompt().version).toBe('v1.1');
+      expect(gate.getActivePrompt().systemPrompt).toBe('Improved prompt');
     });
 
     it('blocks release & preserves active prompt on critical regression, <90% pass rate, cost spike, or TTFT breach', () => {
@@ -286,26 +285,26 @@ describe('Level 18 Out-of-Band Offline Eval Gate & LLM-as-a-Judge Suite', () => 
         baselineOutputs,
         candidateOutputs: badOutputs,
       });
-      assert.equal(blocked.decision, 'BLOCK_RELEASE');
-      assert.equal(blocked.released, false);
-      assert.equal(blocked.activePromptVersion, 'v1.0-prod');
-      assert.equal(gate.getActivePrompt().version, 'v1.0-prod');
-      assert.equal(gate.getActivePrompt().systemPrompt, 'Safe prod prompt');
-      assert.ok(blocked.blockReasons.some((r) => r.startsWith('critical_case_regression:')));
-      assert.ok(blocked.blockReasons.some((r) => r.startsWith('below_min_pass_rate:')));
-      assert.ok(blocked.blockReasons.some((r) => r.startsWith('cost_exceeds_budget:')));
-      assert.ok(blocked.blockReasons.some((r) => r.startsWith('cost_delta_exceeds_limit:')));
-      assert.ok(blocked.blockReasons.some((r) => r.startsWith('ttft_exceeds_sla:')));
-      assert.equal(gate.getDecisionHistory().length, 1);
+      expect(blocked.decision).toBe('BLOCK_RELEASE');
+      expect(blocked.released).toBe(false);
+      expect(blocked.activePromptVersion).toBe('v1.0-prod');
+      expect(gate.getActivePrompt().version).toBe('v1.0-prod');
+      expect(gate.getActivePrompt().systemPrompt).toBe('Safe prod prompt');
+      expect(blocked.blockReasons.some((r) => r.startsWith('critical_case_regression:'))).toBeTruthy();
+      expect(blocked.blockReasons.some((r) => r.startsWith('below_min_pass_rate:'))).toBeTruthy();
+      expect(blocked.blockReasons.some((r) => r.startsWith('cost_exceeds_budget:'))).toBeTruthy();
+      expect(blocked.blockReasons.some((r) => r.startsWith('cost_delta_exceeds_limit:'))).toBeTruthy();
+      expect(blocked.blockReasons.some((r) => r.startsWith('ttft_exceeds_sla:'))).toBeTruthy();
+      expect(gate.getDecisionHistory().length).toBe(1);
     });
 
     it('passes verifyGateWithSeededRegression proving gate catches injected regressions', () => {
       const selfTest = verifyGateWithSeededRegression();
-      assert.equal(selfTest.verified, true);
-      assert.equal(selfTest.cleanDecision.decision, 'ALLOW_RELEASE');
-      assert.equal(selfTest.seededRegressionDecision.decision, 'BLOCK_RELEASE');
-      assert.equal(selfTest.activeVersionPreserved, true);
-      assert.ok(selfTest.reasonsDetected.length > 0);
+      expect(selfTest.verified).toBe(true);
+      expect(selfTest.cleanDecision.decision).toBe('ALLOW_RELEASE');
+      expect(selfTest.seededRegressionDecision.decision).toBe('BLOCK_RELEASE');
+      expect(selfTest.activeVersionPreserved).toBe(true);
+      expect(selfTest.reasonsDetected.length > 0).toBeTruthy();
     });
   });
 
@@ -314,48 +313,48 @@ describe('Level 18 Out-of-Band Offline Eval Gate & LLM-as-a-Judge Suite', () => 
       const sim = simulateLevel18EvalBeforeRelease();
 
       const noGate = sim.comparisons.no_eval_gate;
-      assert.equal(noGate.blockedBadRelease, false);
-      assert.ok(noGate.accuracyPct < 90);
-      assert.equal(noGate.passedAccuracySla, false);
-      assert.equal(noGate.passedSla, false);
+      expect(noGate.blockedBadRelease).toBe(false);
+      expect(noGate.accuracyPct < 90).toBeTruthy();
+      expect(noGate.passedAccuracySla).toBe(false);
+      expect(noGate.passedSla).toBe(false);
 
       const inlineProxy = sim.comparisons.inline_eval_proxy;
-      assert.ok(inlineProxy.ttftMs > 2000);
-      assert.ok(inlineProxy.costPerTaskUc > 630_000);
-      assert.equal(inlineProxy.passedTtftSla, false);
-      assert.equal(inlineProxy.passedCostSla, false);
-      assert.equal(inlineProxy.passedSla, false);
+      expect(inlineProxy.ttftMs > 2000).toBeTruthy();
+      expect(inlineProxy.costPerTaskUc > 630_000).toBeTruthy();
+      expect(inlineProxy.passedTtftSla).toBe(false);
+      expect(inlineProxy.passedCostSla).toBe(false);
+      expect(inlineProxy.passedSla).toBe(false);
 
-      assert.equal(sim.strategy, 'offline_eval_gate');
-      assert.equal(sim.totalTasks, 240);
-      assert.equal(sim.answeredPct, 100);
-      assert.equal(sim.ttftMs, 420);
-      assert.equal(sim.liveEvalOverheadMs, 0);
-      assert.equal(sim.accuracyPct, 94.0);
-      assert.equal(sim.gateDecision, 'BLOCK_RELEASE');
-      assert.equal(sim.blockedBadRelease, true);
-      assert.equal(sim.activePromptVersion, 'v1.0-stable');
-      assert.equal(sim.costPerTaskUc, 542_218);
-      assert.equal(sim.costPerTaskCents, 0.5422);
-      assert.equal(sim.budgetUc, 630_000);
-      assert.equal(sim.passedSla, true);
-      assert.equal(sim.isThreeStarRecord, true);
+      expect(sim.strategy).toBe('offline_eval_gate');
+      expect(sim.totalTasks).toBe(240);
+      expect(sim.answeredPct).toBe(100);
+      expect(sim.ttftMs).toBe(420);
+      expect(sim.liveEvalOverheadMs).toBe(0);
+      expect(sim.accuracyPct).toBe(94.0);
+      expect(sim.gateDecision).toBe('BLOCK_RELEASE');
+      expect(sim.blockedBadRelease).toBe(true);
+      expect(sim.activePromptVersion).toBe('v1.0-stable');
+      expect(sim.costPerTaskUc).toBe(542_218);
+      expect(sim.costPerTaskCents).toBe(0.5422);
+      expect(sim.budgetUc).toBe(630_000);
+      expect(sim.passedSla).toBe(true);
+      expect(sim.isThreeStarRecord).toBe(true);
 
       const noStream = simulateLevel18EvalBeforeRelease({ stream: false });
-      assert.equal(noStream.passedTtftSla, false);
-      assert.equal(noStream.passedSla, false);
+      expect(noStream.passedTtftSla).toBe(false);
+      expect(noStream.passedSla).toBe(false);
     });
 
     it('re-exports eval-gate APIs cleanly from package root index.ts without collisions', () => {
-      assert.equal(typeof rootPackage.evaluateGroundednessScore, 'function');
-      assert.equal(typeof rootPackage.gradeEvalCaseProperties, 'function');
-      assert.equal(typeof rootPackage.calibrateJudgeAgreement, 'function');
-      assert.equal(typeof rootPackage.computeMultiTrialConsistency, 'function');
-      assert.equal(typeof rootPackage.OfflineEvalGate, 'function');
-      assert.equal(typeof rootPackage.createOfflineEvalGate, 'function');
-      assert.equal(typeof rootPackage.compareEvalRunsPerCase, 'function');
-      assert.equal(typeof rootPackage.verifyGateWithSeededRegression, 'function');
-      assert.equal(typeof rootPackage.simulateLevel18EvalBeforeRelease, 'function');
+      expect(typeof rootPackage.evaluateGroundednessScore).toBe('function');
+      expect(typeof rootPackage.gradeEvalCaseProperties).toBe('function');
+      expect(typeof rootPackage.calibrateJudgeAgreement).toBe('function');
+      expect(typeof rootPackage.computeMultiTrialConsistency).toBe('function');
+      expect(typeof rootPackage.OfflineEvalGate).toBe('function');
+      expect(typeof rootPackage.createOfflineEvalGate).toBe('function');
+      expect(typeof rootPackage.compareEvalRunsPerCase).toBe('function');
+      expect(typeof rootPackage.verifyGateWithSeededRegression).toBe('function');
+      expect(typeof rootPackage.simulateLevel18EvalBeforeRelease).toBe('function');
     });
   });
 });

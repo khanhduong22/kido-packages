@@ -1,5 +1,4 @@
-import assert from 'node:assert/strict';
-import test, { describe } from 'node:test';
+import { describe, test, expect } from 'bun:test';
 import {
   ASPECT_RATIO_PRESETS,
   checkAspectRatio,
@@ -33,22 +32,22 @@ describe('@kido/storage-uploader Test Suite', () => {
   // ==========================================
   test('validateFileType accepts valid image formats and rejects unsupported types', () => {
     // Valid types
-    assert.equal(validateFileType('image/jpeg').valid, true);
-    assert.equal(validateFileType('image/png').valid, true);
-    assert.equal(validateFileType('image/webp').valid, true);
-    assert.equal(validateFileType('IMAGE/JPEG').valid, true); // Case insensitive
+    expect(validateFileType('image/jpeg').valid).toBe(true);
+    expect(validateFileType('image/png').valid).toBe(true);
+    expect(validateFileType('image/webp').valid).toBe(true);
+    expect(validateFileType('IMAGE/JPEG').valid).toBe(true); // Case insensitive
 
     // Invalid types with default settings
     const gifResult = validateFileType('image/gif');
-    assert.equal(gifResult.valid, false);
-    assert.match(gifResult.error || '', /Invalid file type/);
+    expect(gifResult.valid).toBe(false);
+    expect(gifResult.error || '').toMatch(/Invalid file type/);
 
     const pdfResult = validateFileType('application/pdf');
-    assert.equal(pdfResult.valid, false);
+    expect(pdfResult.valid).toBe(false);
 
     // Custom allowed list
     const customResult = validateFileType('image/svg+xml', ['image/svg+xml']);
-    assert.equal(customResult.valid, true);
+    expect(customResult.valid).toBe(true);
   });
 
   // ==========================================
@@ -58,29 +57,29 @@ describe('@kido/storage-uploader Test Suite', () => {
     // Under 5MB
     const fourMb = 4 * 1024 * 1024;
     const res5mb = validateFileSize(fourMb, MAX_FILE_SIZE_5MB);
-    assert.equal(res5mb.valid, true);
+    expect(res5mb.valid).toBe(true);
 
     // Exactly 5MB
-    assert.equal(validateFileSize(MAX_FILE_SIZE_5MB, MAX_FILE_SIZE_5MB).valid, true);
+    expect(validateFileSize(MAX_FILE_SIZE_5MB, MAX_FILE_SIZE_5MB).valid).toBe(true);
 
     // Over 5MB fails default guard
     const sixMb = 6 * 1024 * 1024;
     const over5mb = validateFileSize(sixMb, MAX_FILE_SIZE_5MB);
-    assert.equal(over5mb.valid, false);
-    assert.match(over5mb.error || '', /exceeds maximum limit/);
+    expect(over5mb.valid).toBe(false);
+    expect(over5mb.error || '').toMatch(/exceeds maximum limit/);
 
     // 6MB passes 10MB guard
     const pass10mb = validateFileSize(sixMb, MAX_FILE_SIZE_10MB);
-    assert.equal(pass10mb.valid, true);
+    expect(pass10mb.valid).toBe(true);
 
     // Zero or negative size
-    assert.equal(validateFileSize(0).valid, false);
-    assert.equal(validateFileSize(-100).valid, false);
+    expect(validateFileSize(0).valid).toBe(false);
+    expect(validateFileSize(-100).valid).toBe(false);
 
     // formatBytes helper
-    assert.equal(formatBytes(1024), '1 KB');
-    assert.equal(formatBytes(MAX_FILE_SIZE_5MB), '5 MB');
-    assert.equal(formatBytes(MAX_FILE_SIZE_10MB), '10 MB');
+    expect(formatBytes(1024)).toBe('1 KB');
+    expect(formatBytes(MAX_FILE_SIZE_5MB)).toBe('5 MB');
+    expect(formatBytes(MAX_FILE_SIZE_10MB)).toBe('10 MB');
   });
 
   // ==========================================
@@ -89,27 +88,27 @@ describe('@kido/storage-uploader Test Suite', () => {
   test('checkAspectRatio accurately evaluates 1:1, 4:3, and 16:9 ratios with tolerance', () => {
     // 1:1 Square (e.g. 500x500, 800x800)
     const squareResult = checkAspectRatio(800, 800, '1:1');
-    assert.equal(squareResult.matches, true);
-    assert.equal(squareResult.actualRatio, 1.0);
-    assert.equal(squareResult.label, '1:1');
+    expect(squareResult.matches).toBe(true);
+    expect(squareResult.actualRatio).toBe(1.0);
+    expect(squareResult.label).toBe('1:1');
 
     // 4:3 Standard (e.g. 1024x768 -> 1.3333)
     const ratio43Result = checkAspectRatio(1024, 768, '4:3');
-    assert.equal(ratio43Result.matches, true);
-    assert.equal(ratio43Result.label, '4:3');
+    expect(ratio43Result.matches).toBe(true);
+    expect(ratio43Result.label).toBe('4:3');
 
     // 16:9 Widescreen (e.g. 1920x1080 -> 1.7777)
     const ratio169Result = checkAspectRatio(1920, 1080, '16:9');
-    assert.equal(ratio169Result.matches, true);
-    assert.equal(ratio169Result.label, '16:9');
+    expect(ratio169Result.matches).toBe(true);
+    expect(ratio169Result.label).toBe('16:9');
 
     // Mismatched ratio
     const mismatch = checkAspectRatio(1920, 1080, '1:1');
-    assert.equal(mismatch.matches, false);
+    expect(mismatch.matches).toBe(false);
 
     // Numeric ratio with tolerance
     const numericCheck = checkAspectRatio(1610, 1000, 1.6, 0.02); // 1.61 vs 1.6 within 2%
-    assert.equal(numericCheck.matches, true);
+    expect(numericCheck.matches).toBe(true);
   });
 
   // ==========================================
@@ -131,11 +130,11 @@ describe('@kido/storage-uploader Test Suite', () => {
       }
     );
 
-    assert.equal(valid.valid, true);
-    assert.equal(valid.errors.length, 0);
-    assert.ok(valid.metadata);
-    assert.equal(valid.metadata?.format, 'webp');
-    assert.equal(valid.metadata?.aspectRatio, 1.0);
+    expect(valid.valid).toBe(true);
+    expect(valid.errors.length).toBe(0);
+    expect(valid.metadata).toBeTruthy();
+    expect(valid.metadata?.format).toBe('webp');
+    expect(valid.metadata?.aspectRatio).toBe(1.0);
 
     // Multiple failures case (oversized + invalid type + wrong ratio)
     const invalid = validateImage(
@@ -151,8 +150,8 @@ describe('@kido/storage-uploader Test Suite', () => {
       }
     );
 
-    assert.equal(invalid.valid, false);
-    assert.equal(invalid.errors.length, 3);
+    expect(invalid.valid).toBe(false);
+    expect(invalid.errors.length).toBe(3);
   });
 
   // ==========================================
@@ -168,15 +167,15 @@ describe('@kido/storage-uploader Test Suite', () => {
 
     // Signature must be deterministic SHA-1 of 'folder=avatars&public_id=user_99&timestamp=1700000000test_secret_12345'
     const sig = generateCloudinarySignature(params, apiSecret);
-    assert.ok(typeof sig === 'string');
-    assert.equal(sig.length, 40); // 40 hex chars for SHA-1
+    expect(typeof sig).toBe('string');
+    expect(sig.length).toBe(40); // 40 hex chars for SHA-1
 
     // Excluded params should not affect signature
     const sigWithIgnored = generateCloudinarySignature(
       { ...params, file: 'blob_data', api_key: 'ignored_key', cloud_name: 'test_cloud' },
       apiSecret
     );
-    assert.equal(sigWithIgnored, sig);
+    expect(sigWithIgnored).toBe(sig);
 
     // URL Transformation: resize, quality auto, format webp
     const transformed = transformCloudinaryUrl(
@@ -191,8 +190,7 @@ describe('@kido/storage-uploader Test Suite', () => {
       'kt-cloud'
     );
 
-    assert.equal(
-      transformed,
+    expect(transformed).toBe(
       'https://res.cloudinary.com/kt-cloud/image/upload/c_fill,w_800,h_600,q_auto,f_webp/profile-pic'
     );
 
@@ -207,8 +205,7 @@ describe('@kido/storage-uploader Test Suite', () => {
       format: 'webp',
     });
 
-    assert.equal(
-      injected,
+    expect(injected).toBe(
       'https://res.cloudinary.com/kt-cloud/image/upload/c_thumb,w_400,h_400,g_face,q_auto,f_webp/v1234/sample.jpg'
     );
   });
@@ -220,28 +217,31 @@ describe('@kido/storage-uploader Test Suite', () => {
     let capturedUrl = '';
     let capturedMethod = '';
 
-    const mockFetch: typeof fetch = async (input, init) => {
-      capturedUrl = input.toString();
-      capturedMethod = init?.method || 'GET';
+    const mockFetch: typeof fetch = Object.assign(
+      async (input: URL | RequestInfo, init?: RequestInit) => {
+        capturedUrl = input.toString();
+        capturedMethod = init?.method || 'GET';
 
-      const mockResponse = {
-        public_id: 'portfolio/banner-1',
-        url: 'http://res.cloudinary.com/kt-cloud/image/upload/v1/portfolio/banner-1.webp',
-        secure_url: 'https://res.cloudinary.com/kt-cloud/image/upload/v1/portfolio/banner-1.webp',
-        bytes: 145020,
-        format: 'webp',
-        width: 1920,
-        height: 1080,
-        created_at: new Date().toISOString(),
-        resource_type: 'image',
-        etag: 'mock-etag-abc',
-      };
+        const mockResponse = {
+          public_id: 'portfolio/banner-1',
+          url: 'http://res.cloudinary.com/kt-cloud/image/upload/v1/portfolio/banner-1.webp',
+          secure_url: 'https://res.cloudinary.com/kt-cloud/image/upload/v1/portfolio/banner-1.webp',
+          bytes: 145020,
+          format: 'webp',
+          width: 1920,
+          height: 1080,
+          created_at: new Date().toISOString(),
+          resource_type: 'image',
+          etag: 'mock-etag-abc',
+        };
 
-      return new Response(JSON.stringify(mockResponse), {
-        status: 200,
-        headers: { 'Content-Type': 'application/json' },
-      });
-    };
+        return new Response(JSON.stringify(mockResponse), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        });
+      },
+      { preconnect: () => {} }
+    );
 
     const adapter = new CloudinaryAdapter({
       config: {
@@ -258,14 +258,14 @@ describe('@kido/storage-uploader Test Suite', () => {
       tags: ['hero', 'homepage'],
     });
 
-    assert.equal(capturedUrl, 'https://api.cloudinary.com/v1_1/kt-cloud/image/upload');
-    assert.equal(capturedMethod, 'POST');
-    assert.equal(result.provider, 'cloudinary');
-    assert.equal(result.key, 'portfolio/banner-1');
-    assert.equal(result.bytes, 145020);
-    assert.equal(result.format, 'webp');
-    assert.equal(result.width, 1920);
-    assert.equal(result.height, 1080);
+    expect(capturedUrl).toBe('https://api.cloudinary.com/v1_1/kt-cloud/image/upload');
+    expect(capturedMethod).toBe('POST');
+    expect(result.provider).toBe('cloudinary');
+    expect(result.key).toBe('portfolio/banner-1');
+    expect(result.bytes).toBe(145020);
+    expect(result.format).toBe('webp');
+    expect(result.width).toBe(1920);
+    expect(result.height).toBe(1080);
   });
 
   // ==========================================
@@ -288,51 +288,52 @@ describe('@kido/storage-uploader Test Suite', () => {
       date: fixedDate,
     });
 
-    assert.equal(presigned.method, 'PUT');
-    assert.equal(presigned.headers['Content-Type'], 'image/png');
-    assert.equal(presigned.key, 'uploads/hero.png');
+    expect(presigned.method).toBe('PUT');
+    expect(presigned.headers['Content-Type']).toBe('image/png');
+    expect(presigned.key).toBe('uploads/hero.png');
 
     const parsedUrl = new URL(presigned.url);
-    assert.equal(parsedUrl.origin, 'https://acc123.r2.cloudflarestorage.com');
-    assert.equal(parsedUrl.pathname, '/kt-assets/uploads/hero.png');
+    expect(parsedUrl.origin).toBe('https://acc123.r2.cloudflarestorage.com');
+    expect(parsedUrl.pathname).toBe('/kt-assets/uploads/hero.png');
 
     // SigV4 Query parameters verification
-    assert.equal(parsedUrl.searchParams.get('X-Amz-Algorithm'), 'AWS4-HMAC-SHA256');
-    assert.equal(
-      parsedUrl.searchParams.get('X-Amz-Credential'),
+    expect(parsedUrl.searchParams.get('X-Amz-Algorithm')).toBe('AWS4-HMAC-SHA256');
+    expect(parsedUrl.searchParams.get('X-Amz-Credential')).toBe(
       'AKIA_MOCK_KEY/20260930/auto/s3/aws4_request'
     );
-    assert.equal(parsedUrl.searchParams.get('X-Amz-Date'), '20260930T120000Z');
-    assert.equal(parsedUrl.searchParams.get('X-Amz-Expires'), '1800');
-    assert.equal(parsedUrl.searchParams.get('X-Amz-SignedHeaders'), 'host');
-    assert.ok(parsedUrl.searchParams.get('X-Amz-Signature')!.length > 0);
+    expect(parsedUrl.searchParams.get('X-Amz-Date')).toBe('20260930T120000Z');
+    expect(parsedUrl.searchParams.get('X-Amz-Expires')).toBe('1800');
+    expect(parsedUrl.searchParams.get('X-Amz-SignedHeaders')).toBe('host');
+    expect(parsedUrl.searchParams.get('X-Amz-Signature')!.length > 0).toBe(true);
 
     // Mock Client Upload execution
     let putCalled = false;
     let putBodyLength = 0;
-    const mockPutFetch: typeof fetch = async (input, init) => {
-      putCalled = true;
-      assert.equal(init?.method, 'PUT');
-      assert.equal((init?.headers as any)['Content-Type'], 'image/png');
-      putBodyLength = Buffer.byteLength(init?.body as any);
-      return new Response('', { status: 200 });
-    };
+    const mockPutFetch: typeof fetch = Object.assign(
+      async (input: URL | RequestInfo, init?: RequestInit) => {
+        putCalled = true;
+        expect(init?.method).toBe('PUT');
+        expect((init?.headers as any)['Content-Type']).toBe('image/png');
+        putBodyLength = Buffer.byteLength(init?.body as any);
+        return new Response('', { status: 200 });
+      },
+      { preconnect: () => {} }
+    );
 
     await uploadClientWithPresignedUrl(presigned.url, 'fake-image-bytes', {
       contentType: 'image/png',
       fetchFn: mockPutFetch,
     });
-    assert.equal(putCalled, true);
-    assert.equal(putBodyLength, 'fake-image-bytes'.length);
+    expect(putCalled).toBe(true);
+    expect(putBodyLength).toBe('fake-image-bytes'.length);
 
     // S3R2Adapter class integration
     const adapter = new S3R2Adapter({
       config,
       fetchFn: mockPutFetch,
     });
-    assert.equal(adapter.provider, 'r2');
-    assert.equal(
-      adapter.getPublicUrl('uploads/hero.png'),
+    expect(adapter.provider).toBe('r2');
+    expect(adapter.getPublicUrl('uploads/hero.png')).toBe(
       'https://cdn.kt-portfolio.vn/uploads/hero.png'
     );
   });
@@ -345,8 +346,8 @@ describe('@kido/storage-uploader Test Suite', () => {
       baseUrl: 'http://localhost:4000/static',
     });
 
-    assert.equal(mockStorage.provider, 'local-mock');
-    assert.equal(mockStorage.size, 0);
+    expect(mockStorage.provider).toBe('local-mock');
+    expect(mockStorage.size).toBe(0);
 
     // Upload
     const result = await mockStorage.upload('sample-file-content', {
@@ -356,18 +357,18 @@ describe('@kido/storage-uploader Test Suite', () => {
       metadata: { author: 'Kido' },
     });
 
-    assert.equal(result.provider, 'local-mock');
-    assert.equal(result.key, 'temp/test-doc.txt');
-    assert.equal(result.url, 'http://localhost:4000/static/temp/test-doc.txt');
-    assert.equal(result.bytes, 'sample-file-content'.length);
-    assert.equal(mockStorage.size, 1);
-    assert.equal(mockStorage.has('temp/test-doc.txt'), true);
+    expect(result.provider).toBe('local-mock');
+    expect(result.key).toBe('temp/test-doc.txt');
+    expect(result.url).toBe('http://localhost:4000/static/temp/test-doc.txt');
+    expect(result.bytes).toBe('sample-file-content'.length);
+    expect(mockStorage.size).toBe(1);
+    expect(mockStorage.has('temp/test-doc.txt')).toBe(true);
 
     // Retrieve
     const item = mockStorage.getItem('temp/test-doc.txt');
-    assert.ok(item);
-    assert.equal(item?.data, 'sample-file-content');
-    assert.equal(item?.metadata?.author, 'Kido');
+    expect(item).toBeTruthy();
+    expect(item?.data).toBe('sample-file-content');
+    expect(item?.metadata?.author).toBe('Kido');
 
     // Transformation URL formatting
     const transformedUrl = mockStorage.getPublicUrl('temp/test-doc.txt', {
@@ -376,13 +377,13 @@ describe('@kido/storage-uploader Test Suite', () => {
       quality: 80,
       format: 'webp',
     });
-    assert.ok(transformedUrl.includes('w=400'));
-    assert.ok(transformedUrl.includes('f=webp'));
+    expect(transformedUrl.includes('w=400')).toBe(true);
+    expect(transformedUrl.includes('f=webp')).toBe(true);
 
     // Deletion & Clear
     await mockStorage.delete('temp/test-doc.txt');
-    assert.equal(mockStorage.size, 0);
-    assert.equal(mockStorage.has('temp/test-doc.txt'), false);
+    expect(mockStorage.size).toBe(0);
+    expect(mockStorage.has('temp/test-doc.txt')).toBe(false);
   });
 
   // ==========================================
@@ -398,16 +399,16 @@ describe('@kido/storage-uploader Test Suite', () => {
       bytes: 2048,
       createdAt: new Date().toISOString(),
     };
-    assert.doesNotThrow(() => UploadResultSchema.parse(validResult));
+    expect(() => UploadResultSchema.parse(validResult)).not.toThrow();
 
     // Invalid UploadResult (invalid URL and missing key)
-    assert.throws(() => {
+    expect(() => {
       UploadResultSchema.parse({
         url: 'not-a-valid-url',
         provider: 'unknown-provider',
         bytes: -10,
       });
-    });
+    }).toThrow();
 
     // Valid ImageMetadata
     const validMeta = {
@@ -416,16 +417,16 @@ describe('@kido/storage-uploader Test Suite', () => {
       size: 500000,
       mimeType: 'image/png',
     };
-    assert.doesNotThrow(() => ImageMetadataSchema.parse(validMeta));
+    expect(() => ImageMetadataSchema.parse(validMeta)).not.toThrow();
 
     // Valid UploadOptions
-    assert.doesNotThrow(() =>
+    expect(() =>
       UploadOptionsSchema.parse({
         folder: 'products',
         tags: ['sale', 'summer'],
         accessMode: 'public',
       })
-    );
+    ).not.toThrow();
   });
 
   // ==========================================
@@ -441,8 +442,8 @@ describe('@kido/storage-uploader Test Suite', () => {
       10 * 1024 * 1024,
       cap1Gb
     );
-    assert.equal(okEval.allowed, true);
-    assert.equal(okEval.currentUsedBytes, fiftyMb + 1024);
+    expect(okEval.allowed).toBe(true);
+    expect(okEval.currentUsedBytes).toBe(fiftyMb + 1024);
 
     // 2. Batch pushes total over 1 GiB cap -> Circuit breaker trips
     const batchOverflow = evaluateStorageBudgetGuard(
@@ -450,18 +451,21 @@ describe('@kido/storage-uploader Test Suite', () => {
       10 * 1024 * 1024,
       cap1Gb
     );
-    assert.equal(batchOverflow.allowed, false);
-    assert.match(batchOverflow.reason || '', /HARD \$0 BUDGET CIRCUIT BREAKER/);
+    expect(batchOverflow.allowed).toBe(false);
+    expect(batchOverflow.reason || '').toMatch(/HARD \$0 BUDGET CIRCUIT BREAKER/);
 
     // 3. Mocked Cloudflare REST API check
-    const mockFetch: typeof fetch = async () =>
-      new Response(
-        JSON.stringify({
-          success: true,
-          result: { payloadSize: 100 * 1024 * 1024, metadataSize: 2048, objectCount: 51 },
-        }),
-        { status: 200, headers: { 'Content-Type': 'application/json' } }
-      );
+    const mockFetch: typeof fetch = Object.assign(
+      async () =>
+        new Response(
+          JSON.stringify({
+            success: true,
+            result: { payloadSize: 100 * 1024 * 1024, metadataSize: 2048, objectCount: 51 },
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } }
+        ),
+      { preconnect: () => {} }
+    );
 
     const apiEval = await checkCloudflareR2Budget({
       accountId: 'acc_test',
@@ -470,24 +474,24 @@ describe('@kido/storage-uploader Test Suite', () => {
       incomingBatchBytes: 5 * 1024 * 1024,
       fetchFn: mockFetch,
     });
-    assert.equal(apiEval.allowed, true);
-    assert.equal(apiEval.currentUsedBytes, 100 * 1024 * 1024 + 2048);
+    expect(apiEval.allowed).toBe(true);
+    expect(apiEval.currentUsedBytes).toBe(100 * 1024 * 1024 + 2048);
   });
 
   test('validateGarageS3Credentials enforces GK+24hex access key and 64-hex (32-byte) secret key', () => {
     // Generated deterministic keypair should pass
     const generated = generateGarageS3Credentials('test-seed-2026');
     const validCheck = validateGarageS3Credentials(generated.accessKeyId, generated.secretAccessKey);
-    assert.equal(validCheck.valid, true);
-    assert.equal(validCheck.errors.length, 0);
+    expect(validCheck.valid).toBe(true);
+    expect(validCheck.errors.length).toBe(0);
 
     // Non-hex or wrong-length secret key fails (the exact GarageHQ trap)
     const badSecret = validateGarageS3Credentials(
       generated.accessKeyId,
       'arbitrary_ascii_secret_not_64_hex_chars'
     );
-    assert.equal(badSecret.valid, false);
-    assert.equal(badSecret.secretKeyValid, false);
-    assert.match(badSecret.errors[0] || '', /64-character hexadecimal/);
+    expect(badSecret.valid).toBe(false);
+    expect(badSecret.secretKeyValid).toBe(false);
+    expect(badSecret.errors[0] || '').toMatch(/64-character hexadecimal/);
   });
 });

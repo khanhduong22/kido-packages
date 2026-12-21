@@ -22,16 +22,15 @@
   "scripts": {
     "build": "tsup",
     "dev": "tsup --watch",
-    "typecheck": "tsc --noEmit",
-    "test": "node --test --import tsx src/index.test.ts src/litestream-pitr/index.test.ts src/pg-replication/index.test.ts src/pg-partition-archiver/index.test.ts src/pg-cdc-stream/index.test.ts"
+    "typecheck": "bunx --bun tsc --noEmit",
+    "test": "bun test"
   },
   "dependencies": {
-    "zod": "^3.24.2"
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "@types/node": "^22.10.7",
     "tsup": "^8.4.0",
-    "tsx": "^4.23.15",
     "typescript": "^5.7.3"
   }
 }

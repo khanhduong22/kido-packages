@@ -3,7 +3,7 @@ import { z } from 'zod';
 export const ZaloZnsPayloadSchema = z.object({
   phone: z.string().regex(/^84[1-9][0-9]{8}$/, 'Phone must be valid VN format: 84xxxxxxxxx'),
   template_id: z.string().min(1),
-  template_data: z.record(z.union([z.string(), z.number()])),
+  template_data: z.record(z.string(), z.union([z.string(), z.number()])),
   tracking_id: z.string().optional(),
   mode: z.enum(['development', 'production']).default('production'),
 });

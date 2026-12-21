@@ -1,5 +1,4 @@
-import { test, describe, beforeEach, afterEach } from 'node:test';
-import * as assert from 'node:assert/strict';
+import { test, describe, beforeEach, afterEach, expect } from 'bun:test';
 import * as path from 'node:path';
 import * as fs from 'node:fs';
 import { LitestreamPitrEngine } from './litestream-engine';
@@ -30,7 +29,7 @@ describe('Litestream PITR (Point-In-Time-Recovery) Engine Test Suite', () => {
 
     const journalModeRow = db.prepare('PRAGMA journal_mode;').all() as Array<{ journal_mode?: string; [k: string]: unknown }>;
     const mode = String(Object.values(journalModeRow[0])[0]).toLowerCase();
-    assert.equal(mode, 'wal', 'SQLite must be running in WAL (Write-Ahead-Logging) mode');
+    expect(mode, 'SQLite must be running in WAL (Write-Ahead-Logging) mode').toBe('wal');
 
     engine.close();
   });
@@ -52,14 +51,14 @@ describe('Litestream PITR (Point-In-Time-Recovery) Engine Test Suite', () => {
       'Insert product 2'
     );
 
-    assert.equal(frame1.index, 0);
-    assert.equal(frame2.index, 1);
-    assert.equal(typeof frame1.checksum, 'string');
-    assert.equal(frame1.checksum.length, 64, 'SHA-256 checksum must be 64 characters hex');
+    expect(frame1.index).toBe(0);
+    expect(frame2.index).toBe(1);
+    expect(typeof frame1.checksum).toBe('string');
+    expect(frame1.checksum.length, 'SHA-256 checksum must be 64 characters hex').toBe(64);
 
     const frames = engine.listWalFrames();
-    assert.equal(frames.length, 2);
-    assert.equal(frames[0].sql, 'INSERT INTO products (id, price) VALUES (?, ?);');
+    expect(frames.length).toBe(2);
+    expect(frames[0].sql).toBe('INSERT INTO products (id, price) VALUES (?, ?);');
 
     engine.close();
   });
@@ -72,12 +71,12 @@ describe('Litestream PITR (Point-In-Time-Recovery) Engine Test Suite', () => {
     db.exec("INSERT INTO settings VALUES ('store_name', 'KT Store 2026');");
 
     const snapshot = engine.createSnapshot('base_v1');
-    assert.ok(fs.existsSync(snapshot.snapshotPath), 'Snapshot file must exist on disk');
-    assert.equal(snapshot.tag, 'base_v1');
+    expect(fs.existsSync(snapshot.snapshotPath), 'Snapshot file must exist on disk').toBeTruthy();
+    expect(snapshot.tag).toBe('base_v1');
 
     const snapshots = engine.listSnapshots();
-    assert.equal(snapshots.length, 1);
-    assert.equal(snapshots[0].tag, 'base_v1');
+    expect(snapshots.length).toBe(1);
+    expect(snapshots[0].tag).toBe('base_v1');
 
     engine.close();
   });
@@ -85,13 +84,13 @@ describe('Litestream PITR (Point-In-Time-Recovery) Engine Test Suite', () => {
   test('4. End-to-End PITR: Rollback accidental DROP / DELETE to exact T1 timestamp', async () => {
     const result = await runLitestreamPitrDemo(path.join(testDir, 'demo_e2e'));
 
-    assert.equal(result.verified, true, 'PITR verification must be 100% successful');
-    assert.equal(result.t1OrdersCount, 3, 'Must have 3 orders at T1');
-    assert.equal(result.postDisasterOrdersCount, 0, 'Paid orders must be wiped out after disaster at T2');
-    assert.equal(result.restoredOrdersCount, 3, 'Restored database must have all 3 orders recovered');
-    assert.equal(result.report.success, true);
-    assert.equal(result.report.integrityCheck, 'ok');
-    assert.equal(result.report.skippedFramesCount, 2, 'Must skip the 2 disaster mutations from T2');
+    expect(result.verified, 'PITR verification must be 100% successful').toBe(true);
+    expect(result.t1OrdersCount, 'Must have 3 orders at T1').toBe(3);
+    expect(result.postDisasterOrdersCount, 'Paid orders must be wiped out after disaster at T2').toBe(0);
+    expect(result.restoredOrdersCount, 'Restored database must have all 3 orders recovered').toBe(3);
+    expect(result.report.success).toBe(true);
+    expect(result.report.integrityCheck).toBe('ok');
+    expect(result.report.skippedFramesCount, 'Must skip the 2 disaster mutations from T2').toBe(2);
   });
 
   test('5. Granular PITR: Restore to intermediate point-in-time between mutations', () => {
@@ -126,12 +125,12 @@ describe('Litestream PITR (Point-In-Time-Recovery) Engine Test Suite', () => {
     const targetBetweenT1AndT2 = new Date('2026-09-30T10:07:00.000Z');
     const { report: rep1, db: rDb1 } = engine.restoreToTimestamp(targetBetweenT1AndT2, gRestoredPath);
 
-    assert.equal(rep1.replayedFramesCount, 1, 'Only Mutation 1 should be replayed');
-    assert.equal(rep1.skippedFramesCount, 2, 'Mutation 2 and Mutation 3 should be skipped');
+    expect(rep1.replayedFramesCount, 'Only Mutation 1 should be replayed').toBe(1);
+    expect(rep1.skippedFramesCount, 'Mutation 2 and Mutation 3 should be skipped').toBe(2);
 
     const items1 = rDb1.prepare('SELECT sku FROM inventory;').all() as Array<{ sku: string }>;
-    assert.equal(items1.length, 1);
-    assert.equal(items1[0].sku, 'SKU-A');
+    expect(items1.length).toBe(1);
+    expect(items1[0].sku).toBe('SKU-A');
     rDb1.close();
 
     // Time-travel restore to 10:12:00 (Between Mutation 2 and Mutation 3: both SKU-A and SKU-B exist)
@@ -139,13 +138,13 @@ describe('Litestream PITR (Point-In-Time-Recovery) Engine Test Suite', () => {
     const targetBetweenT2AndT3 = new Date('2026-09-30T10:12:00.000Z');
     const { report: rep2, db: rDb2 } = engine.restoreToTimestamp(targetBetweenT2AndT3, gRestoredPath2);
 
-    assert.equal(rep2.replayedFramesCount, 2, 'Both Mutation 1 and Mutation 2 should be replayed');
-    assert.equal(rep2.skippedFramesCount, 1, 'Only disaster Mutation 3 should be skipped');
+    expect(rep2.replayedFramesCount, 'Both Mutation 1 and Mutation 2 should be replayed').toBe(2);
+    expect(rep2.skippedFramesCount, 'Only disaster Mutation 3 should be skipped').toBe(1);
 
     const items2 = rDb2.prepare('SELECT sku FROM inventory ORDER BY sku ASC;').all() as Array<{ sku: string }>;
-    assert.equal(items2.length, 2);
-    assert.equal(items2[0].sku, 'SKU-A');
-    assert.equal(items2[1].sku, 'SKU-B');
+    expect(items2.length).toBe(2);
+    expect(items2[0].sku).toBe('SKU-A');
+    expect(items2[1].sku).toBe('SKU-B');
     rDb2.close();
   });
 
@@ -158,9 +157,9 @@ describe('Litestream PITR (Point-In-Time-Recovery) Engine Test Suite', () => {
       retentionHours: 720,
     });
 
-    assert.ok(yamlConfig.includes('https://cf_account_12345.r2.cloudflarestorage.com'));
-    assert.ok(yamlConfig.includes('bucket: kt-db-backups'));
-    assert.ok(yamlConfig.includes('path: /var/lib/app/production.db'));
-    assert.ok(yamlConfig.includes('retention: 720h'));
+    expect(yamlConfig.includes('https://cf_account_12345.r2.cloudflarestorage.com')).toBeTruthy();
+    expect(yamlConfig.includes('bucket: kt-db-backups')).toBeTruthy();
+    expect(yamlConfig.includes('path: /var/lib/app/production.db')).toBeTruthy();
+    expect(yamlConfig.includes('retention: 720h')).toBeTruthy();
   });
 });

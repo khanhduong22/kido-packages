@@ -51,20 +51,25 @@ flowchart TD
 ## 🚀 Concrete Implementation Examples
 
 ### 1. Tier-0 SME Mode (Zero External Infra — $5/mo VPS)
-Sets up graceful shutdown in your Node.js/Bun server to drain active in-flight requests and executes frontend atomic inode swaps without Kubernetes:
+Sets up graceful shutdown in your Bun server to drain active in-flight requests and executes frontend atomic inode swaps without Kubernetes:
 
 ```typescript
 import { setupGracefulShutdown } from '@kido/zero-downtime-deploy';
-import http from 'node:http';
 
-const server = http.createServer((req, res) => {
-  res.writeHead(200, { 'Content-Type': 'application/json' });
-  res.end(JSON.stringify({ status: 'healthy', uptime: process.uptime() }));
+const server = Bun.serve({
+  port: 3000,
+  fetch() {
+    return Response.json({ status: 'healthy', uptime: process.uptime() });
+  },
 });
 
 // 1. Setup graceful shutdown & connection draining
 export const shutdownController = setupGracefulShutdown({
-  server: () => server,
+  server: () => ({
+    close(cb) {
+      void server.stop(false).then(() => cb?.());
+    },
+  }),
   timeoutMs: 10_000,
   signals: ['SIGTERM', 'SIGINT'],
   onShutdown: async (signal) => {
@@ -72,8 +77,6 @@ export const shutdownController = setupGracefulShutdown({
     await db.$disconnect?.();
   },
 });
-
-server.listen(3000);
 ```
 
 ---
@@ -181,11 +184,11 @@ const cmd = buildInodeSafeCaddyReloadCmd({
 
 When extracting an application into an independent repository, scaffold zero-downtime deployment pipelines in one command:
 ```bash
-npx @kido/zero-downtime-deploy init <app-name> <healthcheck-url>
+bunx @kido/zero-downtime-deploy init <app-name> <healthcheck-url>
 ```
 *Example:*
 ```bash
-npx @kido/zero-downtime-deploy init order-api https://app.example.com/health
+bunx @kido/zero-downtime-deploy init order-api https://app.example.com/health
 ```
 This automatically configures:
 1. `.github/workflows/deploy.yml` with Blue-Green swap and rollback gates.

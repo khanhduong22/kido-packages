@@ -1,5 +1,4 @@
 import { describe, expect, test } from 'bun:test';
-import * as crypto from 'node:crypto';
 import {
   ALLOWED_TRANSITIONS,
   CheckoutValidationError,

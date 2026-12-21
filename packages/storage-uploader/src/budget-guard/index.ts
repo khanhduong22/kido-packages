@@ -1,5 +1,3 @@
-import * as crypto from 'crypto';
-
 // ==========================================
 // 1. Cloudflare R2 Free-Tier Budget Circuit Breaker
 // ==========================================
@@ -190,8 +188,8 @@ export function generateGarageS3Credentials(seed?: string): {
   secretAccessKey: string;
 } {
   if (seed) {
-    const keyHash = crypto.createHash('sha256').update(`garage-key:${seed}`).digest('hex');
-    const secretHash = crypto.createHash('sha256').update(`garage-secret:${seed}`).digest('hex');
+    const keyHash = new Bun.CryptoHasher('sha256').update(`garage-key:${seed}`).digest('hex');
+    const secretHash = new Bun.CryptoHasher('sha256').update(`garage-secret:${seed}`).digest('hex');
     return {
       accessKeyId: `GK${keyHash.slice(0, 24)}`,
       secretAccessKey: secretHash, // 64 hex chars (32 bytes)
@@ -199,7 +197,7 @@ export function generateGarageS3Credentials(seed?: string): {
   }
 
   return {
-    accessKeyId: `GK${crypto.randomBytes(12).toString('hex')}`,
-    secretAccessKey: crypto.randomBytes(32).toString('hex'),
+    accessKeyId: `GK${Buffer.from(crypto.getRandomValues(new Uint8Array(12))).toString('hex')}`,
+    secretAccessKey: Buffer.from(crypto.getRandomValues(new Uint8Array(32))).toString('hex'),
   };
 }

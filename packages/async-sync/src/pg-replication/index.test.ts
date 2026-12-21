@@ -1,5 +1,4 @@
-import { test, describe } from 'node:test';
-import * as assert from 'node:assert/strict';
+import { test, describe, expect } from 'bun:test';
 import {
   parsePgLsn,
   calculateLsnLagBytes,
@@ -14,20 +13,20 @@ import {
 
 describe('@kido/async-sync — PostgreSQL Logical Replication & TimescaleDB CAGG Refresher', () => {
   test('1. parsePgLsn & calculateLsnLagBytes: accurately parses 64-bit hex LSNs and computes byte lag', () => {
-    assert.equal(parsePgLsn('0/0'), 0n);
-    assert.equal(parsePgLsn('0/16B3748'), 0x16b3748n);
-    assert.equal(parsePgLsn('1/00000000'), 0x100000000n);
-    assert.equal(parsePgLsn('2A/FF000100'), (0x2an << 32n) + 0xff000100n);
+    expect(parsePgLsn('0/0')).toBe(0n);
+    expect(parsePgLsn('0/16B3748')).toBe(0x16b3748n);
+    expect(parsePgLsn('1/00000000')).toBe(0x100000000n);
+    expect(parsePgLsn('2A/FF000100')).toBe((0x2an << 32n) + 0xff000100n);
 
     // Exact 16 MB lag across upper/lower 32-bit boundary
     const flushLsn = '1/01000000';
     const receivedLsn = '1/00000000';
-    assert.equal(calculateLsnLagBytes(flushLsn, receivedLsn), 16 * 1024 * 1024);
-    assert.equal(calculateLsnLagBytes(receivedLsn, flushLsn), 16 * 1024 * 1024);
+    expect(calculateLsnLagBytes(flushLsn, receivedLsn)).toBe(16 * 1024 * 1024);
+    expect(calculateLsnLagBytes(receivedLsn, flushLsn)).toBe(16 * 1024 * 1024);
 
-    assert.throws(() => parsePgLsn(''), /Invalid PostgreSQL LSN/);
-    assert.throws(() => parsePgLsn('invalid-lsn'), /Invalid PostgreSQL LSN format/);
-    assert.throws(() => parsePgLsn('123456789/0'), /Invalid PostgreSQL LSN format/);
+    expect(() => parsePgLsn('')).toThrow(/Invalid PostgreSQL LSN/);
+    expect(() => parsePgLsn('invalid-lsn')).toThrow(/Invalid PostgreSQL LSN format/);
+    expect(() => parsePgLsn('123456789/0')).toThrow(/Invalid PostgreSQL LSN format/);
   });
 
   test('2. evaluateLogicalReplicationHealth: reports healthy when worker is active, tables are ready, and lag is low', () => {
@@ -51,15 +50,15 @@ describe('@kido/async-sync — PostgreSQL Logical Replication & TimescaleDB CAGG
       now,
     });
 
-    assert.equal(report.isHealthy, true);
-    assert.equal(report.issues.length, 0);
-    assert.equal(report.warnings.length, 0);
-    assert.equal(report.shouldTriggerAutoRecovery, false);
-    assert.equal(report.metrics.tablesReady, 2);
-    assert.equal(report.metrics.totalTables, 2);
-    assert.equal(report.metrics.lagBytes, 256);
-    assert.equal(report.metrics.lastMessageAgo, 30_000);
-    assert.equal(report.metrics.workerPid, 4182);
+    expect(report.isHealthy).toBe(true);
+    expect(report.issues.length).toBe(0);
+    expect(report.warnings.length).toBe(0);
+    expect(report.shouldTriggerAutoRecovery).toBe(false);
+    expect(report.metrics.tablesReady).toBe(2);
+    expect(report.metrics.totalTables).toBe(2);
+    expect(report.metrics.lagBytes).toBe(256);
+    expect(report.metrics.lastMessageAgo).toBe(30_000);
+    expect(report.metrics.workerPid).toBe(4182);
   });
 
   test('3. evaluateLogicalReplicationHealth: detects dead worker, non-ready tables, inactive slot, stale messages, and high lag', () => {
@@ -85,26 +84,18 @@ describe('@kido/async-sync — PostgreSQL Logical Replication & TimescaleDB CAGG
       now,
     });
 
-    assert.equal(report.isHealthy, false);
-    assert.equal(report.shouldTriggerAutoRecovery, true);
-    assert.equal(report.metrics.tablesReady, 1);
-    assert.equal(report.metrics.totalTables, 2);
-    assert.deepEqual(report.metrics.notReadyTables, ['public.news']);
-    assert.equal(report.metrics.lagBytes, 32 * 1024 * 1024);
+    expect(report.isHealthy).toBe(false);
+    expect(report.shouldTriggerAutoRecovery).toBe(true);
+    expect(report.metrics.tablesReady).toBe(1);
+    expect(report.metrics.totalTables).toBe(2);
+    expect(report.metrics.notReadyTables).toEqual(['public.news']);
+    expect(report.metrics.lagBytes).toBe(32 * 1024 * 1024);
 
-    assert.ok(
-      report.issues.includes('Subscription worker process is not running'),
-    );
-    assert.ok(
-      report.issues.includes('1 table(s) not in ready state: public.news'),
-    );
-    assert.ok(report.issues.includes('Replication slot is not active'));
-    assert.ok(
-      report.warnings.some((w) => w.includes('No message received in 15 minutes')),
-    );
-    assert.ok(
-      report.warnings.some((w) => w.includes('High replication lag: 32.00 MB')),
-    );
+    expect(report.issues.includes('Subscription worker process is not running')).toBeTruthy();
+    expect(report.issues.includes('1 table(s) not in ready state: public.news')).toBeTruthy();
+    expect(report.issues.includes('Replication slot is not active')).toBeTruthy();
+    expect(report.warnings.some((w) => w.includes('No message received in 15 minutes'))).toBeTruthy();
+    expect(report.warnings.some((w) => w.includes('High replication lag: 32.00 MB'))).toBeTruthy();
   });
 
   test('4. evaluateLogicalReplicationHealth: gates auto-recovery on consecutiveFailures when specified', () => {
@@ -116,8 +107,8 @@ describe('@kido/async-sync — PostgreSQL Logical Replication & TimescaleDB CAGG
       maxConsecutiveFailures: 3,
     });
 
-    assert.equal(reportBelowThreshold.isHealthy, false);
-    assert.equal(reportBelowThreshold.shouldTriggerAutoRecovery, false);
+    expect(reportBelowThreshold.isHealthy).toBe(false);
+    expect(reportBelowThreshold.shouldTriggerAutoRecovery).toBe(false);
 
     const reportAtThreshold = evaluateLogicalReplicationHealth({
       stats: { subname: 'processor_sub', pid: 1001, received_lsn: '0/100' },
@@ -127,36 +118,18 @@ describe('@kido/async-sync — PostgreSQL Logical Replication & TimescaleDB CAGG
       maxConsecutiveFailures: 3,
     });
 
-    assert.equal(reportAtThreshold.isHealthy, false);
-    assert.equal(reportAtThreshold.shouldTriggerAutoRecovery, true);
+    expect(reportAtThreshold.isHealthy).toBe(false);
+    expect(reportAtThreshold.shouldTriggerAutoRecovery).toBe(true);
   });
 
   test('5. buildSubscriptionAutoRecoverySql & identifier validation: prevents SQL injection', () => {
-    assert.equal(
-      buildSubscriptionAutoRecoverySql('processor_sub'),
-      'ALTER SUBSCRIPTION processor_sub REFRESH PUBLICATION WITH (copy_data = true)',
-    );
-    assert.equal(
-      buildSubscriptionAutoRecoverySql('analytics_sub_01', false),
-      'ALTER SUBSCRIPTION analytics_sub_01 REFRESH PUBLICATION WITH (copy_data = false)',
-    );
+    expect(buildSubscriptionAutoRecoverySql('processor_sub')).toBe('ALTER SUBSCRIPTION processor_sub REFRESH PUBLICATION WITH (copy_data = true)');
+    expect(buildSubscriptionAutoRecoverySql('analytics_sub_01', false)).toBe('ALTER SUBSCRIPTION analytics_sub_01 REFRESH PUBLICATION WITH (copy_data = false)');
 
-    assert.throws(
-      () => buildSubscriptionAutoRecoverySql('processor_sub; DROP TABLE users;--'),
-      /Invalid PostgreSQL subscriptionName/,
-    );
-    assert.throws(
-      () => assertValidPgIdentifier('123_invalid'),
-      /Invalid PostgreSQL identifier/,
-    );
-    assert.equal(
-      toQualifiedViewName('stock_ohlc_5m'),
-      'public.stock_ohlc_5m',
-    );
-    assert.equal(
-      toQualifiedViewName('market.stock_ohlc_5m'),
-      'market.stock_ohlc_5m',
-    );
+    expect(() => buildSubscriptionAutoRecoverySql('processor_sub; DROP TABLE users;--')).toThrow(/Invalid PostgreSQL subscriptionName/);
+    expect(() => assertValidPgIdentifier('123_invalid')).toThrow(/Invalid PostgreSQL identifier/);
+    expect(toQualifiedViewName('stock_ohlc_5m')).toBe('public.stock_ohlc_5m');
+    expect(toQualifiedViewName('market.stock_ohlc_5m')).toBe('market.stock_ohlc_5m');
   });
 
   test('6. AdvisoryLockedViewRefresher: coordinates CAGG & Materialized View refresh, skips overlapping locks, and handles PG 22023 gracefully', async () => {
@@ -191,23 +164,19 @@ describe('@kido/async-sync — PostgreSQL Logical Replication & TimescaleDB CAGG
       viewName: 'stock_ohlc_1m',
       startOffsetMs: 3_600_000,
     });
-    assert.equal(res1.status, 'refreshed');
-    assert.equal(res1.viewName, 'public.stock_ohlc_1m');
-    assert.equal(res1.lockKey, 'cagg-refresh:public.stock_ohlc_1m');
-    assert.ok(
-      executedLog.some((e) =>
+    expect(res1.status).toBe('refreshed');
+    expect(res1.viewName).toBe('public.stock_ohlc_1m');
+    expect(res1.lockKey).toBe('cagg-refresh:public.stock_ohlc_1m');
+    expect(executedLog.some((e) =>
         e.sql.includes(
           "CALL refresh_continuous_aggregate('public.stock_ohlc_1m', public.current_unix_ms() - 3600000, NULL)",
         ),
-      ),
-    );
-    assert.ok(
-      executedLog.some(
+      )).toBeTruthy();
+    expect(executedLog.some(
         (e) =>
           e.sql.includes('pg_advisory_unlock') &&
           e.params?.[0] === 'cagg-refresh:public.stock_ohlc_1m',
-      ),
-    );
+      )).toBeTruthy();
 
     // Case B: Lock already held by another worker -> skips cleanly without unlocking someone else's lock
     executedLog.length = 0;
@@ -216,8 +185,8 @@ describe('@kido/async-sync — PostgreSQL Logical Replication & TimescaleDB CAGG
       viewName: 'stock_ohlc_1m',
       startOffsetMs: 3_600_000,
     });
-    assert.equal(res2.status, 'skipped_locked');
-    assert.equal(executedLog.length, 1); // Only pg_try_advisory_lock was called
+    expect(res2.status).toBe('skipped_locked');
+    expect(executedLog.length).toBe(1); // Only pg_try_advisory_lock was called
 
     // Case C: PostgreSQL error 22023 (overlaps with existing range) -> treated as skipped_already_materialized and unlocks
     executedLog.length = 0;
@@ -227,12 +196,9 @@ describe('@kido/async-sync — PostgreSQL Logical Replication & TimescaleDB CAGG
       viewName: 'stock_ohlc_5m',
       startOffsetMs: 7_200_000,
     });
-    assert.equal(res3.status, 'skipped_already_materialized');
-    assert.ok(isAlreadyMaterializedPgError({ code: '22023' }));
-    assert.ok(
-      executedLog.some((e) => e.sql.includes('pg_advisory_unlock')),
-      'Advisory lock must still be released in finally block after 22023',
-    );
+    expect(res3.status).toBe('skipped_already_materialized');
+    expect(isAlreadyMaterializedPgError({ code: '22023' })).toBeTruthy();
+    expect(executedLog.some((e) => e.sql.includes('pg_advisory_unlock')), 'Advisory lock must still be released in finally block after 22023').toBeTruthy();
 
     // Case D: Batch refresh of CAGG windows + Materialized View CONCURRENTLY
     executedLog.length = 0;
@@ -241,15 +207,13 @@ describe('@kido/async-sync — PostgreSQL Logical Replication & TimescaleDB CAGG
       [{ viewName: 'stock_ohlc_15m', startOffsetMs: 86_400_000 }],
       ['stock_ohlc_day_latest'],
     );
-    assert.equal(batchResults.length, 2);
-    assert.equal(batchResults[0].status, 'refreshed');
-    assert.equal(batchResults[1].status, 'refreshed');
-    assert.ok(
-      executedLog.some(
+    expect(batchResults.length).toBe(2);
+    expect(batchResults[0].status).toBe('refreshed');
+    expect(batchResults[1].status).toBe('refreshed');
+    expect(executedLog.some(
         (e) =>
           e.sql ===
           'REFRESH MATERIALIZED VIEW CONCURRENTLY public.stock_ohlc_day_latest',
-      ),
-    );
+      )).toBeTruthy();
   });
 });

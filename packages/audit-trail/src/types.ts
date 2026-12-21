@@ -37,11 +37,11 @@ export const AuditEntrySchema = z.object({
   actor: ActorContextSchema,
   action: z.string().min(1),
   entityId: z.string().min(1),
-  payload: z.record(z.unknown()),
+  payload: z.record(z.string(), z.unknown()),
   previousHash: z.string().length(64),
   currentHash: z.string().length(64),
   nonce: z.union([z.number(), z.string()]).default(0),
-  metadata: z.record(z.unknown()).optional(),
+  metadata: z.record(z.string(), z.unknown()).optional(),
 });
 
 export type AuditEntry = z.infer<typeof AuditEntrySchema>;

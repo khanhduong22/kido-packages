@@ -92,7 +92,7 @@ export const SystemAlertSchema = z.object({
   title: z.string(),
   message: z.string(),
   level: z.enum(['INFO', 'WARN', 'ERROR', 'CRITICAL']).default('ERROR'),
-  context: z.record(z.unknown()).optional(),
+  context: z.record(z.string(), z.unknown()).optional(),
   timestamp: z.union([z.string(), z.date()]).optional(),
   stack: z.string().optional(),
 });
@@ -135,7 +135,7 @@ export const WebPushSubscriptionSchema = z.object({
 
 export type WebPushSubscription = z.infer<typeof WebPushSubscriptionSchema>;
 
-export const WebPushPayloadSchema = z.object({
+export const WebPushPayloadSchema = z.looseObject({
   title: z.string().min(1, 'Title is required'),
   body: z.string().min(1, 'Body is required'),
   icon: z.string().optional(),
@@ -143,7 +143,7 @@ export const WebPushPayloadSchema = z.object({
   image: z.string().optional(),
   url: z.string().optional(),
   tag: z.string().optional(),
-  data: z.record(z.unknown()).optional(),
+  data: z.record(z.string(), z.unknown()).optional(),
   actions: z.array(
     z.object({
       action: z.string(),
@@ -151,7 +151,7 @@ export const WebPushPayloadSchema = z.object({
       icon: z.string().optional(),
     })
   ).optional(),
-}).passthrough();
+});
 
 export type WebPushPayload = z.infer<typeof WebPushPayloadSchema>;
 

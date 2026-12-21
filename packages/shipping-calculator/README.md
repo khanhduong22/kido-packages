@@ -123,7 +123,7 @@ for (const carrier of carrierQuotes) {
 ## 📦 Cài Đặt
 
 ```bash
-pnpm add @kido/shipping-calculator zod
+bun add @kido/shipping-calculator zod
 ```
 
 ## 🧪 Kiểm Thử

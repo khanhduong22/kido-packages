@@ -1,4 +1,3 @@
-import crypto from 'node:crypto';
 import { RESERVE_STOCK_LUA, RELEASE_LOCK_LUA, ROLLBACK_STOCK_LUA } from './scripts';
 
 export interface RedisLike {

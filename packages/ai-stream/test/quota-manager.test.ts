@@ -1,8 +1,7 @@
 /**
  * @kido/ai-stream - Level 13 Per-User Token Quota & 3-Layer EDoS Shield Test Suite
  */
-import { describe, it } from 'node:test';
-import assert from 'node:assert/strict';
+import { describe, it, expect } from 'bun:test';
 
 import {
   PerUserTokenQuotaManager,
@@ -32,17 +31,17 @@ describe('Level 13 Per-User Token Quota & 3-Layer EDoS Shield', () => {
       store.set('u1', mk(1));
       store.set('u2', mk(2));
       store.set('u3', mk(3));
-      assert.equal(store.size(), 3);
+      expect(store.size()).toBe(3);
 
       // Refresh u1 recency via get(), so u2 becomes the LRU entry
-      assert.equal(store.get('u1')?.requestsMinute, 1);
+      expect(store.get('u1')?.requestsMinute).toBe(1);
       store.set('u4', mk(4));
 
-      assert.equal(store.size(), 3);
-      assert.equal(store.has('u1'), true);
-      assert.equal(store.has('u2'), false);
-      assert.equal(store.has('u3'), true);
-      assert.equal(store.has('u4'), true);
+      expect(store.size()).toBe(3);
+      expect(store.has('u1')).toBe(true);
+      expect(store.has('u2')).toBe(false);
+      expect(store.has('u3')).toBe(true);
+      expect(store.has('u4')).toBe(true);
     });
 
     it('exports atomic Redis/Valkey Lua script covering 413 and minute/day windows', () => {
@@ -54,7 +53,7 @@ describe('Level 13 Per-User Token Quota & 3-Layer EDoS Shield', () => {
         'DAY_TPD_EXCEEDED',
         'PEXPIRE',
       ]) {
-        assert.ok(VALKEY_PER_USER_QUOTA_LUA.includes(token), `Lua missing ${token}`);
+        expect(VALKEY_PER_USER_QUOTA_LUA.includes(token), `Lua missing ${token}`).toBeTruthy();
       }
     });
   });
@@ -65,22 +64,22 @@ describe('Level 13 Per-User Token Quota & 3-Layer EDoS Shield', () => {
       const mgr = new PerUserTokenQuotaManager({ now: () => now });
 
       const first = mgr.checkAndConsume({ subjectId: 'user-paste', estimatedInputTokens: 120 });
-      assert.equal(first.allowed, true);
-      assert.equal(first.httpStatus, 200);
+      expect(first.allowed).toBe(true);
+      expect(first.httpStatus).toBe(200);
 
       const abuse = mgr.checkAndConsume({ subjectId: 'user-paste', estimatedInputTokens: 50_000 });
-      assert.equal(abuse.allowed, false);
-      assert.equal(abuse.httpStatus, 413);
-      assert.equal(abuse.reason, 'SINGLE_PROMPT_TOO_LARGE');
-      assert.equal(abuse.headers['X-Quota-Blocked'], '1');
-      assert.equal(abuse.retryAfterSeconds, 0);
+      expect(abuse.allowed).toBe(false);
+      expect(abuse.httpStatus).toBe(413);
+      expect(abuse.reason).toBe('SINGLE_PROMPT_TOO_LARGE');
+      expect(abuse.headers['X-Quota-Blocked']).toBe('1');
+      expect(abuse.retryAfterSeconds).toBe(0);
 
       // Verify 0 tokens were added for the rejected 50,000-token prompt
       const snap = mgr.getSnapshot('user-paste');
-      assert.equal(snap.requestsMinute, 1);
-      assert.equal(snap.tokensMinute, 120);
-      assert.equal(snap.tokensDay, 120);
-      assert.equal(snap.violations, 1);
+      expect(snap.requestsMinute).toBe(1);
+      expect(snap.tokensMinute).toBe(120);
+      expect(snap.tokensDay).toBe(120);
+      expect(snap.violations).toBe(1);
     });
 
     it('enforces minute RPM and resets cleanly on next minute window', () => {
@@ -92,22 +91,22 @@ describe('Level 13 Per-User Token Quota & 3-Layer EDoS Shield', () => {
 
       for (let i = 0; i < 3; i++) {
         const res = mgr.checkAndConsume({ subjectId: 'rpm-user', estimatedInputTokens: 50 });
-        assert.equal(res.allowed, true);
-        assert.equal(res.remainingRequestsMinute, 2 - i);
+        expect(res.allowed).toBe(true);
+        expect(res.remainingRequestsMinute).toBe(2 - i);
       }
 
       const blocked = mgr.checkAndConsume({ subjectId: 'rpm-user', estimatedInputTokens: 50 });
-      assert.equal(blocked.allowed, false);
-      assert.equal(blocked.httpStatus, 429);
-      assert.equal(blocked.reason, 'MINUTE_RPM_EXCEEDED');
-      assert.equal(blocked.headers['X-Quota-Blocked'], '1');
-      assert.ok(blocked.retryAfterSeconds >= 1);
+      expect(blocked.allowed).toBe(false);
+      expect(blocked.httpStatus).toBe(429);
+      expect(blocked.reason).toBe('MINUTE_RPM_EXCEEDED');
+      expect(blocked.headers['X-Quota-Blocked']).toBe('1');
+      expect(blocked.retryAfterSeconds >= 1).toBeTruthy();
 
       now += 61_000;
       const recovered = mgr.checkAndConsume({ subjectId: 'rpm-user', estimatedInputTokens: 50 });
-      assert.equal(recovered.allowed, true);
-      assert.equal(recovered.remainingRequestsMinute, 2);
-      assert.equal(recovered.remainingRequestsDay, 16);
+      expect(recovered.allowed).toBe(true);
+      expect(recovered.remainingRequestsMinute).toBe(2);
+      expect(recovered.remainingRequestsDay).toBe(16);
     });
 
     it('enforces day RPD limit across minute boundaries until day rollover', () => {
@@ -119,17 +118,17 @@ describe('Level 13 Per-User Token Quota & 3-Layer EDoS Shield', () => {
 
       for (let i = 0; i < 4; i++) {
         now += 65_000;
-        assert.equal(mgr.checkAndConsume({ subjectId: 'rpd-user', estimatedInputTokens: 20 }).allowed, true);
+        expect(mgr.checkAndConsume({ subjectId: 'rpd-user', estimatedInputTokens: 20 }).allowed).toBe(true);
       }
 
       const blocked = mgr.checkAndConsume({ subjectId: 'rpd-user', estimatedInputTokens: 20 });
-      assert.equal(blocked.allowed, false);
-      assert.equal(blocked.httpStatus, 429);
-      assert.equal(blocked.reason, 'DAY_RPD_EXCEEDED');
-      assert.ok(blocked.retryAfterSeconds > 60);
+      expect(blocked.allowed).toBe(false);
+      expect(blocked.httpStatus).toBe(429);
+      expect(blocked.reason).toBe('DAY_RPD_EXCEEDED');
+      expect(blocked.retryAfterSeconds > 60).toBeTruthy();
 
       now += 86_400_000;
-      assert.equal(mgr.checkAndConsume({ subjectId: 'rpd-user', estimatedInputTokens: 20 }).allowed, true);
+      expect(mgr.checkAndConsume({ subjectId: 'rpd-user', estimatedInputTokens: 20 }).allowed).toBe(true);
     });
 
     it('enforces minute TPM and day TPD limits independently', () => {
@@ -145,20 +144,20 @@ describe('Level 13 Per-User Token Quota & 3-Layer EDoS Shield', () => {
         now: () => now,
       });
 
-      assert.equal(mgr.checkAndConsume({ subjectId: 'tpm-user', estimatedInputTokens: 300 }).allowed, true);
+      expect(mgr.checkAndConsume({ subjectId: 'tpm-user', estimatedInputTokens: 300 }).allowed).toBe(true);
       const minBlocked = mgr.checkAndConsume({ subjectId: 'tpm-user', estimatedInputTokens: 250 });
-      assert.equal(minBlocked.allowed, false);
-      assert.equal(minBlocked.httpStatus, 429);
-      assert.equal(minBlocked.reason, 'MINUTE_TPM_EXCEEDED');
+      expect(minBlocked.allowed).toBe(false);
+      expect(minBlocked.httpStatus).toBe(429);
+      expect(minBlocked.reason).toBe('MINUTE_TPM_EXCEEDED');
 
       // Advance 2 minutes: minute TPM resets, but day TPD (300/900 used) remains
       now += 120_000;
-      assert.equal(mgr.checkAndConsume({ subjectId: 'tpm-user', estimatedInputTokens: 350 }).allowed, true);
+      expect(mgr.checkAndConsume({ subjectId: 'tpm-user', estimatedInputTokens: 350 }).allowed).toBe(true);
       now += 120_000;
       const dayBlocked = mgr.checkAndConsume({ subjectId: 'tpm-user', estimatedInputTokens: 300 });
-      assert.equal(dayBlocked.allowed, false);
-      assert.equal(dayBlocked.httpStatus, 429);
-      assert.equal(dayBlocked.reason, 'DAY_TPD_EXCEEDED');
+      expect(dayBlocked.allowed).toBe(false);
+      expect(dayBlocked.httpStatus).toBe(429);
+      expect(dayBlocked.reason).toBe('DAY_TPD_EXCEEDED');
     });
 
     it('reconciles completionTokens and input delta via recordCompletionTokens', () => {
@@ -172,9 +171,9 @@ describe('Level 13 Per-User Token Quota & 3-Layer EDoS Shield', () => {
         completionTokens: 80,
       });
       // 600 + 80 + (150 - 600) = 230 tokens
-      assert.equal(snap.tokensMinute, 230);
-      assert.equal(snap.tokensDay, 230);
-      assert.equal(snap.remainingTokensMinute, DEFAULT_PER_USER_QUOTA_POLICY.maxTokensPerMinute - 230);
+      expect(snap.tokensMinute).toBe(230);
+      expect(snap.tokensDay).toBe(230);
+      expect(snap.remainingTokensMinute).toBe(DEFAULT_PER_USER_QUOTA_POLICY.maxTokensPerMinute - 230);
     });
 
     it('supports anonymous/authenticated/vip tiers with custom overrides and challenge threshold', () => {
@@ -185,19 +184,19 @@ describe('Level 13 Per-User Token Quota & 3-Layer EDoS Shield', () => {
         now: () => BASE_TIME,
       });
 
-      assert.equal(mgr.resolvePolicy('anonymous').maxRequestsPerMinute, 6);
-      assert.equal(mgr.resolvePolicy('authenticated').maxRequestsPerMinute, 12);
-      assert.equal(mgr.resolvePolicy('vip').maxRequestsPerMinute, 50);
+      expect(mgr.resolvePolicy('anonymous').maxRequestsPerMinute).toBe(6);
+      expect(mgr.resolvePolicy('authenticated').maxRequestsPerMinute).toBe(12);
+      expect(mgr.resolvePolicy('vip').maxRequestsPerMinute).toBe(50);
 
       // 3 violations on anonymous user triggers requiresChallenge
       for (let i = 1; i <= 3; i++) {
         const res = mgr.checkAndConsume({ subjectId: 'anon-1', tier: 'anonymous', estimatedInputTokens: 9999 });
-        assert.equal(res.allowed, false);
-        assert.equal(res.requiresChallenge, i >= 3);
-        if (i >= 3) assert.equal(res.headers['X-Quota-Challenge-Required'], '1');
+        expect(res.allowed).toBe(false);
+        expect(res.requiresChallenge).toBe(i >= 3);
+        if (i >= 3) expect(res.headers['X-Quota-Challenge-Required']).toBe('1');
       }
       mgr.reset('anon-1');
-      assert.equal(mgr.getSnapshot('anon-1', { tier: 'anonymous' }).violations, 0);
+      expect(mgr.getSnapshot('anon-1', { tier: 'anonymous' }).violations).toBe(0);
     });
   });
 
@@ -222,14 +221,14 @@ describe('Level 13 Per-User Token Quota & 3-Layer EDoS Shield', () => {
         { maxQueryChars: 300, maxPromptTokens: 120, maxHistoryTurns: 4, maxHistoryTurnChars: 150 }
       );
 
-      assert.equal(res.wasClamped, true);
-      assert.ok(res.tokensSaved > 50);
-      assert.ok(res.cleanQuery.includes('giấy màu nước 300gsm'));
-      assert.ok(!res.cleanQuery.includes('Old quoted message'));
-      assert.ok(!res.cleanQuery.includes('aaaaaaaaaa'));
-      assert.ok(res.cleanQuery.length <= 300);
-      assert.equal(res.cleanHistory.length, 4);
-      assert.ok(res.cleanHistory.every((t) => t.content.length <= 150));
+      expect(res.wasClamped).toBe(true);
+      expect(res.tokensSaved > 50).toBeTruthy();
+      expect(res.cleanQuery.includes('giấy màu nước 300gsm')).toBeTruthy();
+      expect(!res.cleanQuery.includes('Old quoted message')).toBeTruthy();
+      expect(!res.cleanQuery.includes('aaaaaaaaaa')).toBeTruthy();
+      expect(res.cleanQuery.length <= 300).toBeTruthy();
+      expect(res.cleanHistory.length).toBe(4);
+      expect(res.cleanHistory.every((t) => t.content.length <= 150)).toBeTruthy();
     });
 
     it('orchestrates 3-layer shield: 413 block on botnet & 50/50 split + token refund on email paste', async () => {
@@ -253,11 +252,11 @@ describe('Level 13 Per-User Token Quota & 3-Layer EDoS Shield', () => {
           return 'should not run';
         }
       );
-      assert.equal(blocked.allowed, false);
-      assert.equal(blocked.httpStatus, 413);
-      assert.equal(blocked.attempts, 0);
-      assert.equal(invoked, 0);
-      assert.equal(quotaManager.getSnapshot('bot-1').tokensMinute, 0);
+      expect(blocked.allowed).toBe(false);
+      expect(blocked.httpStatus).toBe(413);
+      expect(blocked.attempts).toBe(0);
+      expect(invoked).toBe(0);
+      expect(quotaManager.getSnapshot('bot-1').tokensMinute).toBe(0);
 
       const emailThread =
         'Tư vấn cọ tỉa nét mảnh ạ.\nOn Tue, Nov 18, 2026 at 10:00 AM User wrote:\n' +
@@ -269,47 +268,47 @@ describe('Level 13 Per-User Token Quota & 3-Layer EDoS Shield', () => {
           { subjectId: `legit-${i}`, query: emailThread, nowMs: BASE_TIME },
           async (ctx) => {
             seenPools.push(ctx.providerId);
-            assert.ok(!ctx.cleanQuery.includes('old quoted reply'));
+            expect(!ctx.cleanQuery.includes('old quoted reply')).toBeTruthy();
             return { result: 'Khạp khạp! Chọn cọ tỉa số 00 nha.', completionTokens: 20 };
           }
         );
-        assert.equal(ok.allowed, true);
-        assert.equal(ok.httpStatus, 200);
-        assert.ok(ok.tokensSaved > 0);
-        assert.ok(ok.snapshot.tokensMinute < ok.clamped!.rawTokens);
-        assert.ok(ok.headers['X-Quota-Remaining-Requests']);
-        assert.ok(ok.headers['X-Quota-Remaining-Tokens']);
+        expect(ok.allowed).toBe(true);
+        expect(ok.httpStatus).toBe(200);
+        expect(ok.tokensSaved > 0).toBeTruthy();
+        expect(ok.snapshot.tokensMinute < ok.clamped!.rawTokens).toBeTruthy();
+        expect(ok.headers['X-Quota-Remaining-Requests']).toBeTruthy();
+        expect(ok.headers['X-Quota-Remaining-Tokens']).toBeTruthy();
       }
 
-      assert.equal(seenPools.filter((p) => p === 'openai_small').length, 2);
-      assert.equal(seenPools.filter((p) => p === 'anthropic_small').length, 2);
+      expect(seenPools.filter((p) => p === 'openai_small').length).toBe(2);
+      expect(seenPools.filter((p) => p === 'anthropic_small').length).toBe(2);
     });
   });
 
   describe('4. simulateLevel13BudgetBurningChatbot', () => {
     it('proves SLA failures without QuotaManager, ContextBuilder, or 2nd Small pool', () => {
       const noQuota = simulateLevel13BudgetBurningChatbot({ hasQuotaManager: false });
-      assert.equal(noQuota.passedSla, false);
-      assert.equal(noQuota.edosAttacksBlocked, 0);
-      assert.ok(noQuota.edosTokensBurned > 0);
-      assert.ok(noQuota.costPerTaskUc > noQuota.budgetUc);
+      expect(noQuota.passedSla).toBe(false);
+      expect(noQuota.edosAttacksBlocked).toBe(0);
+      expect(noQuota.edosTokensBurned > 0).toBeTruthy();
+      expect(noQuota.costPerTaskUc > noQuota.budgetUc).toBeTruthy();
 
       const noContext = simulateLevel13BudgetBurningChatbot({ hasContextBuilder: false });
-      assert.equal(noContext.passedSla, false);
-      assert.equal(noContext.passedAccuracySla, false);
-      assert.ok(noContext.accuracyPct < 85);
+      expect(noContext.passedSla).toBe(false);
+      expect(noContext.passedAccuracySla).toBe(false);
+      expect(noContext.accuracyPct < 85).toBeTruthy();
 
       const onePool = simulateLevel13BudgetBurningChatbot({ activeSmallPools: 1 });
-      assert.equal(onePool.passedSla, false);
-      assert.equal(onePool.passedAnsweredSla, false);
-      assert.ok(onePool.answeredPct < 99);
+      expect(onePool.passedSla).toBe(false);
+      expect(onePool.passedAnsweredSla).toBe(false);
+      expect(onePool.answeredPct < 99).toBeTruthy();
 
       const noStream = simulateLevel13BudgetBurningChatbot({ stream: false });
-      assert.equal(noStream.passedSla, false);
-      assert.equal(noStream.passedTtftSla, false);
+      expect(noStream.passedSla).toBe(false);
+      expect(noStream.passedTtftSla).toBe(false);
 
       const noRetry = simulateLevel13BudgetBurningChatbot({ retryMode: 'none' });
-      assert.equal(noRetry.passedSla, false);
+      expect(noRetry.passedSla).toBe(false);
     });
 
     it('achieves 100% 3-Star SLA with 3-Layer EDoS Shield at 27,266 UC/task', () => {
@@ -321,16 +320,16 @@ describe('Level 13 Per-User Token Quota & 3-Layer EDoS Shield', () => {
         stream: true,
       });
 
-      assert.equal(optimal.totalTicks, 420);
-      assert.equal(optimal.legitimateTasks, 2760);
-      assert.equal(optimal.edosAttacksBlocked, optimal.edosAttacksAttempted);
-      assert.equal(optimal.edosTokensBurned, 0);
-      assert.ok(optimal.answeredPct >= 99);
-      assert.ok(optimal.ttftMs <= 2000);
-      assert.ok(optimal.accuracyPct >= 85);
-      assert.equal(optimal.costPerTaskUc, 27_266);
-      assert.equal(optimal.passedSla, true);
-      assert.equal(optimal.isThreeStarRecord, true);
+      expect(optimal.totalTicks).toBe(420);
+      expect(optimal.legitimateTasks).toBe(2760);
+      expect(optimal.edosAttacksBlocked).toBe(optimal.edosAttacksAttempted);
+      expect(optimal.edosTokensBurned).toBe(0);
+      expect(optimal.answeredPct >= 99).toBeTruthy();
+      expect(optimal.ttftMs <= 2000).toBeTruthy();
+      expect(optimal.accuracyPct >= 85).toBeTruthy();
+      expect(optimal.costPerTaskUc).toBe(27_266);
+      expect(optimal.passedSla).toBe(true);
+      expect(optimal.isThreeStarRecord).toBe(true);
     });
   });
 });

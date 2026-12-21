@@ -1,5 +1,4 @@
 import { describe, expect, it } from 'bun:test';
-import { createHmac } from 'crypto';
 import {
   AIRWALLEX_CURRENCY_SYMBOLS,
   AIRWALLEX_DEFAULT_CONFIG,
@@ -211,7 +210,7 @@ describe('@kido/payment-airwallex: Webhook Signature Verification', () => {
   const timestamp = '1727850000';
 
   it('should verify signature with timestamp correctly', () => {
-    const signature = createHmac('sha256', secret)
+    const signature = new Bun.CryptoHasher('sha256', secret)
       .update(`${timestamp}${payloadString}`)
       .digest('hex');
 
@@ -225,7 +224,7 @@ describe('@kido/payment-airwallex: Webhook Signature Verification', () => {
   });
 
   it('should verify signature without timestamp when omitted', () => {
-    const signature = createHmac('sha256', secret)
+    const signature = new Bun.CryptoHasher('sha256', secret)
       .update(payloadString)
       .digest('hex');
 
@@ -234,7 +233,7 @@ describe('@kido/payment-airwallex: Webhook Signature Verification', () => {
   });
 
   it('should reject tampered payload or wrong secret', () => {
-    const signature = createHmac('sha256', secret)
+    const signature = new Bun.CryptoHasher('sha256', secret)
       .update(`${timestamp}${payloadString}`)
       .digest('hex');
 
@@ -255,7 +254,7 @@ describe('@kido/payment-airwallex: Webhook Signature Verification', () => {
   });
 
   it('should parse valid webhook and reject invalid signature', () => {
-    const signature = createHmac('sha256', secret)
+    const signature = new Bun.CryptoHasher('sha256', secret)
       .update(`${timestamp}${payloadString}`)
       .digest('hex');
 

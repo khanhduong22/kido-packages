@@ -12,8 +12,7 @@
  *    - Cost <= 1.20¢/task (1,200,000 UC), proving Best Cost 1.0414¢/task (1,041,357 UC).
  */
 
-import { describe, it } from 'node:test';
-import assert from 'node:assert/strict';
+import { describe, it, expect } from 'bun:test';
 
 import {
   LocalCrossEncoderReranker,
@@ -86,14 +85,14 @@ describe('Level 09 Cross-Encoder Reranker & Two-Stage Retrieval Suite', () => {
 
       const results = await reranker.rerank(query, candidates);
 
-      assert.equal(results.length, 3);
+      expect(results.length).toBe(3);
       // Perfect match must be promoted to rank 1 despite starting at rank 2
-      assert.equal(results[0].id, 'chunk_exact');
-      assert.equal(results[0].rank, 1);
-      assert.equal(results[0].initialRank, 2);
-      assert(results[0].score > results[1].score);
-      assert(results[0].score >= 0.70);
-      assert(results[0].score <= 1.0);
+      expect(results[0].id).toBe('chunk_exact');
+      expect(results[0].rank).toBe(1);
+      expect(results[0].initialRank).toBe(2);
+      expect(results[0].score > results[1].score).toBeTruthy();
+      expect(results[0].score >= 0.70).toBeTruthy();
+      expect(results[0].score <= 1.0).toBeTruthy();
     });
 
     it('performs deterministic tie-breaking preserving lower initialRank', async () => {
@@ -106,14 +105,14 @@ describe('Level 09 Cross-Encoder Reranker & Two-Stage Retrieval Suite', () => {
 
       const results = await reranker.rerank('documentation snippet', identicalCandidates);
 
-      assert.equal(results.length, 3);
+      expect(results.length).toBe(3);
       // All scores are identical, so tie-breaker must sort by initialRank ascending (2 -> 4 -> 5)
-      assert.equal(results[0].id, 'chunk_a');
-      assert.equal(results[0].initialRank, 2);
-      assert.equal(results[1].id, 'chunk_m');
-      assert.equal(results[1].initialRank, 4);
-      assert.equal(results[2].id, 'chunk_z');
-      assert.equal(results[2].initialRank, 5);
+      expect(results[0].id).toBe('chunk_a');
+      expect(results[0].initialRank).toBe(2);
+      expect(results[1].id).toBe('chunk_m');
+      expect(results[1].initialRank).toBe(4);
+      expect(results[2].id).toBe('chunk_z');
+      expect(results[2].initialRank).toBe(5);
     });
 
     it('handles unaccented / diacritic-normalized Vietnamese search and minRelevanceScore', async () => {
@@ -135,9 +134,9 @@ describe('Level 09 Cross-Encoder Reranker & Two-Stage Retrieval Suite', () => {
 
       const results = await reranker.rerank(unaccentedQuery, candidates, { minRelevanceScore: 0.25 });
 
-      assert.equal(results.length, 1);
-      assert.equal(results[0].id, 'holbein_art');
-      assert(results[0].score >= 0.40);
+      expect(results.length).toBe(1);
+      expect(results[0].id).toBe('holbein_art');
+      expect(results[0].score >= 0.40).toBeTruthy();
     });
   });
 
@@ -176,13 +175,13 @@ describe('Level 09 Cross-Encoder Reranker & Two-Stage Retrieval Suite', () => {
 
       const results = await remoteApi.rerank('query string', candidates, { topK: 1 });
 
-      assert.equal(results.length, 1);
-      assert.equal(results[0].id, 'cand_b');
-      assert.equal(results[0].score, 0.982);
-      assert.equal(results[0].rank, 1);
-      assert.equal(authHeader, 'Bearer co-test-token-xyz');
-      assert.equal(passedPayload.query, 'query string');
-      assert.equal(passedPayload.top_n, 1);
+      expect(results.length).toBe(1);
+      expect(results[0].id).toBe('cand_b');
+      expect(results[0].score).toBe(0.982);
+      expect(results[0].rank).toBe(1);
+      expect(authHeader).toBe('Bearer co-test-token-xyz');
+      expect(passedPayload.query).toBe('query string');
+      expect(passedPayload.top_n).toBe(1);
     });
 
     it('falls back automatically to LocalCrossEncoderReranker when remote API returns HTTP 500 or throws', async () => {
@@ -207,11 +206,11 @@ describe('Level 09 Cross-Encoder Reranker & Two-Stage Retrieval Suite', () => {
 
       const results = await remoteApi.rerank('resolve network connection timeout', candidates);
 
-      assert.equal(results.length, 2);
-      assert.equal(results[0].id, 'target');
-      assert.equal(results[0].provider, 'local');
-      assert(results[0].explanation?.includes('Fallback from cohere'));
-      assert(callCount >= 2); // 1 initial + 1 retry
+      expect(results.length).toBe(2);
+      expect(results[0].id).toBe('target');
+      expect(results[0].provider).toBe('local');
+      expect(results[0].explanation?.includes('Fallback from cohere')).toBeTruthy();
+      expect(callCount >= 2).toBeTruthy(); // 1 initial + 1 retry
     });
   });
 
@@ -256,18 +255,18 @@ describe('Level 09 Cross-Encoder Reranker & Two-Stage Retrieval Suite', () => {
 
       const result = await pipeline.execute('khi hàng bị vỡ hoàn tiền cho khách');
 
-      assert.equal(result.stage1Count, 20);
-      assert.equal(result.stage2Count, 5);
-      assert.equal(result.finalCount, 5);
-      assert.equal(result.distractorsPruned, 15);
+      expect(result.stage1Count).toBe(20);
+      expect(result.stage2Count).toBe(5);
+      expect(result.finalCount).toBe(5);
+      expect(result.distractorsPruned).toBe(15);
       // The buried chunk at position 18 must be promoted to rank 1
-      assert.equal(result.finalCandidates[0].id, 'chunk_18_golden');
-      assert.equal(result.finalCandidates[0].rank, 1);
-      assert.equal(result.finalCandidates[0].initialRank, 18);
-      assert(result.finalCandidates[0].score >= 0.50);
-      assert(result.totalDurationMs >= 0);
-      assert(result.stage1DurationMs >= 0);
-      assert(result.stage2DurationMs >= 0);
+      expect(result.finalCandidates[0].id).toBe('chunk_18_golden');
+      expect(result.finalCandidates[0].rank).toBe(1);
+      expect(result.finalCandidates[0].initialRank).toBe(18);
+      expect(result.finalCandidates[0].score >= 0.50).toBeTruthy();
+      expect(result.totalDurationMs >= 0).toBeTruthy();
+      expect(result.stage1DurationMs >= 0).toBeTruthy();
+      expect(result.stage2DurationMs >= 0).toBeTruthy();
     });
 
     it('enforces minRelevanceScore threshold filtering to eliminate unrelated noise', async () => {
@@ -303,10 +302,10 @@ describe('Level 09 Cross-Encoder Reranker & Two-Stage Retrieval Suite', () => {
 
       const result = await pipelineWithThreshold.execute('hoàn tiền khi hàng vỡ');
       // Only the 1 golden candidate scores >= 0.35, all 19 unrelated docs are pruned
-      assert.equal(result.stage1Count, 20);
-      assert.equal(result.finalCount, 1);
-      assert.equal(result.finalCandidates[0].id, 'golden_refund');
-      assert(result.finalCandidates[0].score >= 0.50);
+      expect(result.stage1Count).toBe(20);
+      expect(result.finalCount).toBe(1);
+      expect(result.finalCandidates[0].id).toBe('golden_refund');
+      expect(result.finalCandidates[0].score >= 0.50).toBeTruthy();
     });
   });
 
@@ -316,46 +315,46 @@ describe('Level 09 Cross-Encoder Reranker & Two-Stage Retrieval Suite', () => {
   describe('4. GonnaCrash Level 09 3-Star SLA Simulation Verification', () => {
     it('fails 3-Star SLA when reranker is absent (accuracy ~72.5% < 85%)', () => {
       const naive = simulateLevel09FindTheRightChunk({ hasReranker: false, hasStreaming: true });
-      assert.equal(naive.passedCorrectSla, false);
-      assert(naive.correctPpm < 850_000);
-      assert.equal(naive.isThreeStarRecord, false);
+      expect(naive.passedCorrectSla).toBe(false);
+      expect(naive.correctPpm < 850_000).toBeTruthy();
+      expect(naive.isThreeStarRecord).toBe(false);
     });
 
     it('fails 3-Star SLA when streaming is absent (TTFT ~4.2s > 3.0s)', () => {
       const noStream = simulateLevel09FindTheRightChunk({ hasReranker: true, hasStreaming: false });
-      assert.equal(noStream.passedTtftSla, false);
-      assert(noStream.averageTtftMs > 3000);
-      assert.equal(noStream.isThreeStarRecord, false);
+      expect(noStream.passedTtftSla).toBe(false);
+      expect(noStream.averageTtftMs > 3000).toBeTruthy();
+      expect(noStream.isThreeStarRecord).toBe(false);
     });
 
     it('satisfies 100% GonnaCrash Level 09 3-Star SLA with Two-Stage Reranker + Streaming', () => {
       const winning = simulateLevel09FindTheRightChunk({ hasReranker: true, hasStreaming: true });
 
       // 1. Answered >= 99%
-      assert.equal(winning.passedAnsweredSla, true);
-      assert(winning.answeredPpm >= 990_000);
-      assert.equal(winning.answeredPpm, 1_000_000);
+      expect(winning.passedAnsweredSla).toBe(true);
+      expect(winning.answeredPpm >= 990_000).toBeTruthy();
+      expect(winning.answeredPpm).toBe(1_000_000);
 
       // 2. First Word <= 3.0s
-      assert.equal(winning.passedTtftSla, true);
-      assert(winning.averageTtftMs <= 3000);
-      assert.equal(winning.averageTtftMs, 880);
+      expect(winning.passedTtftSla).toBe(true);
+      expect(winning.averageTtftMs <= 3000).toBeTruthy();
+      expect(winning.averageTtftMs).toBe(880);
 
       // 3. Accuracy / Correct >= 85% (jumps from 72.5% to >= 87% / 91.67%)
-      assert.equal(winning.passedCorrectSla, true);
-      assert(winning.correctPpm >= 850_000);
-      assert.equal(winning.correctPpm, 916667);
-      assert(winning.accuracyImprovement >= 15);
+      expect(winning.passedCorrectSla).toBe(true);
+      expect(winning.correctPpm >= 850_000).toBeTruthy();
+      expect(winning.correctPpm).toBe(916667);
+      expect(winning.accuracyImprovement >= 15).toBeTruthy();
 
       // 4. Cost <= 1.20¢/task (1,200,000 UC), Best Cost = 1.0414¢/task (1,041,357 UC)
-      assert.equal(winning.passedCostSla, true);
-      assert(winning.costPerTaskUc <= 1_200_000);
-      assert.equal(winning.costPerTaskUc, 1041357);
-      assert.equal(winning.costPerTaskCents, 1.0414);
+      expect(winning.passedCostSla).toBe(true);
+      expect(winning.costPerTaskUc <= 1_200_000).toBeTruthy();
+      expect(winning.costPerTaskUc).toBe(1041357);
+      expect(winning.costPerTaskCents).toBe(1.0414);
 
       // 5. Overall 3-Star Record
-      assert.equal(winning.isThreeStarRecord, true);
-      assert(winning.verdict.includes('PASSED'));
+      expect(winning.isThreeStarRecord).toBe(true);
+      expect(winning.verdict.includes('PASSED')).toBeTruthy();
     });
   });
 
@@ -376,12 +375,12 @@ describe('Level 09 Cross-Encoder Reranker & Two-Stage Retrieval Suite', () => {
       };
 
       const candidate = adaptCatalogProductToCandidate(product, 2);
-      assert.equal(candidate.id, 'cat_prod_001');
-      assert.equal(candidate.title, 'Giấy Màu Nước Baohong 300gsm Vân Cold Press');
-      assert(candidate.content.includes('Baohong'));
-      assert(candidate.content.includes('135.000đ'));
-      assert.equal(candidate.initialScore, 0.84);
-      assert.equal(candidate.initialRank, 2);
+      expect(candidate.id).toBe('cat_prod_001');
+      expect(candidate.title).toBe('Giấy Màu Nước Baohong 300gsm Vân Cold Press');
+      expect(candidate.content.includes('Baohong')).toBeTruthy();
+      expect(candidate.content.includes('135.000đ')).toBeTruthy();
+      expect(candidate.initialScore).toBe(0.84);
+      expect(candidate.initialRank).toBe(2);
 
       const chunk = {
         id: 'chunk_leave_01',
@@ -393,11 +392,11 @@ describe('Level 09 Cross-Encoder Reranker & Two-Stage Retrieval Suite', () => {
       };
 
       const chunkCandidate = adaptDocumentChunkToCandidate(chunk, 1);
-      assert.equal(chunkCandidate.id, 'chunk_leave_01');
-      assert.equal(chunkCandidate.title, 'Quy định nghỉ phép năm');
-      assert.equal(chunkCandidate.initialScore, 0.91);
-      assert.equal(chunkCandidate.initialRank, 1);
-      assert.equal(chunkCandidate.metadata?.documentId, 'sop_leaves');
+      expect(chunkCandidate.id).toBe('chunk_leave_01');
+      expect(chunkCandidate.title).toBe('Quy định nghỉ phép năm');
+      expect(chunkCandidate.initialScore).toBe(0.91);
+      expect(chunkCandidate.initialRank).toBe(1);
+      expect(chunkCandidate.metadata?.documentId).toBe('sop_leaves');
     });
   });
 
@@ -420,81 +419,81 @@ describe('Level 09 Cross-Encoder Reranker & Two-Stage Retrieval Suite', () => {
         const r4 = queue.enqueue({ documentId: 'doc_high', content: 'High priority doc', priority: 'high' });
         const r5 = queue.enqueue({ documentId: 'doc_norm_2', content: 'Normal doc 2', priority: 'normal' });
 
-        assert.equal(r1.accepted, true);
-        assert.equal(r2.accepted, true);
-        assert.equal(queue.size(), 5);
+        expect(r1.accepted).toBe(true);
+        expect(r2.accepted).toBe(true);
+        expect(queue.size()).toBe(5);
 
         // Dequeue should follow priority descending: critical (3) -> high (2) -> normal (1) [FIFO] -> low (0)
         const j1 = queue.dequeue();
-        assert.equal(j1?.documentId, 'doc_crit');
-        assert.equal(j1?.status, 'processing');
-        assert(typeof j1?.startedAt === 'number');
+        expect(j1?.documentId).toBe('doc_crit');
+        expect(j1?.status).toBe('processing');
+        expect(typeof j1?.startedAt === 'number').toBeTruthy();
 
         const j2 = queue.dequeue();
-        assert.equal(j2?.documentId, 'doc_high');
+        expect(j2?.documentId).toBe('doc_high');
 
         const j3 = queue.dequeue();
-        assert.equal(j3?.documentId, 'doc_norm_1');
+        expect(j3?.documentId).toBe('doc_norm_1');
 
         const j4 = queue.dequeue();
-        assert.equal(j4?.documentId, 'doc_norm_2');
+        expect(j4?.documentId).toBe('doc_norm_2');
 
         const j5 = queue.dequeue();
-        assert.equal(j5?.documentId, 'doc_low');
+        expect(j5?.documentId).toBe('doc_low');
 
-        assert.equal(queue.dequeue(), null);
-        assert.equal(queue.isEmpty(), true);
+        expect(queue.dequeue()).toBe(null);
+        expect(queue.isEmpty()).toBe(true);
       });
 
       it('prevents duplicate pending or processing jobs when dedupKey matches', () => {
         const queue = new AsyncIngestionQueue();
 
         const first = queue.enqueue({ documentId: 'sop_wms_v1', content: 'Initial version' });
-        assert.equal(first.accepted, true);
-        assert.equal(first.isDuplicate, false);
-        assert.equal(queue.size(), 1);
+        expect(first.accepted).toBe(true);
+        expect(first.isDuplicate).toBe(false);
+        expect(queue.size()).toBe(1);
 
         // Duplicate enqueue with same documentId while first is still queued
         const duplicate = queue.enqueue({ documentId: 'sop_wms_v1', content: 'Updated content' });
-        assert.equal(duplicate.accepted, true);
-        assert.equal(duplicate.isDuplicate, true);
-        assert.equal(duplicate.jobId, first.jobId);
-        assert.equal(queue.size(), 1); // Size unchanged!
+        expect(duplicate.accepted).toBe(true);
+        expect(duplicate.isDuplicate).toBe(true);
+        expect(duplicate.jobId).toBe(first.jobId);
+        expect(queue.size()).toBe(1); // Size unchanged!
 
         // Dequeue first job into processing state
         const job = queue.dequeue();
-        assert.equal(job?.status, 'processing');
+        expect(job?.status).toBe('processing');
 
         // Attempting duplicate while processing should also deduplicate
         const dupWhileProcessing = queue.enqueue({ documentId: 'sop_wms_v1', content: 'Third try' });
-        assert.equal(dupWhileProcessing.isDuplicate, true);
+        expect(dupWhileProcessing.isDuplicate).toBe(true);
 
         // Complete job, which frees up dedupKey
         queue.markCompleted(first.jobId);
-        assert.equal(job?.status, 'completed');
+        expect(job?.status).toBe('completed');
 
         // Now a new job with the same key is accepted as net-new
         const fresh = queue.enqueue({ documentId: 'sop_wms_v1', content: 'Fresh version' });
-        assert.equal(fresh.accepted, true);
-        assert.equal(fresh.isDuplicate, false);
-        assert.notEqual(fresh.jobId, first.jobId);
+        expect(fresh.accepted).toBe(true);
+        expect(fresh.isDuplicate).toBe(false);
+        expect(fresh.jobId).not.toBe(first.jobId);
       });
 
       it('calculates oldestJobAgeMs and tracks metrics accurately', async () => {
         const queue = new AsyncIngestionQueue();
-        assert.equal(queue.getOldestJobAgeMs(), 0);
+        expect(queue.getOldestJobAgeMs()).toBe(0);
 
         queue.enqueue({ documentId: 'doc_old', content: 'Old doc' });
         await new Promise((r) => setTimeout(r, 15));
 
         const ageMs = queue.getOldestJobAgeMs();
-        assert(ageMs >= 10, `Expected oldestJobAgeMs >= 10ms, got ${ageMs}ms`);
+        expect(ageMs >= 10, `Expected oldestJobAgeMs >= 10ms, got ${ageMs}ms`).toBeTruthy();
 
         const stats = queue.getStats();
-        assert.equal(stats.queueDepth, 1);
-        assert.equal(stats.enqueued, 1);
-        assert.equal(stats.processed, 0);
-        assert.equal(stats.failed, 0);
+        expect(stats.queueDepth).toBe(1);
+        expect(stats.enqueued).toBe(1);
+        expect(stats.processed).toBe(0);
+        expect(stats.failed).toBe(0);
 
         const job = queue.dequeue();
         if (job) {
@@ -502,9 +501,9 @@ describe('Level 09 Cross-Encoder Reranker & Two-Stage Retrieval Suite', () => {
         }
 
         const afterStats = queue.getStats();
-        assert.equal(afterStats.queueDepth, 0);
-        assert.equal(afterStats.processed, 1);
-        assert.equal(afterStats.oldestJobAgeMs, 0);
+        expect(afterStats.queueDepth).toBe(0);
+        expect(afterStats.processed).toBe(1);
+        expect(afterStats.oldestJobAgeMs).toBe(0);
       });
 
       it('handles requeue with retry count and marks failed after maxRetries', () => {
@@ -512,29 +511,29 @@ describe('Level 09 Cross-Encoder Reranker & Two-Stage Retrieval Suite', () => {
         queue.enqueue({ documentId: 'doc_flaky', content: 'Flaky doc', maxRetries: 2 });
 
         const job = queue.dequeue()!;
-        assert.equal(job.retries, 0);
+        expect(job.retries).toBe(0);
 
         // Retry 1
         queue.requeue(job);
-        assert.equal(job.retries, 1);
-        assert.equal(job.status, 'retrying');
-        assert.equal(queue.size(), 1);
+        expect(job.retries).toBe(1);
+        expect(job.status).toBe('retrying');
+        expect(queue.size()).toBe(1);
 
         // Retry 2
         const jobTry2 = queue.dequeue()!;
         queue.requeue(jobTry2);
-        assert.equal(jobTry2.retries, 2);
-        assert.equal(queue.size(), 1);
+        expect(jobTry2.retries).toBe(2);
+        expect(queue.size()).toBe(1);
 
         // Retry 3 (exceeds maxRetries = 2)
         const jobTry3 = queue.dequeue()!;
         queue.requeue(jobTry3);
-        assert.equal(jobTry3.retries, 3);
-        assert.equal(jobTry3.status, 'failed');
-        assert.equal(queue.size(), 0); // Not re-inserted into queue
+        expect(jobTry3.retries).toBe(3);
+        expect(jobTry3.status).toBe('failed');
+        expect(queue.size()).toBe(0); // Not re-inserted into queue
 
         const stats = queue.getStats();
-        assert.equal(stats.failed, 1);
+        expect(stats.failed).toBe(1);
       });
 
       it('enforces backpressure when maxCapacity is reached', () => {
@@ -543,10 +542,10 @@ describe('Level 09 Cross-Encoder Reranker & Two-Stage Retrieval Suite', () => {
         const r2 = queue.enqueue({ documentId: 'd2', content: '2' });
         const r3 = queue.enqueue({ documentId: 'd3', content: '3' });
 
-        assert.equal(r1.accepted, true);
-        assert.equal(r2.accepted, true);
-        assert.equal(r3.accepted, false);
-        assert(r3.reason?.includes('capacity exceeded'));
+        expect(r1.accepted).toBe(true);
+        expect(r2.accepted).toBe(true);
+        expect(r3.accepted).toBe(false);
+        expect(r3.reason?.includes('capacity exceeded')).toBeTruthy();
       });
 
       it('fires onDrain listener when queue becomes empty and supports unregistering', () => {
@@ -561,7 +560,7 @@ describe('Level 09 Cross-Encoder Reranker & Two-Stage Retrieval Suite', () => {
         const job = queue.dequeue()!;
         queue.markCompleted(job.id);
 
-        assert.equal(drainCount, 1);
+        expect(drainCount).toBe(1);
 
         // Unsubscribe and verify no more events
         unsubscribe();
@@ -569,7 +568,7 @@ describe('Level 09 Cross-Encoder Reranker & Two-Stage Retrieval Suite', () => {
         const job2 = queue.dequeue()!;
         queue.markCompleted(job2.id);
 
-        assert.equal(drainCount, 1);
+        expect(drainCount).toBe(1);
       });
     });
 
@@ -584,22 +583,22 @@ describe('Level 09 Cross-Encoder Reranker & Two-Stage Retrieval Suite', () => {
         });
 
         const initialStats = pacer.getStats();
-        assert(initialStats.tokensAvailable <= 20);
-        assert.equal(initialStats.activeConcurrent, 0);
+        expect(initialStats.tokensAvailable <= 20).toBeTruthy();
+        expect(initialStats.activeConcurrent).toBe(0);
 
         // Acquire slot 1
         await pacer.acquire();
-        assert.equal(pacer.getStats().activeConcurrent, 1);
+        expect(pacer.getStats().activeConcurrent).toBe(1);
 
         // Acquire slot 2
         await pacer.acquire();
-        assert.equal(pacer.getStats().activeConcurrent, 2);
+        expect(pacer.getStats().activeConcurrent).toBe(2);
 
         // Release slots
         pacer.release();
-        assert.equal(pacer.getStats().activeConcurrent, 1);
+        expect(pacer.getStats().activeConcurrent).toBe(1);
         pacer.release();
-        assert.equal(pacer.getStats().activeConcurrent, 0);
+        expect(pacer.getStats().activeConcurrent).toBe(0);
       });
 
       it('triggers adaptive backoff on HTTP 429 and resets state on success', () => {
@@ -609,25 +608,25 @@ describe('Level 09 Cross-Encoder Reranker & Two-Stage Retrieval Suite', () => {
           backoffMaxMs: 2000,
         });
 
-        assert.equal(pacer.getStats().isInBackoff, false);
+        expect(pacer.getStats().isInBackoff).toBe(false);
 
         // Handle 429
         const backoffMs = pacer.handleRateLimit(429);
-        assert(backoffMs >= 100);
+        expect(backoffMs >= 100).toBeTruthy();
         const statsAfter429 = pacer.getStats();
-        assert.equal(statsAfter429.consecutive429s, 1);
-        assert.equal(statsAfter429.totalBackoffs, 1);
-        assert.equal(statsAfter429.isInBackoff, true);
-        assert.equal(statsAfter429.tokensAvailable, 0); // Token bucket drained!
+        expect(statsAfter429.consecutive429s).toBe(1);
+        expect(statsAfter429.totalBackoffs).toBe(1);
+        expect(statsAfter429.isInBackoff).toBe(true);
+        expect(statsAfter429.tokensAvailable).toBe(0); // Token bucket drained!
 
         // Second consecutive 429 increases backoff
         pacer.handleRateLimit(429);
-        assert.equal(pacer.getStats().consecutive429s, 2);
-        assert.equal(pacer.getStats().totalBackoffs, 2);
+        expect(pacer.getStats().consecutive429s).toBe(2);
+        expect(pacer.getStats().totalBackoffs).toBe(2);
 
         // Successful request resets consecutive backoffs
         pacer.handleSuccess();
-        assert.equal(pacer.getStats().consecutive429s, 0);
+        expect(pacer.getStats().consecutive429s).toBe(0);
       });
 
       it('validates decorrelated jitter and full jitter mathematical bounds', () => {
@@ -638,16 +637,16 @@ describe('Level 09 Cross-Encoder Reranker & Two-Stage Retrieval Suite', () => {
 
         for (let i = 0; i < 20; i++) {
           const sleep = computeIngestionDecorrelatedJitterMs(prev, init, max);
-          assert(sleep >= init, `Sleep ${sleep} must be >= init ${init}`);
-          assert(sleep <= max, `Sleep ${sleep} must be <= max ${max}`);
-          assert(sleep <= prev * 3, `Sleep ${sleep} must be <= prev * 3 (${prev * 3})`);
+          expect(sleep >= init, `Sleep ${sleep} must be >= init ${init}`).toBeTruthy();
+          expect(sleep <= max, `Sleep ${sleep} must be <= max ${max}`).toBeTruthy();
+          expect(sleep <= prev * 3, `Sleep ${sleep} must be <= prev * 3 (${prev * 3})`).toBeTruthy();
         }
 
         // Full jitter: sleep between 0 and min(max, base * 2^attempt)
         for (let attempt = 0; attempt < 5; attempt++) {
           const sleep = computeIngestionFullJitterMs(attempt, 50, 1000);
-          assert(sleep >= 0);
-          assert(sleep <= Math.min(1000, 50 * Math.pow(2, attempt)));
+          expect(sleep >= 0).toBeTruthy();
+          expect(sleep <= Math.min(1000, 50 * Math.pow(2, attempt))).toBeTruthy();
         }
       });
 
@@ -669,10 +668,10 @@ describe('Level 09 Cross-Encoder Reranker & Two-Stage Retrieval Suite', () => {
           return 'ok_embeddings';
         });
 
-        assert.equal(result, 'ok_embeddings');
-        assert.equal(callCount, 2);
-        assert.equal(pacer.getStats().totalBackoffs, 1);
-        assert.equal(pacer.getStats().consecutive429s, 0); // Reset on success
+        expect(result).toBe('ok_embeddings');
+        expect(callCount).toBe(2);
+        expect(pacer.getStats().totalBackoffs).toBe(1);
+        expect(pacer.getStats().consecutive429s).toBe(0); // Reset on success
       });
 
       it('executeWithPacing throws when retries exceed maxRetries', async () => {
@@ -683,8 +682,7 @@ describe('Level 09 Cross-Encoder Reranker & Two-Stage Retrieval Suite', () => {
         });
 
         let attempts = 0;
-        await assert.rejects(
-          async () => {
+        await expect(async () => {
             await pacer.executeWithPacing(
               async () => {
                 attempts++;
@@ -695,11 +693,9 @@ describe('Level 09 Cross-Encoder Reranker & Two-Stage Retrieval Suite', () => {
               0,
               2 // maxRetries = 2
             );
-          },
-          /Permanent rate limit failure/
-        );
+          }).rejects.toThrow(/Permanent rate limit failure/);
 
-        assert(attempts >= 3); // initial try + 2 retries
+        expect(attempts >= 3).toBeTruthy(); // initial try + 2 retries
       });
     });
 
@@ -712,10 +708,10 @@ describe('Level 09 Cross-Encoder Reranker & Two-Stage Retrieval Suite', () => {
         const rawChunks = ['c1', 'c2', 'c3', 'c4', 'c5', 'c6', 'c7', 'c8', 'c9'];
 
         const batches = chunker.batchChunks(rawChunks);
-        assert.equal(batches.length, 3);
-        assert.deepEqual(batches[0], ['c1', 'c2', 'c3', 'c4']);
-        assert.deepEqual(batches[1], ['c5', 'c6', 'c7', 'c8']);
-        assert.deepEqual(batches[2], ['c9']);
+        expect(batches.length).toBe(3);
+        expect(batches[0]).toEqual(['c1', 'c2', 'c3', 'c4']);
+        expect(batches[1]).toEqual(['c5', 'c6', 'c7', 'c8']);
+        expect(batches[2]).toEqual(['c9']);
       });
 
       it('splits micro-batches when estimated token boundary is exceeded', () => {
@@ -727,10 +723,10 @@ describe('Level 09 Cross-Encoder Reranker & Two-Stage Retrieval Suite', () => {
 
         const batches = chunker.batchChunks([longChunk1, longChunk2, longChunk3]);
         // Even though maxBatchSize is 10, combining any two chunks exceeds 500 tokens!
-        assert.equal(batches.length, 3);
-        assert.deepEqual(batches[0], [longChunk1]);
-        assert.deepEqual(batches[1], [longChunk2]);
-        assert.deepEqual(batches[2], [longChunk3]);
+        expect(batches.length).toBe(3);
+        expect(batches[0]).toEqual([longChunk1]);
+        expect(batches[1]).toEqual([longChunk2]);
+        expect(batches[2]).toEqual([longChunk3]);
       });
 
       it('bundles DocumentChunk objects preserving chunk metadata and token counts', () => {
@@ -742,17 +738,17 @@ describe('Level 09 Cross-Encoder Reranker & Two-Stage Retrieval Suite', () => {
         ];
 
         const batches = chunker.batchDocumentChunks(docChunks);
-        assert.equal(batches.length, 2);
-        assert.equal(batches[0].length, 2);
-        assert.equal(batches[1].length, 1);
-        assert.equal(batches[0][0].id, 'c1');
-        assert.equal(batches[1][0].id, 'c3');
+        expect(batches.length).toBe(2);
+        expect(batches[0].length).toBe(2);
+        expect(batches[1].length).toBe(1);
+        expect(batches[0][0].id).toBe('c1');
+        expect(batches[1][0].id).toBe('c3');
       });
 
       it('handles empty chunks array gracefully', () => {
         const chunker = new MicroBatchChunker();
-        assert.deepEqual(chunker.batchChunks([]), []);
-        assert.deepEqual(chunker.batchDocumentChunks([]), []);
+        expect(chunker.batchChunks([])).toEqual([]);
+        expect(chunker.batchDocumentChunks([])).toEqual([]);
       });
     });
 
@@ -768,17 +764,17 @@ describe('Level 09 Cross-Encoder Reranker & Two-Stage Retrieval Suite', () => {
 
         const { query, params } = buildPgvectorBatchInsertSql(items, { tableName: 'DocumentChunk' });
 
-        assert(query.includes('INSERT INTO "DocumentChunk"'));
-        assert(query.includes('($1, $2, $3, $4::vector, NOW())'));
-        assert(query.includes('($5, $6, $7, $8::vector, NOW())'));
-        assert(query.includes('ON CONFLICT ("id") DO UPDATE SET'));
+        expect(query.includes('INSERT INTO "DocumentChunk"')).toBeTruthy();
+        expect(query.includes('($1, $2, $3, $4::vector, NOW())')).toBeTruthy();
+        expect(query.includes('($5, $6, $7, $8::vector, NOW())')).toBeTruthy();
+        expect(query.includes('ON CONFLICT ("id") DO UPDATE SET')).toBeTruthy();
 
-        assert.equal(params.length, 8);
-        assert.equal(params[0], 'chunk_1');
-        assert.equal(params[1], 'doc_1');
-        assert.equal(params[2], 'Text 1');
-        assert.equal(params[3], '[0.1,0.2,0.3]');
-        assert.equal(params[4], 'chunk_2');
+        expect(params.length).toBe(8);
+        expect(params[0]).toBe('chunk_1');
+        expect(params[1]).toBe('doc_1');
+        expect(params[2]).toBe('Text 1');
+        expect(params[3]).toBe('[0.1,0.2,0.3]');
+        expect(params[4]).toBe('chunk_2');
       });
 
       it('supports halfvec cast and custom database schema', () => {
@@ -792,14 +788,14 @@ describe('Level 09 Cross-Encoder Reranker & Two-Stage Retrieval Suite', () => {
           useHalfvec: true,
         });
 
-        assert(query.includes('"acme"."KnowledgeChunk"'));
-        assert(query.includes('$4::halfvec'));
+        expect(query.includes('"acme"."KnowledgeChunk"')).toBeTruthy();
+        expect(query.includes('$4::halfvec')).toBeTruthy();
       });
 
       it('returns empty query and empty params when input items is empty', () => {
         const result = buildPgvectorBatchInsertSql([]);
-        assert.equal(result.query, '');
-        assert.deepEqual(result.params, []);
+        expect(result.query).toBe('');
+        expect(result.params).toEqual([]);
       });
     });
 
@@ -842,20 +838,20 @@ describe('Level 09 Cross-Encoder Reranker & Two-Stage Retrieval Suite', () => {
         // Start worker and drain
         worker.start();
         const drained = await worker.drain(2000);
-        assert.equal(drained, true);
+        expect(drained).toBe(true);
         await worker.stop();
 
         // Verify processing
         const stats = worker.getStats();
-        assert.equal(stats.totalJobsProcessed, 2);
-        assert.equal(stats.totalJobsFailed, 0);
-        assert(stats.totalChunksEmbedded >= 2);
-        assert.equal(stats.isDrained, true);
+        expect(stats.totalJobsProcessed).toBe(2);
+        expect(stats.totalJobsFailed).toBe(0);
+        expect(stats.totalChunksEmbedded >= 2).toBeTruthy();
+        expect(stats.isDrained).toBe(true);
 
-        assert(embeddedBatches.length >= 1);
-        assert(upsertedItems.length >= 2);
-        assert.equal(upsertedItems[0].documentId, 'doc_sop_hr');
-        assert.deepEqual(upsertedItems[0].embedding, [0.123, 0.456, 0.789]);
+        expect(embeddedBatches.length >= 1).toBeTruthy();
+        expect(upsertedItems.length >= 2).toBeTruthy();
+        expect(upsertedItems[0].documentId).toBe('doc_sop_hr');
+        expect(upsertedItems[0].embedding).toEqual([0.123, 0.456, 0.789]);
       });
 
       it('requeues on transient error and marks failed after maxRetries', async () => {
@@ -890,10 +886,10 @@ describe('Level 09 Cross-Encoder Reranker & Two-Stage Retrieval Suite', () => {
         await worker.stop();
 
         const stats = worker.getStats();
-        assert.equal(stats.totalJobsProcessed, 0);
-        assert.equal(stats.totalJobsFailed, 1);
-        assert.equal(jobErrors, 1);
-        assert(embedAttempts >= 2); // Initial attempt + 1 retry
+        expect(stats.totalJobsProcessed).toBe(0);
+        expect(stats.totalJobsFailed).toBe(1);
+        expect(jobErrors).toBe(1);
+        expect(embedAttempts >= 2).toBeTruthy(); // Initial attempt + 1 retry
       });
     });
 
@@ -905,31 +901,31 @@ describe('Level 09 Cross-Encoder Reranker & Two-Stage Retrieval Suite', () => {
         const naive = simulateLevel10FreshDocsHourly({ hasQueue: false });
 
         // 1. Ingestion collapse: >600 requests dropped with HTTP 429
-        assert.equal(naive.passedFreshDocsSla, false);
-        assert.equal(naive.http429DropCount, 600); // 10 req/s overflow * 60s
-        assert.equal(naive.freshDocsAnsweredPpm, 833333); // Only 83.3% < 99.9%
-        assert.equal(naive.passedJobsCompletedSla, false);
+        expect(naive.passedFreshDocsSla).toBe(false);
+        expect(naive.http429DropCount).toBe(600); // 10 req/s overflow * 60s
+        expect(naive.freshDocsAnsweredPpm).toBe(833333); // Only 83.3% < 99.9%
+        expect(naive.passedJobsCompletedSla).toBe(false);
 
         // 2. Realtime Q&A starved due to thread pool exhaustion
-        assert.equal(naive.passedQaAnsweredSla, false);
-        assert.equal(naive.qaAnsweredPpm, 780000); // 78% < 99%
-        assert.equal(naive.passedQaFirstWordSla, false);
-        assert.equal(naive.qaFirstWordSec, 4.8);   // 4.8s > 3.0s SLA
-        assert.equal(naive.passedQaCorrectSla, false);
-        assert.equal(naive.qaCorrectPpm, 506667); // 50.67% < 72%
+        expect(naive.passedQaAnsweredSla).toBe(false);
+        expect(naive.qaAnsweredPpm).toBe(780000); // 78% < 99%
+        expect(naive.passedQaFirstWordSla).toBe(false);
+        expect(naive.qaFirstWordSec).toBe(4.8);   // 4.8s > 3.0s SLA
+        expect(naive.passedQaCorrectSla).toBe(false);
+        expect(naive.qaCorrectPpm).toBe(506667); // 50.67% < 72%
 
         // 3. Overall failure
-        assert.equal(naive.isThreeStarRecord, false);
-        assert(naive.verdict.includes('FAILED'));
+        expect(naive.isThreeStarRecord).toBe(false);
+        expect(naive.verdict.includes('FAILED')).toBeTruthy();
       });
 
       it('fails 3-Star SLA when queue exists but pacer is disabled (burst 429 drops)', () => {
         const unpaced = simulateLevel10FreshDocsHourly({ hasQueue: true, hasPacer: false, hasMicroBatching: false });
 
-        assert.equal(unpaced.passedFreshDocsSla, false);
-        assert(unpaced.http429DropCount > 0);
-        assert.equal(unpaced.isThreeStarRecord, false);
-        assert(unpaced.verdict.includes('FAILED'));
+        expect(unpaced.passedFreshDocsSla).toBe(false);
+        expect(unpaced.http429DropCount > 0).toBeTruthy();
+        expect(unpaced.isThreeStarRecord).toBe(false);
+        expect(unpaced.verdict.includes('FAILED')).toBeTruthy();
       });
 
       it('satisfies 100% GonnaCrash Level 10 3-Star SLA with Asynchronous Paced Pipeline', () => {
@@ -942,32 +938,32 @@ describe('Level 09 Cross-Encoder Reranker & Two-Stage Retrieval Suite', () => {
         });
 
         // 1. Ingestion SLA: fresh docs answered >= 99.9%, jobs completed >= 99.9%
-        assert.equal(winning.passedFreshDocsSla, true);
-        assert.equal(winning.freshDocsAnsweredPpm, 1_000_000); // 100% fresh docs answered
-        assert.equal(winning.passedJobsCompletedSla, true);
-        assert.equal(winning.jobsCompletedPpm, 1_000_000);    // 100% jobs completed
-        assert.equal(winning.http429DropCount, 0);            // 0% rate limit drops!
+        expect(winning.passedFreshDocsSla).toBe(true);
+        expect(winning.freshDocsAnsweredPpm).toBe(1_000_000); // 100% fresh docs answered
+        expect(winning.passedJobsCompletedSla).toBe(true);
+        expect(winning.jobsCompletedPpm).toBe(1_000_000);    // 100% jobs completed
+        expect(winning.http429DropCount).toBe(0);            // 0% rate limit drops!
 
         // 2. Oldest job waiting SLA: <= 600s (10 minutes)
-        assert.equal(winning.passedOldestJobSla, true);
-        assert(winning.oldestJobWaitingSec <= 600);
-        assert.equal(winning.oldestJobWaitingSec, 490);       // ~490s well within 10 min window
+        expect(winning.passedOldestJobSla).toBe(true);
+        expect(winning.oldestJobWaitingSec <= 600).toBeTruthy();
+        expect(winning.oldestJobWaitingSec).toBe(490);       // ~490s well within 10 min window
 
         // 3. Realtime Q&A stream SLA: answered >= 99%, TTFT <= 3.0s, correct >= 72%
-        assert.equal(winning.passedQaAnsweredSla, true);
-        assert.equal(winning.qaAnsweredPpm, 1_000_000);       // 100% Q&A answered
-        assert.equal(winning.passedQaFirstWordSla, true);
-        assert.equal(winning.qaFirstWordSec, 0.88);           // 880ms TTFT <= 3.0s
-        assert.equal(winning.passedQaCorrectSla, true);
-        assert.equal(winning.qaCorrectPpm, 760000);           // 76% correct >= 72%
+        expect(winning.passedQaAnsweredSla).toBe(true);
+        expect(winning.qaAnsweredPpm).toBe(1_000_000);       // 100% Q&A answered
+        expect(winning.passedQaFirstWordSla).toBe(true);
+        expect(winning.qaFirstWordSec).toBe(0.88);           // 880ms TTFT <= 3.0s
+        expect(winning.passedQaCorrectSla).toBe(true);
+        expect(winning.qaCorrectPpm).toBe(760000);           // 76% correct >= 72%
 
         // 4. Budget & Best Cost SLA: <= 1.10¢/task, proving 0.9514¢/task record
-        assert.equal(winning.passedCostSla, true);
-        assert(winning.costPerTaskUc <= 1_100_000);
-        assert.equal(winning.costPerTaskUc, 951361);          // Exactly 951,361 UC
-        assert.equal(winning.costPerTaskCents, 0.9514);       // 0.9514¢/task
-        assert.equal(winning.isThreeStarRecord, true);
-        assert(winning.verdict.includes('PASSED'));
+        expect(winning.passedCostSla).toBe(true);
+        expect(winning.costPerTaskUc <= 1_100_000).toBeTruthy();
+        expect(winning.costPerTaskUc).toBe(951361);          // Exactly 951,361 UC
+        expect(winning.costPerTaskCents).toBe(0.9514);       // 0.9514¢/task
+        expect(winning.isThreeStarRecord).toBe(true);
+        expect(winning.verdict.includes('PASSED')).toBeTruthy();
       });
 
       it('detects cost regression if workerCount is scaled to 2, failing exact 3-Star Best Cost record', () => {
@@ -979,8 +975,8 @@ describe('Level 09 Cross-Encoder Reranker & Two-Stage Retrieval Suite', () => {
           workerCount: 2, // 2 Tier-S Workers incurs +193 UC
         });
 
-        assert.equal(scaled.costPerTaskUc, 951554); // 951,361 + 193 = 951,554 UC
-        assert.equal(scaled.isThreeStarRecord, false); // Fails the strict best-cost record
+        expect(scaled.costPerTaskUc).toBe(951554); // 951,361 + 193 = 951,554 UC
+        expect(scaled.isThreeStarRecord).toBe(false); // Fails the strict best-cost record
       });
     });
 
@@ -999,13 +995,13 @@ describe('Level 09 Cross-Encoder Reranker & Two-Stage Retrieval Suite', () => {
         };
 
         const job = adaptKnowledgeDocumentToIngestionJob(sampleDoc, 'high');
-        assert.equal(job.documentId, 'doc_art_guide');
-        assert.equal(job.title, 'Hướng dẫn bảo quản cọ màu nước lông chồn');
-        assert.equal(job.priority, 2); // high = 2
-        assert.equal(job.status, 'queued');
-        assert.equal(job.metadata?.tenantId, 'acme_vn');
-        assert.equal(job.metadata?.author, 'Kido');
-        assert.equal(job.dedupKey, 'doc_art_guide');
+        expect(job.documentId).toBe('doc_art_guide');
+        expect(job.title).toBe('Hướng dẫn bảo quản cọ màu nước lông chồn');
+        expect(job.priority).toBe(2); // high = 2
+        expect(job.status).toBe('queued');
+        expect(job.metadata?.tenantId).toBe('acme_vn');
+        expect(job.metadata?.author).toBe('Kido');
+        expect(job.dedupKey).toBe('doc_art_guide');
       });
 
       it('creates and runs an end-to-end commerce async ingestion pipeline with mock DB executeRaw', async () => {
@@ -1033,26 +1029,26 @@ describe('Level 09 Cross-Encoder Reranker & Two-Stage Retrieval Suite', () => {
           'critical'
         );
 
-        assert.equal(response.accepted, true);
-        assert.equal(response.status, 'queued');
-        assert(response.estimatedWaitMs >= 0);
+        expect(response.accepted).toBe(true);
+        expect(response.status).toBe('queued');
+        expect(response.estimatedWaitMs >= 0).toBeTruthy();
 
         // 2. Start worker and drain
         pipeline.start();
         const drained = await pipeline.drain(2000);
-        assert.equal(drained, true);
+        expect(drained).toBe(true);
         await pipeline.stop();
 
         // 3. Verify PostgreSQL batch query was executed
-        assert(executedQueries.length >= 1);
+        expect(executedQueries.length >= 1).toBeTruthy();
         const { query, params } = executedQueries[0];
-        assert(query.includes('INSERT INTO "DocumentChunk"'));
-        assert(query.includes('$4::halfvec'));
-        assert.equal(params[1], 'sop_cash_handling');
+        expect(query.includes('INSERT INTO "DocumentChunk"')).toBeTruthy();
+        expect(query.includes('$4::halfvec')).toBeTruthy();
+        expect(params[1]).toBe('sop_cash_handling');
 
         const stats = pipeline.getStats();
-        assert.equal(stats.totalJobsProcessed, 1);
-        assert.equal(stats.isDrained, true);
+        expect(stats.totalJobsProcessed).toBe(1);
+        expect(stats.isDrained).toBe(true);
       });
     });
   });
@@ -1077,10 +1073,10 @@ describe('Level 09 Cross-Encoder Reranker & Two-Stage Retrieval Suite', () => {
         ].join('\n');
 
         const cleaned = stripEmailReplyChain(input);
-        assert(!cleaned.includes('Quý khách vui lòng cung cấp video khui hàng.'));
-        assert(!cleaned.includes('Đơn hàng của tôi đã được giao chưa?'));
-        assert(cleaned.includes('Chào bạn, đơn hàng màu nước của tôi bị vỡ hũ màu trắng khi nhận hàng.'));
-        assert(cleaned.includes('Tôi cần đổi sản phẩm mới hoặc hoàn tiền.'));
+        expect(!cleaned.includes('Quý khách vui lòng cung cấp video khui hàng.')).toBeTruthy();
+        expect(!cleaned.includes('Đơn hàng của tôi đã được giao chưa?')).toBeTruthy();
+        expect(cleaned.includes('Chào bạn, đơn hàng màu nước của tôi bị vỡ hũ màu trắng khi nhận hàng.')).toBeTruthy();
+        expect(cleaned.includes('Tôi cần đổi sản phẩm mới hoặc hoàn tiền.')).toBeTruthy();
       });
 
       it('strips Gmail / Apple Mail reply headers (On ... wrote:)', () => {
@@ -1092,9 +1088,9 @@ describe('Level 09 Cross-Encoder Reranker & Two-Stage Retrieval Suite', () => {
         ].join('\n');
 
         const cleaned = stripEmailReplyChain(input);
-        assert.equal(cleaned, 'Please cancel my subscription and issue a full refund immediately.');
-        assert(!cleaned.includes('On Mon, Jan 15'));
-        assert(!cleaned.includes('support@example.com'));
+        expect(cleaned).toBe('Please cancel my subscription and issue a full refund immediately.');
+        expect(!cleaned.includes('On Mon, Jan 15')).toBeTruthy();
+        expect(!cleaned.includes('support@example.com')).toBeTruthy();
       });
 
       it('strips standard Outlook / Exchange dividers and multi-line headers', () => {
@@ -1111,10 +1107,10 @@ describe('Level 09 Cross-Encoder Reranker & Two-Stage Retrieval Suite', () => {
         ].join('\n');
 
         const cleaned = stripEmailReplyChain(input);
-        assert.equal(cleaned, 'Hệ thống POS tại chi nhánh Quận 1 không đồng bộ được tồn kho.');
-        assert(!cleaned.includes('Original Message'));
-        assert(!cleaned.includes('Store Manager'));
-        assert(!cleaned.includes('Tồn kho cọ vẽ lông chồn'));
+        expect(cleaned).toBe('Hệ thống POS tại chi nhánh Quận 1 không đồng bộ được tồn kho.');
+        expect(!cleaned.includes('Original Message')).toBeTruthy();
+        expect(!cleaned.includes('Store Manager')).toBeTruthy();
+        expect(!cleaned.includes('Tồn kho cọ vẽ lông chồn')).toBeTruthy();
       });
 
       it('strips Exchange 10+ underscore horizontal rule dividers', () => {
@@ -1126,8 +1122,8 @@ describe('Level 09 Cross-Encoder Reranker & Two-Stage Retrieval Suite', () => {
         ].join('\n');
 
         const cleaned = stripEmailReplyChain(input);
-        assert.equal(cleaned, 'Vui lòng cập nhật chiết khấu 15% cho khách VIP.');
-        assert(!cleaned.includes('accounting@acme-store.example.com'));
+        expect(cleaned).toBe('Vui lòng cập nhật chiết khấu 15% cho khách VIP.');
+        expect(!cleaned.includes('accounting@acme-store.example.com')).toBeTruthy();
       });
 
       it('strips Vietnamese email reply threads (Vào lúc ..., ... đã viết: / Ngày ... / Thư gốc)', () => {
@@ -1142,10 +1138,10 @@ describe('Level 09 Cross-Encoder Reranker & Two-Stage Retrieval Suite', () => {
         ].join('\n');
 
         const cleaned = stripEmailReplyChain(input);
-        assert.equal(cleaned, 'Tôi muốn thay đổi địa chỉ giao hàng sang 123 Nguyễn Huệ, Quận 1.');
-        assert(!cleaned.includes('Nguyen Van A'));
-        assert(!cleaned.includes('CSKH Acme'));
-        assert(!cleaned.includes('giấy vẽ Arches'));
+        expect(cleaned).toBe('Tôi muốn thay đổi địa chỉ giao hàng sang 123 Nguyễn Huệ, Quận 1.');
+        expect(!cleaned.includes('Nguyen Van A')).toBeTruthy();
+        expect(!cleaned.includes('CSKH Acme')).toBeTruthy();
+        expect(!cleaned.includes('giấy vẽ Arches')).toBeTruthy();
       });
 
       it('strips multilingual headers (French, German, Spanish)', () => {
@@ -1154,21 +1150,21 @@ describe('Level 09 Cross-Encoder Reranker & Two-Stage Retrieval Suite', () => {
           'Le 10 nov. 2025 à 09:30, Jean-Luc Dupont a écrit :',
           'Merci pour votre commande.',
         ].join('\n');
-        assert.equal(stripEmailReplyChain(french), 'Pouvez-vous confirmer ma commande ?');
+        expect(stripEmailReplyChain(french)).toBe('Pouvez-vous confirmer ma commande ?');
 
         const german = [
           'Ich möchte meine Bestellung stornieren.',
           'Am 15.01.2025 schrieb Max Mustermann:',
           'Ihre Bestellung ist eingegangen.',
         ].join('\n');
-        assert.equal(stripEmailReplyChain(german), 'Ich möchte meine Bestellung stornieren.');
+        expect(stripEmailReplyChain(german)).toBe('Ich möchte meine Bestellung stornieren.');
 
         const spanish = [
           'Por favor cambien mi dirección de entrega.',
           'El 15 de enero de 2025, Carlos escribió:',
           'Su pedido ha sido enviado.',
         ].join('\n');
-        assert.equal(stripEmailReplyChain(spanish), 'Por favor cambien mi dirección de entrega.');
+        expect(stripEmailReplyChain(spanish)).toBe('Por favor cambien mi dirección de entrega.');
       });
 
       it('strips forwarded message indicators (-----Forwarded message----- / Begin forwarded message:)', () => {
@@ -1182,16 +1178,16 @@ describe('Level 09 Cross-Encoder Reranker & Two-Stage Retrieval Suite', () => {
         ].join('\n');
 
         const cleaned = stripEmailReplyChain(input);
-        assert.equal(cleaned, 'Chuyển tiếp báo cáo lỗi thanh toán qua cổng ZaloPay.');
-        assert(!cleaned.includes('khachhang@gmail.com'));
+        expect(cleaned).toBe('Chuyển tiếp báo cáo lỗi thanh toán qua cổng ZaloPay.');
+        expect(!cleaned.includes('khachhang@gmail.com')).toBeTruthy();
       });
 
       it('does not trigger false positives on mid-sentence words', () => {
         const text = 'On Monday we will release version 2.0 with enhanced streaming capabilities.';
-        assert.equal(stripEmailReplyChain(text), text);
+        expect(stripEmailReplyChain(text)).toBe(text);
 
         const vnText = 'Vào lúc này chúng tôi chưa có nhu cầu mua thêm tài khoản.';
-        assert.equal(stripEmailReplyChain(vnText), vnText);
+        expect(stripEmailReplyChain(vnText)).toBe(vnText);
       });
     });
 
@@ -1207,8 +1203,8 @@ describe('Level 09 Cross-Encoder Reranker & Two-Stage Retrieval Suite', () => {
         ].join('\n');
 
         const cleaned = stripLegalDisclaimers(input);
-        assert.equal(cleaned, 'The customer has requested an expedited replacement brush.');
-        assert(!cleaned.includes('confidential and intended solely'));
+        expect(cleaned).toBe('The customer has requested an expedited replacement brush.');
+        expect(!cleaned.includes('confidential and intended solely')).toBeTruthy();
       });
 
       it('strips Privileged/Confidential Information boilerplate and unintended recipient warnings', () => {
@@ -1219,8 +1215,8 @@ describe('Level 09 Cross-Encoder Reranker & Two-Stage Retrieval Suite', () => {
         ].join('\n');
 
         const cleaned = stripLegalDisclaimers(input);
-        assert.equal(cleaned, 'Please process refund for order #LIM-9921.');
-        assert(!cleaned.includes('Privileged/Confidential Information'));
+        expect(cleaned).toBe('Please process refund for order #LIM-9921.');
+        expect(!cleaned.includes('Privileged/Confidential Information')).toBeTruthy();
       });
 
       it('strips Vietnamese corporate confidentiality notices and statutory warnings', () => {
@@ -1231,8 +1227,8 @@ describe('Level 09 Cross-Encoder Reranker & Two-Stage Retrieval Suite', () => {
         ].join('\n');
 
         const cleaned = stripLegalDisclaimers(input);
-        assert.equal(cleaned, 'Biên bản đối soát ca làm việc ngày 17/11 đã được gửi.');
-        assert(!cleaned.includes('Email này và các tệp đính kèm là bảo mật'));
+        expect(cleaned).toBe('Biên bản đối soát ca làm việc ngày 17/11 đã được gửi.');
+        expect(!cleaned.includes('Email này và các tệp đính kèm là bảo mật')).toBeTruthy();
       });
 
       it('strips environmental printing reminders and anti-virus security scanner notices', () => {
@@ -1244,10 +1240,10 @@ describe('Level 09 Cross-Encoder Reranker & Two-Stage Retrieval Suite', () => {
         ].join('\n');
 
         const cleaned = stripLegalDisclaimers(input);
-        assert.equal(cleaned, 'Cần kiểm tra lại hạn mức tồn kho giấy màu nước Fabriano.');
-        assert(!cleaned.includes('environment before printing'));
-        assert(!cleaned.includes('Proofpoint'));
-        assert(!cleaned.includes('ClamAV'));
+        expect(cleaned).toBe('Cần kiểm tra lại hạn mức tồn kho giấy màu nước Fabriano.');
+        expect(!cleaned.includes('environment before printing')).toBeTruthy();
+        expect(!cleaned.includes('Proofpoint')).toBeTruthy();
+        expect(!cleaned.includes('ClamAV')).toBeTruthy();
       });
 
       it('strips marketing unsubscribe links and mailing list footers', () => {
@@ -1258,15 +1254,15 @@ describe('Level 09 Cross-Encoder Reranker & Two-Stage Retrieval Suite', () => {
         ].join('\n');
 
         const cleaned = stripLegalDisclaimers(input, { stripUnsubscribe: true });
-        assert.equal(cleaned, 'New seasonal promo guidelines are now active.');
-        assert(!cleaned.includes('unsubscribe'));
-        assert(!cleaned.includes('opt-out'));
+        expect(cleaned).toBe('New seasonal promo guidelines are now active.');
+        expect(!cleaned.includes('unsubscribe')).toBeTruthy();
+        expect(!cleaned.includes('opt-out')).toBeTruthy();
       });
 
       it('preserves valid sentences containing the word confidential in business context', () => {
         const input = 'We must ensure that all customer payment data is treated as confidential in our SOC2 audit.';
         const cleaned = stripLegalDisclaimers(input);
-        assert.equal(cleaned, input);
+        expect(cleaned).toBe(input);
       });
     });
 
@@ -1284,9 +1280,9 @@ describe('Level 09 Cross-Encoder Reranker & Two-Stage Retrieval Suite', () => {
         ].join('\n');
 
         const cleaned = stripSignatureBlocks(input);
-        assert.equal(cleaned, 'Khách báo lỗi cổng thanh toán thẻ quốc tế không nhận thẻ JCB.');
-        assert(!cleaned.includes('Nguyễn Văn A'));
-        assert(!cleaned.includes('Lead Support Specialist'));
+        expect(cleaned).toBe('Khách báo lỗi cổng thanh toán thẻ quốc tế không nhận thẻ JCB.');
+        expect(!cleaned.includes('Nguyễn Văn A')).toBeTruthy();
+        expect(!cleaned.includes('Lead Support Specialist')).toBeTruthy();
       });
 
       it('strips mobile device tags (Sent from my iPhone / Android / Gửi từ iPhone)', () => {
@@ -1295,21 +1291,21 @@ describe('Level 09 Cross-Encoder Reranker & Two-Stage Retrieval Suite', () => {
           'Sent from my iPhone',
         ].join('\n');
 
-        assert.equal(stripSignatureBlocks(input), 'Tôi đã nhận được hàng nhưng thiếu tuýp màu xanh cobalt.');
+        expect(stripSignatureBlocks(input)).toBe('Tôi đã nhận được hàng nhưng thiếu tuýp màu xanh cobalt.');
 
         const vnInput = [
           'Tôi đang đợi phản hồi về đơn hàng #12345.',
           'Gửi từ iPhone của tôi',
         ].join('\n');
 
-        assert.equal(stripSignatureBlocks(vnInput), 'Tôi đang đợi phản hồi về đơn hàng #12345.');
+        expect(stripSignatureBlocks(vnInput)).toBe('Tôi đang đợi phản hồi về đơn hàng #12345.');
 
         const androidInput = [
           'Đã kiểm tra lại trên ứng dụng di động.',
           'Sent from my Galaxy device',
         ].join('\n');
 
-        assert.equal(stripSignatureBlocks(androidInput), 'Đã kiểm tra lại trên ứng dụng di động.');
+        expect(stripSignatureBlocks(androidInput)).toBe('Đã kiểm tra lại trên ứng dụng di động.');
       });
 
       it('strips multi-line closing salutations (Best regards, Sincerely, Trân trọng)', () => {
@@ -1323,9 +1319,9 @@ describe('Level 09 Cross-Encoder Reranker & Two-Stage Retrieval Suite', () => {
         ].join('\n');
 
         const cleanedEn = stripSignatureBlocks(inputEn);
-        assert.equal(cleanedEn, 'Please find attached the quarterly inventory valuation report.');
-        assert(!cleanedEn.includes('Best regards'));
-        assert(!cleanedEn.includes('John Doe'));
+        expect(cleanedEn).toBe('Please find attached the quarterly inventory valuation report.');
+        expect(!cleanedEn.includes('Best regards')).toBeTruthy();
+        expect(!cleanedEn.includes('John Doe')).toBeTruthy();
 
         const inputVn = [
           'Hôm nay cửa hàng cần nhập thêm 50 tập giấy vẽ chì A4.',
@@ -1337,9 +1333,9 @@ describe('Level 09 Cross-Encoder Reranker & Two-Stage Retrieval Suite', () => {
         ].join('\n');
 
         const cleanedVn = stripSignatureBlocks(inputVn);
-        assert.equal(cleanedVn, 'Hôm nay cửa hàng cần nhập thêm 50 tập giấy vẽ chì A4.');
-        assert(!cleanedVn.includes('Trân trọng'));
-        assert(!cleanedVn.includes('Trần Thị B'));
+        expect(cleanedVn).toBe('Hôm nay cửa hàng cần nhập thêm 50 tập giấy vẽ chì A4.');
+        expect(!cleanedVn.includes('Trân trọng')).toBeTruthy();
+        expect(!cleanedVn.includes('Trần Thị B')).toBeTruthy();
       });
 
       it('strips trailing contact info blocks (Phone, Email, Hotline, Website)', () => {
@@ -1351,13 +1347,13 @@ describe('Level 09 Cross-Encoder Reranker & Two-Stage Retrieval Suite', () => {
         ].join('\n');
 
         const cleaned = stripSignatureBlocks(input);
-        assert.equal(cleaned, 'Nhờ IT reset mật khẩu tài khoản thu ngân ca sáng.');
-        assert(!cleaned.includes('0987654321'));
+        expect(cleaned).toBe('Nhờ IT reset mật khẩu tài khoản thu ngân ca sáng.');
+        expect(!cleaned.includes('0987654321')).toBeTruthy();
       });
 
       it('does not strip mid-sentence uses of closing salutations', () => {
         const text = 'Chúng tôi luôn trân trọng sự đồng hành của quý khách hàng trong suốt năm qua.';
-        assert.equal(stripSignatureBlocks(text), text);
+        expect(stripSignatureBlocks(text)).toBe(text);
       });
     });
 
@@ -1367,7 +1363,7 @@ describe('Level 09 Cross-Encoder Reranker & Two-Stage Retrieval Suite', () => {
     describe('4. slidingWindowContext', () => {
       it('returns original text when token count is within maxTokens budget', () => {
         const text = 'Một đoạn văn bản ngắn không vượt quá ngân sách token.';
-        assert.equal(slidingWindowContext(text, 1000), text);
+        expect(slidingWindowContext(text, 1000)).toBe(text);
       });
 
       it('bounds text to tail window keeping recent context', () => {
@@ -1378,8 +1374,8 @@ describe('Level 09 Cross-Encoder Reranker & Two-Stage Retrieval Suite', () => {
         ].join('\n\n');
 
         const bounded = slidingWindowContext(paragraphs, 30, { strategy: 'tail' });
-        assert(bounded.includes('Yêu cầu mới nhất hôm nay'));
-        assert(!bounded.includes('Lịch sử trao đổi từ tuần trước'));
+        expect(bounded.includes('Yêu cầu mới nhất hôm nay')).toBeTruthy();
+        expect(!bounded.includes('Lịch sử trao đổi từ tuần trước')).toBeTruthy();
       });
 
       it('bounds text to head window when requested', () => {
@@ -1390,8 +1386,8 @@ describe('Level 09 Cross-Encoder Reranker & Two-Stage Retrieval Suite', () => {
         ].join('\n\n');
 
         const bounded = slidingWindowContext(paragraphs, 25, { strategy: 'head' });
-        assert(bounded.includes('Quy định cốt lõi'));
-        assert(!bounded.includes('năm 2025'));
+        expect(bounded.includes('Quy định cốt lõi')).toBeTruthy();
+        expect(!bounded.includes('năm 2025')).toBeTruthy();
       });
 
       it('bounds text with head-tail strategy showing truncation note', () => {
@@ -1403,9 +1399,9 @@ describe('Level 09 Cross-Encoder Reranker & Two-Stage Retrieval Suite', () => {
         ].join('\n\n');
 
         const bounded = slidingWindowContext(paragraphs, 25, { strategy: 'head-tail' });
-        assert(bounded.includes('Đầu: Tóm tắt'));
-        assert(bounded.includes('Cuối: Quyết định'));
-        assert(bounded.includes('[... content truncated for context budget ...]'));
+        expect(bounded.includes('Đầu: Tóm tắt')).toBeTruthy();
+        expect(bounded.includes('Cuối: Quyết định')).toBeTruthy();
+        expect(bounded.includes('[... content truncated for context budget ...]')).toBeTruthy();
       });
     });
 
@@ -1469,54 +1465,51 @@ describe('Level 09 Cross-Encoder Reranker & Two-Stage Retrieval Suite', () => {
           maxTokens: 1000,
         });
 
-        assert(result.originalTokens > 1000, `Expected original tokens > 1000, got ${result.originalTokens}`);
-        assert(result.sanitizedTokens < result.originalTokens);
+        expect(result.originalTokens > 1000, `Expected original tokens > 1000, got ${result.originalTokens}`).toBeTruthy();
+        expect(result.sanitizedTokens < result.originalTokens).toBeTruthy();
         // Requirement: >80% token reduction
-        assert(
-          result.reductionRatio >= 0.80,
-          `Expected reductionRatio >= 0.80, got ${result.reductionRatio} (${result.originalTokens} -> ${result.sanitizedTokens})`
-        );
+        expect(result.reductionRatio >= 0.80, `Expected reductionRatio >= 0.80, got ${result.reductionRatio} (${result.originalTokens} -> ${result.sanitizedTokens})`).toBeTruthy();
 
         // Core business message MUST be preserved
-        assert(result.cleanText.includes('CẦN HỖ TRỢ GẤP'));
-        assert(result.cleanText.includes('Khách hàng VIP phản ánh đơn hàng #LIM-7788'));
-        assert(result.cleanText.includes('giao bù trong chiều nay trước 17:00'));
+        expect(result.cleanText.includes('CẦN HỖ TRỢ GẤP')).toBeTruthy();
+        expect(result.cleanText.includes('Khách hàng VIP phản ánh đơn hàng #LIM-7788')).toBeTruthy();
+        expect(result.cleanText.includes('giao bù trong chiều nay trước 17:00')).toBeTruthy();
 
         // All junk MUST be stripped
-        assert(!result.cleanText.includes('Proofpoint'));
-        assert(!result.cleanText.includes('Sent from my iPhone'));
-        assert(!result.cleanText.includes('Stock level verified'));
-        assert(!result.cleanText.includes('truongphong.sales@acme-store.example.com'));
+        expect(!result.cleanText.includes('Proofpoint')).toBeTruthy();
+        expect(!result.cleanText.includes('Sent from my iPhone')).toBeTruthy();
+        expect(!result.cleanText.includes('Stock level verified')).toBeTruthy();
+        expect(!result.cleanText.includes('truongphong.sales@acme-store.example.com')).toBeTruthy();
 
         // Verify summary segment flags
-        assert.equal(result.segmentsSummary.quotedHistory, true);
-        assert.equal(result.segmentsSummary.signature, true);
-        assert.equal(result.segmentsSummary.legalDisclaimer, true);
+        expect(result.segmentsSummary.quotedHistory).toBe(true);
+        expect(result.segmentsSummary.signature).toBe(true);
+        expect(result.segmentsSummary.legalDisclaimer).toBe(true);
 
         // Execution time should be fast (< 50ms)
-        assert(result.durationMs >= 0);
-        assert(result.durationMs < 50, `Expected durationMs < 50, got ${result.durationMs}`);
+        expect(result.durationMs >= 0).toBeTruthy();
+        expect(result.durationMs < 50, `Expected durationMs < 50, got ${result.durationMs}`).toBeTruthy();
       });
 
       it('handles empty and whitespace-only inputs gracefully', () => {
         const emptyResult = sanitizeContext('');
-        assert.equal(emptyResult.cleanText, '');
-        assert.equal(emptyResult.originalTokens, 0);
-        assert.equal(emptyResult.sanitizedTokens, 0);
-        assert.equal(emptyResult.reductionRatio, 0);
+        expect(emptyResult.cleanText).toBe('');
+        expect(emptyResult.originalTokens).toBe(0);
+        expect(emptyResult.sanitizedTokens).toBe(0);
+        expect(emptyResult.reductionRatio).toBe(0);
 
         const wsResult = sanitizeContext('   \n\n\t  ');
-        assert.equal(wsResult.cleanText, '');
+        expect(wsResult.cleanText).toBe('');
       });
 
       it('leaves clean text without junk segments unchanged', () => {
         const cleanMessage = 'Xin chào, vui lòng cho hỏi cửa hàng có bán màu nước Daniel Smith dạng tuýp 15ml không?';
         const result = sanitizeContext(cleanMessage);
-        assert.equal(result.cleanText, cleanMessage);
-        assert.equal(result.reductionRatio, 0);
-        assert.equal(result.segmentsSummary.quotedHistory, false);
-        assert.equal(result.segmentsSummary.signature, false);
-        assert.equal(result.segmentsSummary.legalDisclaimer, false);
+        expect(result.cleanText).toBe(cleanMessage);
+        expect(result.reductionRatio).toBe(0);
+        expect(result.segmentsSummary.quotedHistory).toBe(false);
+        expect(result.segmentsSummary.signature).toBe(false);
+        expect(result.segmentsSummary.legalDisclaimer).toBe(false);
       });
     });
 
@@ -1531,31 +1524,22 @@ describe('Level 09 Cross-Encoder Reranker & Two-Stage Retrieval Suite', () => {
           arrivalRateRps: 3,
         });
 
-        assert.equal(baseline.totalTickets, 720);
-        assert.equal(baseline.bloatedTickets, 540); // 180s * 3 rps = 540 bloated tickets
-        assert.equal(baseline.contextRotPrevented, false);
+        expect(baseline.totalTickets).toBe(720);
+        expect(baseline.bloatedTickets).toBe(540); // 180s * 3 rps = 540 bloated tickets
+        expect(baseline.contextRotPrevented).toBe(false);
 
         // Accuracy collapses below 95% SLA target due to noise
-        assert(
-          baseline.accuracyRate < 0.95,
-          `Expected accuracyRate < 0.95 without ContextBuilder, got ${baseline.accuracyRate}`
-        );
-        assert.equal(baseline.passedAccuracySla, false);
+        expect(baseline.accuracyRate < 0.95, `Expected accuracyRate < 0.95 without ContextBuilder, got ${baseline.accuracyRate}`).toBeTruthy();
+        expect(baseline.passedAccuracySla).toBe(false);
 
         // Fallback rate to expensive LLM surges
-        assert(
-          baseline.fallbackRate > 0.50,
-          `Expected high fallback rate (>0.50), got ${baseline.fallbackRate}`
-        );
+        expect(baseline.fallbackRate > 0.50, `Expected high fallback rate (>0.50), got ${baseline.fallbackRate}`).toBeTruthy();
 
         // Cost per task surges to >0.60¢, exceeding the 0.13¢ budget
-        assert(
-          baseline.costPerTaskUc > 130000,
-          `Expected costPerTaskUc > 130000, got ${baseline.costPerTaskUc}`
-        );
-        assert.equal(baseline.passedCostSla, false);
-        assert.equal(baseline.isThreeStarRecord, false);
-        assert(baseline.verdict.includes('FAILED'));
+        expect(baseline.costPerTaskUc > 130000, `Expected costPerTaskUc > 130000, got ${baseline.costPerTaskUc}`).toBeTruthy();
+        expect(baseline.passedCostSla).toBe(false);
+        expect(baseline.isThreeStarRecord).toBe(false);
+        expect(baseline.verdict.includes('FAILED')).toBeTruthy();
       });
 
       it('satisfies 100% GonnaCrash Level 12 3-Star SLA with ContextBuilder', () => {
@@ -1566,49 +1550,37 @@ describe('Level 09 Cross-Encoder Reranker & Two-Stage Retrieval Suite', () => {
         });
 
         // 1. Total Tickets: 240s * 3 req/s = 720 tickets
-        assert.equal(optimal.totalTickets, 720);
-        assert.equal(optimal.bloatedTickets, 540);
-        assert.equal(optimal.contextRotPrevented, true);
+        expect(optimal.totalTickets).toBe(720);
+        expect(optimal.bloatedTickets).toBe(540);
+        expect(optimal.contextRotPrevented).toBe(true);
 
         // 2. Ticket Answered SLA: >= 99% (990,000 ppm)
-        assert.equal(optimal.passedAnsweredSla, true);
-        assert(optimal.answeredPpm >= 990000);
+        expect(optimal.passedAnsweredSla).toBe(true);
+        expect(optimal.answeredPpm >= 990000).toBeTruthy();
 
         // 3. Response Time SLA: <= 2.0s
-        assert.equal(optimal.passedResponseTimeSla, true);
-        assert(
-          optimal.averageResponseTimeSec <= 2.0,
-          `Expected averageResponseTimeSec <= 2.0s, got ${optimal.averageResponseTimeSec}s`
-        );
+        expect(optimal.passedResponseTimeSla).toBe(true);
+        expect(optimal.averageResponseTimeSec <= 2.0, `Expected averageResponseTimeSec <= 2.0s, got ${optimal.averageResponseTimeSec}s`).toBeTruthy();
 
         // 4. Classification Accuracy SLA: >= 95% (950,000 ppm)
-        assert.equal(optimal.passedAccuracySla, true);
-        assert(
-          optimal.accuracyRate >= 0.95,
-          `Expected accuracyRate >= 0.95, got ${optimal.accuracyRate}`
-        );
-        assert(optimal.accuracyPpm >= 950000);
+        expect(optimal.passedAccuracySla).toBe(true);
+        expect(optimal.accuracyRate >= 0.95, `Expected accuracyRate >= 0.95, got ${optimal.accuracyRate}`).toBeTruthy();
+        expect(optimal.accuracyPpm >= 950000).toBeTruthy();
 
         // 5. Cost SLA: <= 0.13¢ (130,000 UC)
-        assert.equal(optimal.passedCostSla, true);
-        assert(
-          optimal.costPerTaskUc <= 130000,
-          `Expected costPerTaskUc <= 130000, got ${optimal.costPerTaskUc}`
-        );
+        expect(optimal.passedCostSla).toBe(true);
+        expect(optimal.costPerTaskUc <= 130000, `Expected costPerTaskUc <= 130000, got ${optimal.costPerTaskUc}`).toBeTruthy();
 
         // 6. Proving exact Global 3-Star Best Cost Record: 0.1086¢ / 108,592 UC
-        assert.equal(optimal.costPerTaskUc, 108592);
-        assert.equal(optimal.costPerTaskCents, 0.1086);
+        expect(optimal.costPerTaskUc).toBe(108592);
+        expect(optimal.costPerTaskCents).toBe(0.1086);
 
         // 7. Token Reduction Ratio on bloated tickets: > 80% (12k -> 800 tokens = ~93.3%)
-        assert(
-          optimal.tokenReductionRatio >= 0.80,
-          `Expected tokenReductionRatio >= 0.80, got ${optimal.tokenReductionRatio}`
-        );
+        expect(optimal.tokenReductionRatio >= 0.80, `Expected tokenReductionRatio >= 0.80, got ${optimal.tokenReductionRatio}`).toBeTruthy();
 
         // 8. 3-Star Record Flag & Verdict
-        assert.equal(optimal.isThreeStarRecord, true);
-        assert.equal(optimal.verdict, 'PASSED (★★★ 3-Star Record)');
+        expect(optimal.isThreeStarRecord).toBe(true);
+        expect(optimal.verdict).toBe('PASSED (★★★ 3-Star Record)');
       });
     });
 
@@ -1638,22 +1610,19 @@ describe('Level 09 Cross-Encoder Reranker & Two-Stage Retrieval Suite', () => {
 
         const sanitized = sanitizeSupportTicket(rawTicket);
 
-        assert.equal(sanitized.id, 'ticket_supp_4421');
-        assert.equal(sanitized.subject, 'Hỏi về đơn hàng giao chậm');
-        assert.equal(sanitized.customerEmail, 'khachhang.vip@gmail.com');
-        assert.equal(sanitized.metadata?.storeId, 'hcm_d1');
+        expect(sanitized.id).toBe('ticket_supp_4421');
+        expect(sanitized.subject).toBe('Hỏi về đơn hàng giao chậm');
+        expect(sanitized.customerEmail).toBe('khachhang.vip@gmail.com');
+        expect(sanitized.metadata?.storeId).toBe('hcm_d1');
 
-        assert.equal(
-          sanitized.cleanBody,
-          'Cho mình hỏi đơn hàng số #88219 đặt từ hôm thứ Hai sao giờ chưa nhận được?'
-        );
-        assert(!sanitized.cleanBody.includes('CSKH Acme'));
-        assert(!sanitized.cleanBody.includes('confidential'));
-        assert(!sanitized.cleanBody.includes('Sent from my iPhone'));
+        expect(sanitized.cleanBody).toBe('Cho mình hỏi đơn hàng số #88219 đặt từ hôm thứ Hai sao giờ chưa nhận được?');
+        expect(!sanitized.cleanBody.includes('CSKH Acme')).toBeTruthy();
+        expect(!sanitized.cleanBody.includes('confidential')).toBeTruthy();
+        expect(!sanitized.cleanBody.includes('Sent from my iPhone')).toBeTruthy();
 
-        assert(sanitized.originalTokens > sanitized.sanitizedTokens);
-        assert(sanitized.reductionRatio > 0.5);
-        assert(sanitized.strippedSegments.includes('email_reply_chain'));
+        expect(sanitized.originalTokens > sanitized.sanitizedTokens).toBeTruthy();
+        expect(sanitized.reductionRatio > 0.5).toBeTruthy();
+        expect(sanitized.strippedSegments.includes('email_reply_chain')).toBeTruthy();
       });
     });
   });

@@ -184,6 +184,5 @@ async function createGlobalCheckout(params: {
 ## 🧪 Chạy Test
 
 ```bash
-pnpm test
-# hoặc node --test --import tsx src/index.test.ts
+bun test
 ```

@@ -1,5 +1,4 @@
-import { describe, it, beforeEach } from 'node:test';
-import assert from 'node:assert/strict';
+import { describe, it, beforeEach, expect } from 'bun:test';
 import {
   MicroDecimalAmountGenerator,
   CryptoTransactionMatcher,
@@ -36,18 +35,18 @@ describe('@kido/crypto-reconcile Test Suite', () => {
         slots.push(slot);
       }
 
-      assert.strictEqual(slots.length, count);
+      expect(slots.length).toBe(count);
 
       // Verify all totalExpectedAmounts are unique
       const uniqueAmounts = new Set(slots.map((s) => s.totalExpectedAmount));
-      assert.strictEqual(uniqueAmounts.size, count);
+      expect(uniqueAmounts.size).toBe(count);
 
       // Verify format
       for (const slot of slots) {
-        assert.ok(slot.totalExpectedAmount.startsWith('100.'));
-        assert.strictEqual(slot.baseAmount, '100');
-        assert.strictEqual(slot.status, 'ACTIVE');
-        assert.strictEqual(slot.decimals, 4);
+        expect(slot.totalExpectedAmount.startsWith('100.')).toBe(true);
+        expect(slot.baseAmount).toBe('100');
+        expect(slot.status).toBe('ACTIVE');
+        expect(slot.decimals).toBe(4);
       }
     });
 
@@ -64,16 +63,12 @@ describe('@kido/crypto-reconcile Test Suite', () => {
           priorityTier: 'TIER_4_5_DECIMALS', // 5 decimals (99,999 capacity)
         });
 
-        assert.strictEqual(
-          allocatedSet.has(slot.totalExpectedAmount),
-          false,
-          `Collision detected on ${slot.totalExpectedAmount} at iteration ${i}`
-        );
+        expect(allocatedSet.has(slot.totalExpectedAmount)).toBe(false);
         allocatedSet.add(slot.totalExpectedAmount);
       }
 
-      assert.strictEqual(allocatedSet.size, totalAllocations);
-      assert.strictEqual(generator.getActiveCount(), totalAllocations);
+      expect(allocatedSet.size).toBe(totalAllocations);
+      expect(generator.getActiveCount()).toBe(totalAllocations);
     });
 
     it('1.3 should auto-escalate to higher tier when lower tier is saturated', () => {
@@ -89,7 +84,7 @@ describe('@kido/crypto-reconcile Test Suite', () => {
           network: 'TRON_TRC20',
           priorityTier: 'TIER_1_2_DECIMALS',
         });
-        assert.strictEqual(slot.decimals, 2);
+        expect(slot.decimals).toBe(2);
       }
 
       // The 100th allocation must auto-escalate to Tier 2 (3 decimals)
@@ -101,9 +96,9 @@ describe('@kido/crypto-reconcile Test Suite', () => {
         priorityTier: 'TIER_1_2_DECIMALS',
       });
 
-      assert.strictEqual(escalatedSlot.decimals, 3);
-      assert.ok(escalatedSlot.totalExpectedAmount.startsWith('20.'));
-      assert.strictEqual(escalatedSlot.totalExpectedAmount.split('.')[1].length, 3);
+      expect(escalatedSlot.decimals).toBe(3);
+      expect(escalatedSlot.totalExpectedAmount.startsWith('20.')).toBe(true);
+      expect(escalatedSlot.totalExpectedAmount.split('.')[1].length).toBe(3);
     });
 
     it('1.4 should properly release slot and allow it to be re-allocated', () => {
@@ -115,12 +110,12 @@ describe('@kido/crypto-reconcile Test Suite', () => {
         decimals: 2,
       });
 
-      assert.strictEqual(generator.getActiveCount(), 1);
+      expect(generator.getActiveCount()).toBe(1);
 
       // Release slot
       const released = generator.release('ORDER_RELEASE_1');
-      assert.strictEqual(released, true);
-      assert.strictEqual(generator.getActiveCount(), 0);
+      expect(released).toBe(true);
+      expect(generator.getActiveCount()).toBe(0);
 
       // Allocate another order - it can successfully occupy released pool
       const slot2 = generator.allocate({
@@ -131,8 +126,8 @@ describe('@kido/crypto-reconcile Test Suite', () => {
         decimals: 2,
       });
 
-      assert.strictEqual(generator.getActiveCount(), 1);
-      assert.strictEqual(slot2.orderId, 'ORDER_RELEASE_2');
+      expect(generator.getActiveCount()).toBe(1);
+      expect(slot2.orderId).toBe('ORDER_RELEASE_2');
     });
 
     it('1.5 should mark matched slot and recycle slot from active pool', () => {
@@ -144,10 +139,10 @@ describe('@kido/crypto-reconcile Test Suite', () => {
         decimals: 3,
       });
 
-      assert.strictEqual(generator.getActiveCount(), 1);
+      expect(generator.getActiveCount()).toBe(1);
       const matched = generator.markMatched('ORDER_MATCH_1');
-      assert.strictEqual(matched, true);
-      assert.strictEqual(generator.getActiveCount(), 0);
+      expect(matched).toBe(true);
+      expect(generator.getActiveCount()).toBe(0);
     });
 
     it('1.6 should recycle expired slots during cleanup', () => {
@@ -160,12 +155,12 @@ describe('@kido/crypto-reconcile Test Suite', () => {
         ttlSeconds: 60, // 1 minute
       });
 
-      assert.strictEqual(generator.getActiveCount(), 1);
+      expect(generator.getActiveCount()).toBe(1);
 
       // Run cleanup with future timestamp (after 2 minutes)
       const cleaned = generator.cleanupExpired(now + 120_000);
-      assert.strictEqual(cleaned, 1);
-      assert.strictEqual(generator.getActiveCount(), 0);
+      expect(cleaned).toBe(1);
+      expect(generator.getActiveCount()).toBe(0);
     });
 
     it('1.7 should report accurate capacity info', () => {
@@ -184,10 +179,10 @@ describe('@kido/crypto-reconcile Test Suite', () => {
         'TIER_1_2_DECIMALS'
       );
 
-      assert.strictEqual(info.totalSlots, 99);
-      assert.strictEqual(info.activeSlots, 1);
-      assert.strictEqual(info.availableSlots, 98);
-      assert.strictEqual(info.decimals, 2);
+      expect(info.totalSlots).toBe(99);
+      expect(info.activeSlots).toBe(1);
+      expect(info.availableSlots).toBe(98);
+      expect(info.decimals).toBe(2);
     });
   });
 
@@ -229,11 +224,11 @@ describe('@kido/crypto-reconcile Test Suite', () => {
 
       const result = matcher.matchTransaction(tx);
 
-      assert.strictEqual(result.matched, true);
-      assert.strictEqual(result.mismatchType, 'EXACT_MATCH');
-      assert.strictEqual(result.order?.orderId, 'ORD_TRON_001');
-      assert.strictEqual(result.order?.status, 'MATCHED');
-      assert.strictEqual(result.order?.matchedTxHash, tx.txHash);
+      expect(result.matched).toBe(true);
+      expect(result.mismatchType).toBe('EXACT_MATCH');
+      expect(result.order?.orderId).toBe('ORD_TRON_001');
+      expect(result.order?.status).toBe('MATCHED');
+      expect(result.order?.matchedTxHash).toBe(tx.txHash);
     });
 
     it('2.2 should reject duplicate transaction (replay attack defense)', () => {
@@ -252,13 +247,13 @@ describe('@kido/crypto-reconcile Test Suite', () => {
 
       // First match passes
       const first = matcher.matchTransaction(tx);
-      assert.strictEqual(first.matched, true);
+      expect(first.matched).toBe(true);
 
       // Replay of same txHash fails immediately
       const replay = matcher.matchTransaction(tx);
-      assert.strictEqual(replay.matched, false);
-      assert.strictEqual(replay.mismatchType, 'DUPLICATE_TX');
-      assert.ok(replay.reason.includes('replay'));
+      expect(replay.matched).toBe(false);
+      expect(replay.mismatchType).toBe('DUPLICATE_TX');
+      expect(replay.reason.includes('replay')).toBe(true);
     });
 
     it('2.3 should perform case-insensitive EVM address matching', () => {
@@ -290,8 +285,8 @@ describe('@kido/crypto-reconcile Test Suite', () => {
       };
 
       const res = matcher.matchTransaction(tx);
-      assert.strictEqual(res.matched, true);
-      assert.strictEqual(res.order?.orderId, 'ORD_EVM_001');
+      expect(res.matched).toBe(true);
+      expect(res.order?.orderId).toBe('ORD_EVM_001');
     });
 
     it('2.4 should flag UNDERPAID when customer sends incorrect decimal suffix', () => {
@@ -309,10 +304,10 @@ describe('@kido/crypto-reconcile Test Suite', () => {
       };
 
       const result = matcher.matchTransaction(txUnderpaid);
-      assert.strictEqual(result.matched, false);
-      assert.strictEqual(result.mismatchType, 'UNDERPAID');
-      assert.strictEqual(result.order?.orderId, 'ORD_TRON_001');
-      assert.ok(result.reason.includes('UNDERPAID'));
+      expect(result.matched).toBe(false);
+      expect(result.mismatchType).toBe('UNDERPAID');
+      expect(result.order?.orderId).toBe('ORD_TRON_001');
+      expect(result.reason.includes('UNDERPAID')).toBe(true);
     });
 
     it('2.5 should reject transaction arriving after order expiration window', () => {
@@ -330,9 +325,9 @@ describe('@kido/crypto-reconcile Test Suite', () => {
       };
 
       const result = matcher.matchTransaction(txLate);
-      assert.strictEqual(result.matched, false);
-      assert.strictEqual(result.mismatchType, 'EXPIRED');
-      assert.ok(result.reason.includes('outside the valid time window'));
+      expect(result.matched).toBe(false);
+      expect(result.mismatchType).toBe('EXPIRED');
+      expect(result.reason.includes('outside the valid time window')).toBe(true);
     });
 
     it('2.6 should reject transaction sent to wrong recipient address', () => {
@@ -350,8 +345,8 @@ describe('@kido/crypto-reconcile Test Suite', () => {
       };
 
       const result = matcher.matchTransaction(txWrongTo);
-      assert.strictEqual(result.matched, false);
-      assert.strictEqual(result.mismatchType, 'NO_MATCHING_ORDER');
+      expect(result.matched).toBe(false);
+      expect(result.mismatchType).toBe('NO_MATCHING_ORDER');
     });
 
     it('2.7 should support batch matching multiple transactions', () => {
@@ -407,11 +402,11 @@ describe('@kido/crypto-reconcile Test Suite', () => {
         },
       ]);
 
-      assert.strictEqual(results.length, 2);
-      assert.strictEqual(results[0].matched, true);
-      assert.strictEqual(results[0].order?.orderId, 'ORD_A');
-      assert.strictEqual(results[1].matched, true);
-      assert.strictEqual(results[1].order?.orderId, 'ORD_B');
+      expect(results.length).toBe(2);
+      expect(results[0].matched).toBe(true);
+      expect(results[0].order?.orderId).toBe('ORD_A');
+      expect(results[1].matched).toBe(true);
+      expect(results[1].order?.orderId).toBe('ORD_B');
     });
   });
 });

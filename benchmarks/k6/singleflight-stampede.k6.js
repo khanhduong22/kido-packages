@@ -66,7 +66,6 @@ export function testNaiveStampede() {
     'naive status 200': (r) => r.status === 200,
     'naive executes independent db query': (r) => JSON.parse(r.body).dbQueriesExecuted === 1,
   });
-  queryReductionRate.add(0);
 }
 
 export function testSingleFlight() {
@@ -76,11 +75,18 @@ export function testSingleFlight() {
 
   singleflightDuration.add(res.timings.duration);
 
+  let body = null;
+  try {
+    body = JSON.parse(res.body);
+  } catch {
+    body = null;
+  }
+
   check(res, {
     'singleflight status 200': (r) => r.status === 200,
-    'singleflight returns data': (r) => JSON.parse(r.body).data !== undefined,
+    'singleflight returns data': () => body !== null && body.data !== undefined,
   });
-  queryReductionRate.add(1);
+  queryReductionRate.add(body !== null && body.dbQueriesExecuted === 0 ? 1 : 0);
 }
 
 export function teardown() {

@@ -18,13 +18,15 @@ function resolveGitCommit(gitCommitOption?: string | boolean): string | undefine
   if (process.env.GITHUB_SHA) return process.env.GITHUB_SHA.slice(0, 7);
 
   try {
-    // Dynamic require to prevent bundler issues in non-node runtimes
-    // eslint-disable-next-line @typescript-eslint/no-require-imports
-    const { execSync } = require('node:child_process');
-    return execSync('git rev-parse --short HEAD', {
-      stdio: ['ignore', 'pipe', 'ignore'],
-      encoding: 'utf-8',
-    }).trim();
+    const proc = Bun.spawnSync(['git', 'rev-parse', '--short', 'HEAD'], {
+      stdin: 'ignore',
+      stdout: 'pipe',
+      stderr: 'ignore',
+    });
+    if (proc.exitCode !== 0) {
+      return undefined;
+    }
+    return proc.stdout.toString('utf-8').trim() || undefined;
   } catch {
     return undefined;
   }

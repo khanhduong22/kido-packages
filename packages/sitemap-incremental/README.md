@@ -144,7 +144,7 @@ await writer.writeAtomic('/var/www/sitemaps/sitemap-news.xml', newsXml);
 ## 📦 Installation
 
 ```bash
-pnpm add @kido/sitemap-incremental
+bun add @kido/sitemap-incremental
 # or
 bun add @kido/sitemap-incremental
 ```

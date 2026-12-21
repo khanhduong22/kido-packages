@@ -356,7 +356,12 @@ export function setupFetchInterceptor(options: FetchInterceptorOptions = {}): ()
     });
   }
 
-  window.fetch = async function interceptedFetch(
+  const preconnect =
+    typeof (window.fetch as { preconnect?: typeof fetch.preconnect }).preconnect === 'function'
+      ? (window.fetch as { preconnect: typeof fetch.preconnect }).preconnect.bind(window.fetch)
+      : (() => {});
+
+  const interceptedFetch = async function interceptedFetch(
     input: RequestInfo | URL,
     init: RequestInit = {}
   ): Promise<Response> {
@@ -442,6 +447,8 @@ export function setupFetchInterceptor(options: FetchInterceptorOptions = {}): ()
 
     return response;
   };
+
+  window.fetch = Object.assign(interceptedFetch, { preconnect });
 
   return () => teardownFetchInterceptor();
 }

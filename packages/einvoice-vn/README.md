@@ -186,6 +186,6 @@ export function signTaxAuthorityXml(rawXmlPayload: string, privateKeyPem: string
 ## 🧪 Chạy Test
 
 ```bash
-pnpm test
-# hoặc node --test --import tsx src/index.test.ts
+bun test
+# hoặc bun test src/index.test.ts
 ```

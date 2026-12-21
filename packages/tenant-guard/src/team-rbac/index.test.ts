@@ -1,5 +1,4 @@
-import { describe, it } from 'node:test';
-import assert from 'node:assert/strict';
+import { describe, it, expect } from 'bun:test';
 import {
   ALL_PERMISSIONS,
   ROLE_HIERARCHY,
@@ -35,30 +34,6 @@ import {
   verifyInvitationToken,
 } from '../index';
 import type { TeamInvitation, Workspace, WorkspaceMember } from '../index';
-
-function expect(actual: any) {
-  return {
-    toBe(expected: any) {
-      assert.equal(actual, expected);
-    },
-    toEqual(expected: any) {
-      assert.deepEqual(actual, expected);
-    },
-    toContain(item: any) {
-      assert.ok(Array.isArray(actual) && actual.includes(item));
-    },
-    toBeDefined() {
-      assert.notEqual(actual, undefined);
-    },
-    toThrow(msg?: string) {
-      if (msg) {
-        assert.throws(actual, new RegExp(msg, 'i'));
-      } else {
-        assert.throws(actual);
-      }
-    },
-  };
-}
 
 const TEST_SECRET = 'ultra_secure_rbac_hmac_secret_2026';
 

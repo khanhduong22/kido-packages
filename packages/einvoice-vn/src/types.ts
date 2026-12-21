@@ -83,7 +83,7 @@ export const SellerSchema = z.object({
   sellerLegalName: z.string().optional(),
   sellerAddress: z.string().min(1, 'Địa chỉ người bán không được để trống'),
   sellerPhone: z.string().optional(),
-  sellerEmail: z.string().email('Email người bán không hợp lệ').optional().or(z.literal('')),
+  sellerEmail: z.email('Email người bán không hợp lệ').optional().or(z.literal('')),
   sellerBankAccount: z.string().optional(),
   sellerBankName: z.string().optional(),
 });
@@ -97,7 +97,7 @@ export const BuyerSchema = z.object({
   buyerLegalName: z.string().optional(),
   buyerTaxCode: z.string().optional(), // MST doanh nghiệp hoặc CCCD/CMND cá nhân
   buyerAddress: z.string().optional(),
-  buyerEmail: z.string().email('Email nhận hóa đơn không hợp lệ').optional().or(z.literal('')),
+  buyerEmail: z.email('Email nhận hóa đơn không hợp lệ').optional().or(z.literal('')),
   buyerPhone: z.string().optional(),
   buyerBankAccount: z.string().optional(),
   buyerBankName: z.string().optional(),

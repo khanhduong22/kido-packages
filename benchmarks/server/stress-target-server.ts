@@ -1,6 +1,6 @@
 /**
  * @file stress-target-server.ts
- * @description Zero-dependency Node.js (node:http) high-concurrency benchmark server
+ * @description Zero-dependency Bun 1.5 (Bun.serve) high-concurrency benchmark server
  * backed by @kido/* production algorithms:
  *
  * 1. Infrastructure:
@@ -32,9 +32,6 @@
  *    - GET  /metrics: Multi-domain telemetry summary (latencies, throughput, reductions)
  *    - POST /reset: Clean state reset across all domains
  */
-
-import http from "node:http";
-import { pathToFileURL } from "node:url";
 
 // Infrastructure Domain
 import { MicroBatchCoalescer } from "../../packages/hot-counter/src/micro-batch-coalescer.ts";
@@ -136,16 +133,11 @@ class RowLockMutex {
 
 const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 
-function readRequestBody(req: http.IncomingMessage): Promise<string> {
-  return new Promise((resolve) => {
-    let body = "";
-    req.on("data", (chunk) => {
-      body += chunk;
-    });
-    req.on("end", () => resolve(body));
-    req.on("error", () => resolve(""));
-  });
-}
+const CORS_HEADERS = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
+  "Access-Control-Allow-Headers": "*",
+} as const;
 
 export function createBenchmarkServer() {
   const startTime = Date.now();
@@ -432,29 +424,22 @@ export function createBenchmarkServer() {
     };
   };
 
-  const server = http.createServer(async (req, res) => {
-    const url = new URL(req.url ?? "/", `http://${req.headers.host ?? "localhost"}`);
+  const handleRequest = async (req: Request): Promise<Response> => {
+    const url = new URL(req.url);
     const pathname = url.pathname;
-    const method = req.method ?? "GET";
+    const method = req.method;
 
-    const json = (statusCode: number, data: unknown) => {
-      res.writeHead(statusCode, {
-        "Content-Type": "application/json",
-        "Access-Control-Allow-Origin": "*",
-        "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
-        "Access-Control-Allow-Headers": "*",
+    const json = (statusCode: number, data: unknown): Response =>
+      new Response(JSON.stringify(data), {
+        status: statusCode,
+        headers: {
+          "Content-Type": "application/json",
+          ...CORS_HEADERS,
+        },
       });
-      res.end(JSON.stringify(data));
-    };
 
     if (method === "OPTIONS") {
-      res.writeHead(204, {
-        "Access-Control-Allow-Origin": "*",
-        "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
-        "Access-Control-Allow-Headers": "*",
-      });
-      res.end();
-      return;
+      return new Response(null, { status: 204, headers: CORS_HEADERS });
     }
 
     // =========================================================================
@@ -511,8 +496,8 @@ export function createBenchmarkServer() {
       const start = performance.now();
       bigtechRequests++;
 
-      const callerId = (req.headers["x-vu-id"] as string) ||
-        (req.headers["x-caller-id"] as string) ||
+      const callerId = req.headers.get("x-vu-id") ||
+        req.headers.get("x-caller-id") ||
         `vu-${Math.floor(Math.random() * 10000)}`;
 
       const slotId = murmurhash3_32(callerId) % 16;
@@ -603,9 +588,11 @@ export function createBenchmarkServer() {
       const start = performance.now();
       singleflightRequests++;
 
+      let dbQueriesExecuted = 0;
       const data = await singleFlight.execute("product:black-friday-deal", async () => {
         await sleep(25);
         singleflightDbQueries++;
+        dbQueriesExecuted = 1;
         return { deal: "50% OFF Limited Stock", timestamp: Date.now() };
       }, { ttlMs: 10000 });
 
@@ -616,6 +603,7 @@ export function createBenchmarkServer() {
         status: "ok",
         mode: "tier2-singleflight",
         data,
+        dbQueriesExecuted,
         collapsedRequests: singleFlight.getStats().collapsedCount,
         latencyMs: Number(elapsed.toFixed(2)),
       });
@@ -630,14 +618,16 @@ export function createBenchmarkServer() {
       const start = performance.now();
       antiSpamRequests++;
 
-      const bodyStr = await readRequestBody(req);
+      const bodyStr = await req.text();
       let text = "Khuyến mãi cực sốc giảm giá 50% mua ngay hôm nay";
       try {
         if (bodyStr) {
           const parsed = JSON.parse(bodyStr);
           if (parsed.text) text = parsed.text;
         }
-      } catch {}
+      } catch {
+        // Keep default sample text when request body is not valid JSON
+      }
 
       const simhash = computeSimHash(text);
       const distance = hammingDistance(simhash, refSimhash);
@@ -832,13 +822,15 @@ export function createBenchmarkServer() {
           name: "Buy 3 Save 30%",
           quantity: 3,
           discountPercent: 30,
-          basePricePerUnit: 150000,
+          unitPrice: 105000,
+          compareAtUnitPrice: 150000,
+          freeShippingEligible: true,
         },
         {
           slots: [
-            { variantId: "var-1", quantity: 1, unitPrice: 150000 },
-            { variantId: "var-2", quantity: 1, unitPrice: 150000 },
-            { variantId: "var-3", quantity: 1, unitPrice: 150000 },
+            { slotIndex: 1, selectedVariantId: "var-1", availableOptions: [] },
+            { slotIndex: 2, selectedVariantId: "var-2", availableOptions: [] },
+            { slotIndex: 3, selectedVariantId: "var-3", availableOptions: [] },
           ],
         }
       );
@@ -850,7 +842,7 @@ export function createBenchmarkServer() {
         status: "ok",
         domain: "ecommerce",
         operation: "bundle-pricing-tier",
-        finalPrice: bundleResult.finalBundlePrice,
+        finalPrice: bundleResult.totalPrice,
         savings: bundleResult.totalSavings,
         latencyMs: Number(elapsed.toFixed(2)),
       });
@@ -932,41 +924,41 @@ export function createBenchmarkServer() {
 
     // 404 fallback
     return json(404, { error: "Not found", path: pathname });
-  });
+  };
+
+  let server: ReturnType<typeof Bun.serve> | null = null;
 
   return {
-    server,
-    start: (port: number = 4040): Promise<number> => {
-      return new Promise((resolve) => {
-        server.listen(port, "127.0.0.1", 1024, () => {
-          const addr = server.address();
-          const actualPort = typeof addr === "object" && addr ? addr.port : port;
-          resolve(actualPort);
-        });
-      });
+    get server() {
+      return server;
     },
-    stop: (): Promise<void> => {
+    start: async (port: number = 4040): Promise<number> => {
+      server = Bun.serve({
+        hostname: "127.0.0.1",
+        port,
+        fetch: handleRequest,
+      });
+      return server.port ?? port;
+    },
+    stop: async (): Promise<void> => {
       coalescer.stop();
       clearInterval(bigtechDrainTimer);
-      return new Promise((resolve) => {
-        server.close(() => resolve());
-      });
+      if (server) {
+        await server.stop(true);
+        server = null;
+      }
     },
     reset: resetAll,
     getMetrics,
   };
 }
 
-// CLI direct run detection
-const isDirectCli = process.argv[1] &&
-  (process.argv[1].endsWith("stress-target-server.ts") ||
-   process.argv[1].endsWith("stress-target-server.js"));
-
-if (isDirectCli) {
+// CLI direct run detection (Bun native)
+if (import.meta.main) {
   const port = Number(process.env.PORT || 4040);
   const benchServer = createBenchmarkServer();
   benchServer.start(port).then((actualPort) => {
-    console.log(`[stress-target-server] Running on http://127.0.0.1:${actualPort}`);
+    console.log(`[stress-target-server] Running on http://127.0.0.1:${actualPort} (Bun ${Bun.version})`);
     console.log(`Endpoints:`);
     console.log(`  Infrastructure:`);
     console.log(`    POST /naive/hot-counter`);
@@ -994,9 +986,12 @@ if (isDirectCli) {
     console.log(`    POST /reset`);
   });
 
-  process.on("SIGINT", async () => {
+  const shutdown = async () => {
     console.log("\n[stress-target-server] Shutting down...");
     await benchServer.stop();
     process.exit(0);
-  });
+  };
+
+  process.on("SIGINT", shutdown);
+  process.on("SIGTERM", shutdown);
 }

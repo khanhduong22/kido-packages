@@ -75,11 +75,11 @@ npx kido-bag info 01
 
 ```bash
 # Run unit tests
-pnpm test
+bun test
 
 # Typecheck
-pnpm typecheck
+bun run typecheck
 
 # Build bundle (CJS + ESM + Types)
-pnpm build
+bun run build
 ```

@@ -1,5 +1,4 @@
-import { test, describe } from 'node:test';
-import assert from 'node:assert/strict';
+import { test, describe, expect } from 'bun:test';
 import {
   detectCardBrand,
   formatCardNumber,
@@ -18,28 +17,28 @@ import {
 
 describe('@kido/payment-airwallex Suite', () => {
   test('Brand detection detects major card schemes', () => {
-    assert.equal(detectCardBrand('4111 1111 1111 1111'), 'visa');
-    assert.equal(detectCardBrand('5500 0000 0000 0004'), 'mastercard');
-    assert.equal(detectCardBrand('3782 822463 10005'), 'amex');
-    assert.equal(detectCardBrand('3530 1113 3330 0000'), 'jcb');
-    assert.equal(detectCardBrand('6011 0000 0000 0000'), 'discover');
-    assert.equal(detectCardBrand(''), 'unknown');
+    expect(detectCardBrand('4111 1111 1111 1111')).toBe('visa');
+    expect(detectCardBrand('5500 0000 0000 0004')).toBe('mastercard');
+    expect(detectCardBrand('3782 822463 10005')).toBe('amex');
+    expect(detectCardBrand('3530 1113 3330 0000')).toBe('jcb');
+    expect(detectCardBrand('6011 0000 0000 0000')).toBe('discover');
+    expect(detectCardBrand('')).toBe('unknown');
   });
 
   test('Format card number spaces correctly', () => {
-    assert.equal(formatCardNumber('4111111111111111'), '4111 1111 1111 1111');
-    assert.equal(formatCardNumber('378282246310005'), '3782 822463 10005');
+    expect(formatCardNumber('4111111111111111')).toBe('4111 1111 1111 1111');
+    expect(formatCardNumber('378282246310005')).toBe('3782 822463 10005');
   });
 
   test('Format expiry spaces MM / YY', () => {
-    assert.equal(formatExpiry('1228'), '12 / 28');
-    assert.equal(formatExpiry('05'), '05');
+    expect(formatExpiry('1228')).toBe('12 / 28');
+    expect(formatExpiry('05')).toBe('05');
   });
 
   test('Luhn algorithm validates properly', () => {
-    assert.equal(checkLuhn('4111111111111111'), true);
-    assert.equal(checkLuhn('4111111111111112'), false);
-    assert.equal(checkLuhn(''), false);
+    expect(checkLuhn('4111111111111111')).toBe(true);
+    expect(checkLuhn('4111111111111112')).toBe(false);
+    expect(checkLuhn('')).toBe(false);
   });
 
   test('validateCardInput reports errors and passes on good cards', () => {
@@ -50,11 +49,11 @@ describe('@kido/payment-airwallex Suite', () => {
       expYear: '20',
       cvc: '1',
     });
-    assert.equal(invalid.isValid, false);
-    assert.ok(invalid.errors.name);
-    assert.ok(invalid.errors.cardNumber);
-    assert.ok(invalid.errors.expiry);
-    assert.ok(invalid.errors.cvc);
+    expect(invalid.isValid).toBe(false);
+    expect(invalid.errors.name).toBeTruthy();
+    expect(invalid.errors.cardNumber).toBeTruthy();
+    expect(invalid.errors.expiry).toBeTruthy();
+    expect(invalid.errors.cvc).toBeTruthy();
 
     const valid = validateCardInput({
       name: 'John Doe',
@@ -63,8 +62,8 @@ describe('@kido/payment-airwallex Suite', () => {
       expYear: '2028',
       cvc: '123',
     });
-    assert.equal(valid.isValid, true);
-    assert.equal(valid.brand, 'visa');
+    expect(valid.isValid).toBe(true);
+    expect(valid.brand).toBe('visa');
   });
 
   test('Intent creation in mock mode', async () => {
@@ -76,11 +75,11 @@ describe('@kido/payment-airwallex Suite', () => {
       customerName: 'Test Customer',
     });
 
-    assert.ok(intent.id.startsWith('int_mock_'));
-    assert.equal(intent.amount, 49.99);
-    assert.equal(intent.currency, 'USD');
-    assert.equal(intent.merchantOrderId, 'ord_12345');
-    assert.ok(intent.clientSecret.startsWith('cs_mock_'));
+    expect(intent.id.startsWith('int_mock_')).toBe(true);
+    expect(intent.amount).toBe(49.99);
+    expect(intent.currency).toBe('USD');
+    expect(intent.merchantOrderId).toBe('ord_12345');
+    expect(intent.clientSecret.startsWith('cs_mock_')).toBe(true);
   });
 
   test('AirwallexClient wrapper', async () => {
@@ -90,13 +89,13 @@ describe('@kido/payment-airwallex Suite', () => {
       currency: 'USD',
       merchantOrderId: 'ord_client_test',
     });
-    assert.equal(intent.amount, 18.0);
-    assert.equal(intent.merchantOrderId, 'ord_client_test');
+    expect(intent.amount).toBe(18.0);
+    expect(intent.merchantOrderId).toBe('ord_client_test');
   });
 
   test('Currency formatting handles standard and zero-decimal currencies', () => {
-    assert.equal(formatAirwallexAmount(24.99, 'USD'), '$24.99');
-    assert.equal(formatAirwallexAmount(3000, 'JPY'), '¥3,000');
+    expect(formatAirwallexAmount(24.99, 'USD')).toBe('$24.99');
+    expect(formatAirwallexAmount(3000, 'JPY')).toBe('¥3,000');
   });
 
   test('Webhook signature validation and parsing', () => {
@@ -110,21 +109,20 @@ describe('@kido/payment-airwallex Suite', () => {
     });
 
     // Compute valid signature
-    const { createHmac } = require('crypto');
-    const validSignature = createHmac('sha256', secret).update(payload).digest('hex');
+    const validSignature = new Bun.CryptoHasher('sha256', secret).update(payload).digest('hex');
 
-    assert.equal(verifyAirwallexWebhookSignature(payload, validSignature, secret), true);
-    assert.equal(verifyAirwallexWebhookSignature(payload, 'bad_sig', secret), false);
+    expect(verifyAirwallexWebhookSignature(payload, validSignature, secret)).toBe(true);
+    expect(verifyAirwallexWebhookSignature(payload, 'bad_sig', secret)).toBe(false);
 
     const parseResult = parseAirwallexWebhook(payload, validSignature, secret);
-    assert.equal(parseResult.isValid, true);
-    assert.equal(parseResult.event?.name, 'payment_intent.succeeded');
+    expect(parseResult.isValid).toBe(true);
+    expect(parseResult.event?.name).toBe('payment_intent.succeeded');
   });
 
   test('Metadata constants check', () => {
-    assert.ok(AIRWALLEX_SUPPORTED_CURRENCIES.includes('USD'));
-    assert.ok(AIRWALLEX_SUPPORTED_METHODS.includes('applepay'));
-    assert.ok(AIRWALLEX_SUPPORTED_METHODS.includes('card'));
-    assert.ok(AIRWALLEX_SANDBOX_CARDS.length >= 4);
+    expect(AIRWALLEX_SUPPORTED_CURRENCIES.includes('USD')).toBe(true);
+    expect(AIRWALLEX_SUPPORTED_METHODS.includes('applepay')).toBe(true);
+    expect(AIRWALLEX_SUPPORTED_METHODS.includes('card')).toBe(true);
+    expect(AIRWALLEX_SANDBOX_CARDS.length >= 4).toBe(true);
   });
 });

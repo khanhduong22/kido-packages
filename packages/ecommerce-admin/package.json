@@ -16,7 +16,7 @@
   "scripts": {
     "build": "tsup",
     "dev": "tsup --watch",
-    "typecheck": "tsc --noEmit",
+    "typecheck": "bunx --bun tsc --noEmit",
     "test": "bun test"
   },
   "peerDependencies": {
@@ -24,12 +24,12 @@
     "react-dom": "^18.2.0 || ^19.0.0"
   },
   "dependencies": {
-    "@hono/zod-validator": "^0.4.3",
+    "@hono/zod-validator": "^0.7.6",
     "@kido/admin-ui": "workspace:*",
     "@kido/payment-vietqr": "workspace:*",
     "hono": "^4.7.2",
     "lucide-react": "^0.475.0",
-    "zod": "^3.24.2"
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "@types/node": "^22.10.7",
@@ -38,7 +38,6 @@
     "react": "^19.0.0",
     "react-dom": "^19.0.0",
     "tsup": "^8.4.0",
-    "tsx": "^4.23.15",
     "typescript": "^5.7.3"
   }
 }

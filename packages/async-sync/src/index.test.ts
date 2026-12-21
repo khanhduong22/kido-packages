@@ -1,5 +1,4 @@
-import assert from 'node:assert';
-import test from 'node:test';
+import { test, expect } from 'bun:test';
 import {
   ConflictResolver,
   DefaultNetworkDetector,
@@ -21,34 +20,28 @@ import {
 
 test('UUIDv7: generates valid RFC 9562 UUIDv7 format with correct version and variant', () => {
   const id = uuidv7();
-  assert.ok(isValidUUIDv7(id), `Generated ID "${id}" should be a valid UUIDv7`);
+  expect(isValidUUIDv7(id), `Generated ID "${id}" should be a valid UUIDv7`).toBeTruthy();
 
   // Check version field is 7
   const parts = id.split('-');
-  assert.strictEqual(parts.length, 5);
-  assert.strictEqual(parts[2][0], '7', 'Version must be 7');
+  expect(parts.length).toBe(5);
+  expect(parts[2][0], 'Version must be 7').toBe('7');
 
   // Check variant is 8, 9, a, or b (RFC 4122/9562 variant 10xx)
   const variantChar = parts[3][0].toLowerCase();
-  assert.ok(
-    ['8', '9', 'a', 'b'].includes(variantChar),
-    `Variant char must be one of 8, 9, a, b. Got: ${variantChar}`
-  );
+  expect(['8', '9', 'a', 'b'].includes(variantChar), `Variant char must be one of 8, 9, a, b. Got: ${variantChar}`).toBeTruthy();
 });
 
 test('UUIDv7: timestamp extraction matches current time and respects custom timestamp', () => {
   const customTime = 1700000000000; // Fixed timestamp
   const idWithCustom = uuidv7(customTime);
   const extracted = uuidv7Timestamp(idWithCustom);
-  assert.strictEqual(extracted, customTime);
+  expect(extracted).toBe(customTime);
 
   const now = Date.now();
   const currentId = uuidv7();
   const currentExtracted = uuidv7Timestamp(currentId);
-  assert.ok(
-    Math.abs(currentExtracted - now) <= 100,
-    `Extracted timestamp ${currentExtracted} should be close to now ${now}`
-  );
+  expect(Math.abs(currentExtracted - now) <= 100, `Extracted timestamp ${currentExtracted} should be close to now ${now}`).toBeTruthy();
 });
 
 test('UUIDv7: generates strictly monotonic increasing IDs in rapid succession', () => {
@@ -61,11 +54,7 @@ test('UUIDv7: generates strictly monotonic increasing IDs in rapid succession', 
     const prev = ids[i - 1];
     const curr = ids[i];
     const cmp = compareUUIDv7(prev, curr);
-    assert.strictEqual(
-      cmp,
-      -1,
-      `Expected prev (${prev}) < curr (${curr}) for monotonic sequence`
-    );
+    expect(cmp, `Expected prev (${prev}) < curr (${curr}) for monotonic sequence`).toBe(-1);
   }
 });
 
@@ -102,10 +91,10 @@ test('OutboxQueue: enqueues mutations and preserves chronological order', async 
   });
 
   const pending = await queue.getPending();
-  assert.strictEqual(pending.length, 3);
-  assert.strictEqual(pending[0].payload.orderNo, 1);
-  assert.strictEqual(pending[1].payload.orderNo, 2);
-  assert.strictEqual(pending[2].payload.orderNo, 3);
+  expect(pending.length).toBe(3);
+  expect(pending[0].payload.orderNo).toBe(1);
+  expect(pending[1].payload.orderNo).toBe(2);
+  expect(pending[2].payload.orderNo).toBe(3);
 });
 
 test('OutboxQueue: transitions mutation states (PENDING -> SYNCING -> SYNCED / FAILED)', async () => {
@@ -117,28 +106,28 @@ test('OutboxQueue: transitions mutation states (PENDING -> SYNCING -> SYNCED / F
     payload: { price: 50000 },
   });
 
-  assert.strictEqual(m1.status, 'PENDING');
-  assert.strictEqual(m1.retryCount, 0);
+  expect(m1.status).toBe('PENDING');
+  expect(m1.retryCount).toBe(0);
 
   // Mark syncing
   await queue.markSyncing([m1.id]);
   let updated = await queue.getById(m1.id);
-  assert.strictEqual(updated?.status, 'SYNCING');
-  assert.ok(updated?.lastAttemptAt !== undefined);
+  expect(updated?.status).toBe('SYNCING');
+  expect(updated?.lastAttemptAt !== undefined).toBeTruthy();
 
   // Mark failed (retryable)
   await queue.markFailed(m1.id, 'Network timeout', false);
   updated = await queue.getById(m1.id);
-  assert.strictEqual(updated?.status, 'PENDING');
-  assert.strictEqual(updated?.retryCount, 1);
-  assert.strictEqual(updated?.error, 'Network timeout');
+  expect(updated?.status).toBe('PENDING');
+  expect(updated?.retryCount).toBe(1);
+  expect(updated?.error).toBe('Network timeout');
 
   // Mark synced
   await queue.markSynced(m1.id, 42);
   updated = await queue.getById(m1.id);
-  assert.strictEqual(updated?.status, 'SYNCED');
-  assert.strictEqual(updated?.version, 42);
-  assert.strictEqual(updated?.error, undefined);
+  expect(updated?.status).toBe('SYNCED');
+  expect(updated?.version).toBe(42);
+  expect(updated?.error).toBe(undefined);
 });
 
 test('OutboxQueue: statistics summary and purging synced records', async () => {
@@ -149,18 +138,18 @@ test('OutboxQueue: statistics summary and purging synced records', async () => {
   await queue.markSynced(m1.id);
 
   let stats = await queue.getStats();
-  assert.strictEqual(stats.synced, 1);
-  assert.strictEqual(stats.pending, 1);
-  assert.strictEqual(stats.total, 2);
+  expect(stats.synced).toBe(1);
+  expect(stats.pending).toBe(1);
+  expect(stats.total).toBe(2);
 
   // Purge synced
   const purged = await queue.purgeSynced(0); // purge all past synced
-  assert.strictEqual(purged, 1);
+  expect(purged).toBe(1);
 
   stats = await queue.getStats();
-  assert.strictEqual(stats.synced, 0);
-  assert.strictEqual(stats.pending, 1);
-  assert.strictEqual(stats.total, 1);
+  expect(stats.synced).toBe(0);
+  expect(stats.pending).toBe(1);
+  expect(stats.total).toBe(1);
 });
 
 // ==========================================
@@ -195,16 +184,16 @@ test('SyncEngine: performs batch push to remote adapter when online', async () =
   });
 
   const results = await engine.syncNow();
-  assert.strictEqual(results.length, 2);
-  assert.strictEqual(pushedBatches.length, 1);
-  assert.strictEqual(pushedBatches[0].length, 2);
+  expect(results.length).toBe(2);
+  expect(pushedBatches.length).toBe(1);
+  expect(pushedBatches[0].length).toBe(2);
 
   const remainingPending = await storage.getPending();
-  assert.strictEqual(remainingPending.length, 0);
+  expect(remainingPending.length).toBe(0);
 
   const stats = await queue.getStats();
-  assert.strictEqual(stats.synced, 2);
-  assert.strictEqual(stats.pending, 0);
+  expect(stats.synced).toBe(2);
+  expect(stats.pending).toBe(0);
 });
 
 test('SyncEngine: pauses sync when offline and resumes when reconnected', async () => {
@@ -230,14 +219,14 @@ test('SyncEngine: pauses sync when offline and resumes when reconnected', async 
 
   // Offline: should return empty and not call push
   const offlineResults = await engine.syncNow();
-  assert.strictEqual(offlineResults.length, 0);
-  assert.strictEqual(pushCalled, false);
+  expect(offlineResults.length).toBe(0);
+  expect(pushCalled).toBe(false);
 
   // Switch to online
   network.setOnline(true);
   const onlineResults = await engine.syncNow();
-  assert.strictEqual(onlineResults.length, 1);
-  assert.strictEqual(pushCalled, true);
+  expect(onlineResults.length).toBe(1);
+  expect(pushCalled).toBe(true);
 });
 
 test('SyncEngine: exponential backoff calculation and retry handling on remote failure', async () => {
@@ -269,30 +258,30 @@ test('SyncEngine: exponential backoff calculation and retry handling on remote f
 
   // Check exponential backoff delays
   const b0 = engine.calculateBackoff(0);
-  assert.ok(b0 >= 1000 && b0 <= 1200, `Expected ~1000ms delay, got ${b0}`);
+  expect(b0 >= 1000 && b0 <= 1200, `Expected ~1000ms delay, got ${b0}`).toBeTruthy();
   const b1 = engine.calculateBackoff(1);
-  assert.ok(b1 >= 2000 && b1 <= 2400, `Expected ~2000ms delay, got ${b1}`);
+  expect(b1 >= 2000 && b1 <= 2400, `Expected ~2000ms delay, got ${b1}`).toBeTruthy();
   const b2 = engine.calculateBackoff(2);
-  assert.ok(b2 >= 4000 && b2 <= 4800, `Expected ~4000ms delay, got ${b2}`);
+  expect(b2 >= 4000 && b2 <= 4800, `Expected ~4000ms delay, got ${b2}`).toBeTruthy();
   const b5 = engine.calculateBackoff(5);
-  assert.ok(b5 <= 18000, `Expected capped delay around maxBackoff, got ${b5}`);
+  expect(b5 <= 18000, `Expected capped delay around maxBackoff, got ${b5}`).toBeTruthy();
 
   // First failed sync: retryCount becomes 1
   await engine.syncNow();
   let item = await queue.getById(m.id);
-  assert.strictEqual(item?.retryCount, 1);
-  assert.strictEqual(item?.status, 'PENDING');
+  expect(item?.retryCount).toBe(1);
+  expect(item?.status).toBe('PENDING');
 
   // Second failed sync: retryCount becomes 2
   await engine.syncNow();
   item = await queue.getById(m.id);
-  assert.strictEqual(item?.retryCount, 2);
+  expect(item?.retryCount).toBe(2);
 
   // Third failed sync: reaches maxRetries (3), marks terminal FAILED
   await engine.syncNow();
   item = await queue.getById(m.id);
-  assert.strictEqual(item?.retryCount, 3);
-  assert.strictEqual(item?.status, 'FAILED');
+  expect(item?.retryCount).toBe(3);
+  expect(item?.status).toBe('FAILED');
 });
 
 // ==========================================
@@ -315,15 +304,15 @@ test('ConflictResolver: Last-Write-Wins resolves based on newer timestamp and ve
 
   // Local timestamp is newer (2000 > 1000), local wins
   const res1 = ConflictResolver.resolve(local, remote, 'LAST_WRITE_WINS');
-  assert.strictEqual(res1.winner, 'local');
-  assert.strictEqual(res1.entity.data.title, 'Local Version');
-  assert.strictEqual(res1.entity.version, 3); // Bumped version
+  expect(res1.winner).toBe('local');
+  expect(res1.entity.data.title).toBe('Local Version');
+  expect(res1.entity.version).toBe(3); // Bumped version
 
   // Remote timestamp is newer (3000 > 2000), remote wins
   const remoteNewer = { ...remote, updatedAt: 3000 };
   const res2 = ConflictResolver.resolve(local, remoteNewer, 'LAST_WRITE_WINS');
-  assert.strictEqual(res2.winner, 'remote');
-  assert.strictEqual(res2.entity.data.title, 'Remote Version');
+  expect(res2.winner).toBe('remote');
+  expect(res2.entity.data.title).toBe('Remote Version');
 });
 
 test('ConflictResolver: Vector Clocks detects dominance and concurrent edits', () => {
@@ -332,28 +321,28 @@ test('ConflictResolver: Vector Clocks detects dominance and concurrent edits', (
     { nodeA: 2, nodeB: 1 },
     { nodeA: 1, nodeB: 1 }
   );
-  assert.strictEqual(rel1, 'LOCAL_DOMINATES');
+  expect(rel1).toBe('LOCAL_DOMINATES');
 
   // Remote dominates: [nodeA: 1, nodeB: 1] < [nodeA: 1, nodeB: 2]
   const rel2 = ConflictResolver.compareVectorClocks(
     { nodeA: 1, nodeB: 1 },
     { nodeA: 1, nodeB: 2 }
   );
-  assert.strictEqual(rel2, 'REMOTE_DOMINATES');
+  expect(rel2).toBe('REMOTE_DOMINATES');
 
   // Concurrent: [nodeA: 2, nodeB: 1] vs [nodeA: 1, nodeB: 2]
   const rel3 = ConflictResolver.compareVectorClocks(
     { nodeA: 2, nodeB: 1 },
     { nodeA: 1, nodeB: 2 }
   );
-  assert.strictEqual(rel3, 'CONCURRENT');
+  expect(rel3).toBe('CONCURRENT');
 
   // Vector clock merge
   const merged = ConflictResolver.mergeVectorClocks(
     { nodeA: 2, nodeB: 1, nodeC: 0 },
     { nodeA: 1, nodeB: 3, nodeC: 5 }
   );
-  assert.deepStrictEqual(merged, { nodeA: 2, nodeB: 3, nodeC: 5 });
+  expect(merged).toStrictEqual({ nodeA: 2, nodeB: 3, nodeC: 5 });
 });
 
 test('ConflictResolver: Append-Only preserves financial entries and creates compensating adjustments', () => {
@@ -373,14 +362,14 @@ test('ConflictResolver: Append-Only preserves financial entries and creates comp
   };
 
   const res = ConflictResolver.resolve(localFinancial, remoteFinancial);
-  assert.strictEqual(res.isAppendOnly, true);
-  assert.strictEqual(res.winner, 'merged');
+  expect(res.isAppendOnly).toBe(true);
+  expect(res.winner).toBe('merged');
 
   // Must generate supplementary adjustment record for the 30,000 VND delta
-  assert.ok(res.supplementaryRecords && res.supplementaryRecords.length === 1);
-  const adj = res.supplementaryRecords[0];
-  assert.strictEqual(adj.isFinancial, true);
-  assert.strictEqual((adj.data as Record<string, unknown>).adjustmentDelta, 30000);
+  expect(res.supplementaryRecords?.length).toBe(1);
+  const adj = res.supplementaryRecords?.[0];
+  expect(adj?.isFinancial).toBe(true);
+  expect((adj?.data as Record<string, unknown>).adjustmentDelta).toBe(30000);
 });
 
 // ==========================================
@@ -408,7 +397,7 @@ test('OfflinePOSStore: creates order offline, checks stock reservation, and form
   });
 
   // Verify initial stock
-  assert.strictEqual(store.getAvailableStock('prod-tra-sua'), 10);
+  expect(store.getAvailableStock('prod-tra-sua')).toBe(10);
 
   // Create order
   const order = await store.createOrder({
@@ -419,32 +408,32 @@ test('OfflinePOSStore: creates order offline, checks stock reservation, and form
     cashierId: 'THU_NGAN_01',
   });
 
-  assert.ok(order.id);
-  assert.strictEqual(order.items.length, 2);
+  expect(order.id).toBeTruthy();
+  expect(order.items.length).toBe(2);
   // Tra sua: 2 * 35k = 70k. Banh: 25k - 5k = 20k. Subtotal = 90k
-  assert.strictEqual(order.subtotal, 90000);
+  expect(order.subtotal).toBe(90000);
   // VAT 8%: 90k * 0.08 = 7,200 đ
-  assert.strictEqual(order.taxAmount, 7200);
-  assert.strictEqual(order.totalAmount, 97200);
-  assert.strictEqual(order.paymentStatus, 'UNPAID');
+  expect(order.taxAmount).toBe(7200);
+  expect(order.totalAmount).toBe(97200);
+  expect(order.paymentStatus).toBe('UNPAID');
 
   // Verify stock reservation deducted from available stock
-  assert.strictEqual(store.getAvailableStock('prod-tra-sua'), 8);
-  assert.strictEqual(store.getAvailableStock('prod-banh-ngot'), 4);
+  expect(store.getAvailableStock('prod-tra-sua')).toBe(8);
+  expect(store.getAvailableStock('prod-banh-ngot')).toBe(4);
 
   // Verify outbox mutation was automatically enqueued
   const pending = await queue.getPending();
-  assert.strictEqual(pending.length, 1);
-  assert.strictEqual(pending[0].entityType, 'ORDER');
-  assert.strictEqual(pending[0].action, 'CREATE');
+  expect(pending.length).toBe(1);
+  expect(pending[0].entityType).toBe('ORDER');
+  expect(pending[0].action).toBe('CREATE');
 
   // Verify K80 Thermal Receipt
   const receipt = store.printK80Receipt(order.id);
-  assert.ok(receipt.includes('KT SMART RETAIL STORE'));
-  assert.ok(receipt.includes('Tra Sua Oolong Nuong'));
-  assert.ok(receipt.includes('97.200 đ'));
-  assert.ok(receipt.includes('HÓA ĐƠN THANH TOÁN (K80)'));
-  assert.ok(receipt.includes(order.orderCode));
+  expect(receipt.includes('KT SMART RETAIL STORE')).toBeTruthy();
+  expect(receipt.includes('Tra Sua Oolong Nuong')).toBeTruthy();
+  expect(receipt.includes('97.200 đ')).toBeTruthy();
+  expect(receipt.includes('HÓA ĐƠN THANH TOÁN (K80)')).toBeTruthy();
+  expect(receipt.includes(order.orderCode)).toBeTruthy();
 });
 
 test('OfflinePOSStore: handles offline VietQR deposits and enqueues financial ledger mutations', async () => {
@@ -463,7 +452,7 @@ test('OfflinePOSStore: handles offline VietQR deposits and enqueues financial le
   });
 
   // Total amount: 100,000 + 8% VAT = 108,000 đ
-  assert.strictEqual(order.totalAmount, 108000);
+  expect(order.totalAmount).toBe(108000);
 
   // Customer deposits 50,000 VND via VietQR transfer
   const updatedOrder = await store.receiveVietQrDeposit(
@@ -473,8 +462,8 @@ test('OfflinePOSStore: handles offline VietQR deposits and enqueues financial le
     'Deposit 50k via VietQR'
   );
 
-  assert.strictEqual(updatedOrder.depositAmount, 50000);
-  assert.strictEqual(updatedOrder.paymentStatus, 'PARTIALLY_PAID');
+  expect(updatedOrder.depositAmount).toBe(50000);
+  expect(updatedOrder.paymentStatus).toBe('PARTIALLY_PAID');
 
   // Customer pays remaining 58,000 VND
   const fullyPaidOrder = await store.receiveVietQrDeposit(
@@ -484,15 +473,15 @@ test('OfflinePOSStore: handles offline VietQR deposits and enqueues financial le
     'Final settlement 58k'
   );
 
-  assert.strictEqual(fullyPaidOrder.depositAmount, 108000);
-  assert.strictEqual(fullyPaidOrder.paymentStatus, 'PAID');
+  expect(fullyPaidOrder.depositAmount).toBe(108000);
+  expect(fullyPaidOrder.paymentStatus).toBe('PAID');
 
   // Check outbox queue mutations: 1 ORDER CREATE + 2 FINANCIAL_TRANSACTION CREATE
   const allMutations = await queue.list();
-  assert.strictEqual(allMutations.length, 3);
-  assert.strictEqual(allMutations[0].entityType, 'ORDER');
-  assert.strictEqual(allMutations[1].entityType, 'FINANCIAL_TRANSACTION');
-  assert.strictEqual(allMutations[1].isFinancial, true);
-  assert.strictEqual(allMutations[2].entityType, 'FINANCIAL_TRANSACTION');
-  assert.strictEqual(allMutations[2].isFinancial, true);
+  expect(allMutations.length).toBe(3);
+  expect(allMutations[0].entityType).toBe('ORDER');
+  expect(allMutations[1].entityType).toBe('FINANCIAL_TRANSACTION');
+  expect(allMutations[1].isFinancial).toBe(true);
+  expect(allMutations[2].entityType).toBe('FINANCIAL_TRANSACTION');
+  expect(allMutations[2].isFinancial).toBe(true);
 });

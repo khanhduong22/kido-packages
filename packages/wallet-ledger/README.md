@@ -207,8 +207,7 @@ Trong các hệ thống SaaS, E-Commerce và Affiliate Platform hiện đại:
 ## 🚀 Cài Đặt & Sử Dụng
 
 ```bash
-pnpm add @kido/wallet-ledger
-# hoặc bun add @kido/wallet-ledger
+bun add @kido/wallet-ledger
 ```
 
 ### 1. Khởi Tạo Ví & Bút Toán Kế Toán Kép
@@ -318,5 +317,4 @@ console.log(conversion.spreadFeeAmount); // 50,900 VND (Biên lợi nhuận gi�
 
 ```bash
 bun test
-# hoặc pnpm test
 ```

@@ -232,6 +232,6 @@ pnpm add @kido/lead-crm
 ## 🧪 Kiểm Thử
 
 ```bash
-pnpm test
+bun test
 ```
-Toàn bộ 6 nhóm test cases được kiểm thử qua native `node:test` và `node:assert/strict`.
+Toàn bộ 6 nhóm test cases được kiểm thử qua native `bun:test`.

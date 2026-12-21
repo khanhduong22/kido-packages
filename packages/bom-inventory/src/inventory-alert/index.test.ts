@@ -1,5 +1,4 @@
-import assert from 'node:assert';
-import test from 'node:test';
+import { test, expect } from 'bun:test';
 import {
   BatchItemSchema,
   BatchManager,
@@ -27,17 +26,17 @@ test('BatchManager manages perishable batches and calculates remaining time accu
   const expiresAt = new Date('2026-10-03T12:00:00Z');
   const timeInfo = calculateRemainingTime(expiresAt, refDate);
 
-  assert.strictEqual(timeInfo.isExpired, false);
-  assert.strictEqual(timeInfo.remainingDays, 2);
-  assert.strictEqual(timeInfo.remainingHours, 4);
-  assert.strictEqual(timeInfo.totalHours, 52);
+  expect(timeInfo.isExpired).toBe(false);
+  expect(timeInfo.remainingDays).toBe(2);
+  expect(timeInfo.remainingHours).toBe(4);
+  expect(timeInfo.totalHours).toBe(52);
 
   // Past expiration date
   const pastExpiry = new Date('2026-09-30T08:00:00Z');
   const expiredInfo = calculateRemainingTime(pastExpiry, refDate);
-  assert.strictEqual(expiredInfo.isExpired, true);
-  assert.strictEqual(expiredInfo.remainingDays, 0);
-  assert.strictEqual(expiredInfo.totalHours, 0);
+  expect(expiredInfo.isExpired).toBe(true);
+  expect(expiredInfo.remainingDays).toBe(0);
+  expect(expiredInfo.totalHours).toBe(0);
 });
 
 test('BatchManager performs First-Expired, First-Out (FEFO) stock deduction correctly', () => {
@@ -88,29 +87,29 @@ test('BatchManager performs First-Expired, First-Out (FEFO) stock deduction corr
 
   // Check product stock calculations
   const stockInfo = manager.calculateProductStock('PROD-BREAD', refDate);
-  assert.strictEqual(stockInfo.totalStock, 35);
-  assert.strictEqual(stockInfo.usableStock, 30); // 10 + 20
-  assert.strictEqual(stockInfo.expiredStock, 5);
-  assert.strictEqual(stockInfo.activeBatchesCount, 2);
+  expect(stockInfo.totalStock).toBe(35);
+  expect(stockInfo.usableStock).toBe(30); // 10 + 20
+  expect(stockInfo.expiredStock).toBe(5);
+  expect(stockInfo.activeBatchesCount).toBe(2);
 
   // Deduct 15 units via FEFO: Should take 10 from Batch 01, and 5 from Batch 02
   const deduction = manager.deductStockFEFO('PROD-BREAD', 15, refDate);
-  assert.strictEqual(deduction.isFullyFulfilled, true);
-  assert.strictEqual(deduction.deductedQuantity, 15);
-  assert.strictEqual(deduction.unfulfilledQuantity, 0);
-  assert.strictEqual(deduction.deductions.length, 2);
+  expect(deduction.isFullyFulfilled).toBe(true);
+  expect(deduction.deductedQuantity).toBe(15);
+  expect(deduction.unfulfilledQuantity).toBe(0);
+  expect(deduction.deductions.length).toBe(2);
 
-  assert.strictEqual(deduction.deductions[0].batchId, 'BATCH-BREAD-01');
-  assert.strictEqual(deduction.deductions[0].quantityDeducted, 10);
-  assert.strictEqual(deduction.deductions[0].remainingInBatch, 0);
+  expect(deduction.deductions[0].batchId).toBe('BATCH-BREAD-01');
+  expect(deduction.deductions[0].quantityDeducted).toBe(10);
+  expect(deduction.deductions[0].remainingInBatch).toBe(0);
 
-  assert.strictEqual(deduction.deductions[1].batchId, 'BATCH-BREAD-02');
-  assert.strictEqual(deduction.deductions[1].quantityDeducted, 5);
-  assert.strictEqual(deduction.deductions[1].remainingInBatch, 15);
+  expect(deduction.deductions[1].batchId).toBe('BATCH-BREAD-02');
+  expect(deduction.deductions[1].quantityDeducted).toBe(5);
+  expect(deduction.deductions[1].remainingInBatch).toBe(15);
 
   // Expired batch should remain untouched
   const expiredBatch = manager.getBatch('BATCH-BREAD-EXPIRED');
-  assert.strictEqual(expiredBatch?.currentQuantity, 5);
+  expect(expiredBatch?.currentQuantity).toBe(5);
 });
 
 // ============================================================================
@@ -134,9 +133,9 @@ test('Expiry Evaluator classifies batches into FRESH, EXPIRING_SOON, and EXPIRED
     costPerUnit: 1500000,
   };
   const evalExpiring = evaluateBatchExpiry(expiringFood, { referenceDate: refDate });
-  assert.strictEqual(evalExpiring.status, 'EXPIRING_SOON');
-  assert.strictEqual(evalExpiring.isUrgentClearanceNeeded, true);
-  assert.strictEqual(getExpiryStatusLabel(evalExpiring.status), '⚠️ SẮP HẾT HẠN');
+  expect(evalExpiring.status).toBe('EXPIRING_SOON');
+  expect(evalExpiring.isUrgentClearanceNeeded).toBe(true);
+  expect(getExpiryStatusLabel(evalExpiring.status)).toBe('⚠️ SẮP HẾT HẠN');
 
   // Flower item with 24h threshold:
   // Expiring in 30 hours (> 24h threshold for flowers) -> FRESH
@@ -153,8 +152,8 @@ test('Expiry Evaluator classifies batches into FRESH, EXPIRING_SOON, and EXPIRED
     costPerUnit: 250000,
   };
   const evalFlower = evaluateBatchExpiry(freshFlower, { referenceDate: refDate });
-  assert.strictEqual(evalFlower.status, 'FRESH');
-  assert.strictEqual(getExpiryStatusLabel(evalFlower.status), '🟢 TƯƠI MỚI (AN TOÀN)');
+  expect(evalFlower.status).toBe('FRESH');
+  expect(getExpiryStatusLabel(evalFlower.status)).toBe('🟢 TƯƠI MỚI (AN TOÀN)');
 
   // Expired item
   const expiredPastry = {
@@ -170,9 +169,9 @@ test('Expiry Evaluator classifies batches into FRESH, EXPIRING_SOON, and EXPIRED
     costPerUnit: 120000,
   };
   const evalExpired = evaluateBatchExpiry(expiredPastry, { referenceDate: refDate });
-  assert.strictEqual(evalExpired.status, 'EXPIRED');
-  assert.strictEqual(evalExpired.isExpired, true);
-  assert.strictEqual(getExpiryStatusLabel(evalExpired.status), '❌ ĐÃ QUÁ HẠN');
+  expect(evalExpired.status).toBe('EXPIRED');
+  expect(evalExpired.isExpired).toBe(true);
+  expect(getExpiryStatusLabel(evalExpired.status)).toBe('❌ ĐÃ QUÁ HẠN');
 
   // Test inventory aggregate evaluation
   const inventoryReport = evaluateInventoryExpiry(
@@ -180,13 +179,13 @@ test('Expiry Evaluator classifies batches into FRESH, EXPIRING_SOON, and EXPIRED
     { referenceDate: refDate }
   );
 
-  assert.strictEqual(inventoryReport.stats.freshCount, 1);
-  assert.strictEqual(inventoryReport.stats.expiringSoonCount, 1);
-  assert.strictEqual(inventoryReport.stats.expiredCount, 1);
-  assert.strictEqual(inventoryReport.stats.totalUsableQty, 58); // 8 + 50
-  assert.strictEqual(inventoryReport.stats.totalExpiredQty, 4);
-  assert.strictEqual(inventoryReport.clearanceCandidates.length, 1);
-  assert.strictEqual(inventoryReport.clearanceCandidates[0].batchId, 'BATCH-MEAT-01');
+  expect(inventoryReport.stats.freshCount).toBe(1);
+  expect(inventoryReport.stats.expiringSoonCount).toBe(1);
+  expect(inventoryReport.stats.expiredCount).toBe(1);
+  expect(inventoryReport.stats.totalUsableQty).toBe(58); // 8 + 50
+  expect(inventoryReport.stats.totalExpiredQty).toBe(4);
+  expect(inventoryReport.clearanceCandidates.length).toBe(1);
+  expect(inventoryReport.clearanceCandidates[0].batchId).toBe('BATCH-MEAT-01');
 });
 
 // ============================================================================
@@ -226,22 +225,22 @@ test('Low-Stock Alert Engine compares stock thresholds and formats Telegram noti
     appTitle: 'BẾP TRUNG TÂM & FASTFOOD',
   });
 
-  assert.strictEqual(alert.stockStatus, 'CRITICAL_LOW');
-  assert.strictEqual(alert.severity, 'ERROR');
-  assert.strictEqual(alert.usableStock, 3);
-  assert.strictEqual(alert.expiringBatchesCount, 1);
-  assert.strictEqual(alert.recommendedReorderQty, 30);
-  assert.ok(alert.telegramHtml?.includes('BÁO ĐỘNG ĐỎ - SẮP CẠN KIỆT'));
-  assert.ok(alert.telegramHtml?.includes('Sữa tươi thanh trùng Dalat Milk'));
-  assert.ok(alert.telegramHtml?.includes('Tồn khả dụng:</b> <b>3 chai</b>'));
+  expect(alert.stockStatus).toBe('CRITICAL_LOW');
+  expect(alert.severity).toBe('ERROR');
+  expect(alert.usableStock).toBe(3);
+  expect(alert.expiringBatchesCount).toBe(1);
+  expect(alert.recommendedReorderQty).toBe(30);
+  expect(alert.telegramHtml?.includes('BÁO ĐỘNG ĐỎ - SẮP CẠN KIỆT')).toBeTruthy();
+  expect(alert.telegramHtml?.includes('Sữa tươi thanh trùng Dalat Milk')).toBeTruthy();
+  expect(alert.telegramHtml?.includes('Tồn khả dụng:</b> <b>3 chai</b>')).toBeTruthy();
 
   // Test compatibility converter to @kido/notify SystemAlertPayload
   const notifyAlert = toNotifySystemAlert(alert, 'INVENTORY_ALERT');
-  assert.strictEqual(notifyAlert.service, 'INVENTORY_ALERT');
-  assert.strictEqual(notifyAlert.level, 'ERROR');
-  assert.ok(notifyAlert.title.includes('Sữa tươi thanh trùng Dalat Milk'));
-  assert.strictEqual(notifyAlert.context?.productId, 'PROD-MILK');
-  assert.strictEqual(notifyAlert.context?.usableStock, 3);
+  expect(notifyAlert.service).toBe('INVENTORY_ALERT');
+  expect(notifyAlert.level).toBe('ERROR');
+  expect(notifyAlert.title.includes('Sữa tươi thanh trùng Dalat Milk')).toBeTruthy();
+  expect(notifyAlert.context?.productId).toBe('PROD-MILK');
+  expect(notifyAlert.context?.usableStock).toBe(3);
 
   // Inventory 2: Out of Stock (physical stock exists but all expired!)
   const expiredInv: StockInventory = {
@@ -267,18 +266,18 @@ test('Low-Stock Alert Engine compares stock thresholds and formats Telegram noti
   };
 
   const outOfStockAlert = evaluateStockLevel(expiredInv, { referenceDate: refDate });
-  assert.strictEqual(outOfStockAlert.stockStatus, 'OUT_OF_STOCK');
-  assert.strictEqual(outOfStockAlert.severity, 'CRITICAL');
-  assert.strictEqual(outOfStockAlert.usableStock, 0);
-  assert.strictEqual(outOfStockAlert.expiredStock, 15);
+  expect(outOfStockAlert.stockStatus).toBe('OUT_OF_STOCK');
+  expect(outOfStockAlert.severity).toBe('CRITICAL');
+  expect(outOfStockAlert.usableStock).toBe(0);
+  expect(outOfStockAlert.expiredStock).toBe(15);
 
   // Test scanInventoryForAlerts multi-item scanner
   const scanResults = scanInventoryForAlerts([lowStockInv, expiredInv], {
     referenceDate: refDate,
   });
-  assert.strictEqual(scanResults.allAlerts.length, 2);
-  assert.strictEqual(scanResults.attentionRequired.length, 2);
-  assert.strictEqual(scanResults.criticalAlerts.length, 2); // 1 ERROR + 1 CRITICAL
+  expect(scanResults.allAlerts.length).toBe(2);
+  expect(scanResults.attentionRequired.length).toBe(2);
+  expect(scanResults.criticalAlerts.length).toBe(2); // 1 ERROR + 1 CRITICAL
 });
 
 // ============================================================================
@@ -300,7 +299,7 @@ test('ShrinkageLogger records wastage, computes loss values and calculates shrin
     recordedBy: 'Kho vận Tuấn',
   });
 
-  assert.strictEqual(record1.totalLossValue, 300000); // 10 * 30000
+  expect(record1.totalLossValue).toBe(300000); // 10 * 30000
 
   // Log 2: Expired discarded (Hết hạn tiêu hủy)
   const record2 = logger.logShrinkage({
@@ -314,7 +313,7 @@ test('ShrinkageLogger records wastage, computes loss values and calculates shrin
     note: 'Quá hạn 2 ngày, tiêu hủy định kỳ',
   });
 
-  assert.strictEqual(record2.totalLossValue, 400000); // 5 * 80000
+  expect(record2.totalLossValue).toBe(400000); // 5 * 80000
 
   // Log 3: Quality degraded (Héo úa)
   logger.logShrinkage({
@@ -328,22 +327,22 @@ test('ShrinkageLogger records wastage, computes loss values and calculates shrin
 
   // Calculate total monetary loss
   const totalLoss = logger.calculateTotalLossValue();
-  assert.strictEqual(totalLoss, 300000 + 400000 + 225000); // 925,000 VND
+  expect(totalLoss).toBe(300000 + 400000 + 225000); // 925,000 VND
 
   // Calculate shrinkage rate percentage: Total lost = 10 + 5 + 15 = 30 units. Total received = 500 units.
   // 30 / 500 = 6%
   const rate = logger.calculateShrinkageRate(500);
-  assert.strictEqual(rate, 6.0);
+  expect(rate).toBe(6.0);
 
   // Generate breakdown summary
   const summary = logger.getSummary(500);
-  assert.strictEqual(summary.totalRecords, 3);
-  assert.strictEqual(summary.totalQuantityLoss, 30);
-  assert.strictEqual(summary.totalValueLoss, 925000);
-  assert.strictEqual(summary.shrinkageRatePercent, 6.0);
-  assert.strictEqual(summary.byReason.DAMAGED_CRUSHED.quantity, 10);
-  assert.strictEqual(summary.byReason.EXPIRED.quantity, 5);
-  assert.strictEqual(summary.byReason.QUALITY_DEGRADED.quantity, 15);
+  expect(summary.totalRecords).toBe(3);
+  expect(summary.totalQuantityLoss).toBe(30);
+  expect(summary.totalValueLoss).toBe(925000);
+  expect(summary.shrinkageRatePercent).toBe(6.0);
+  expect(summary.byReason.DAMAGED_CRUSHED.quantity).toBe(10);
+  expect(summary.byReason.EXPIRED.quantity).toBe(5);
+  expect(summary.byReason.QUALITY_DEGRADED.quantity).toBe(15);
 });
 
 // ============================================================================
@@ -351,7 +350,7 @@ test('ShrinkageLogger records wastage, computes loss values and calculates shrin
 // ============================================================================
 test('Zod schemas enforce validation and catch invalid data structures', () => {
   // Negative initialQuantity should throw
-  assert.throws(() => {
+  expect(() => {
     BatchItemSchema.parse({
       batchId: 'B-01',
       productId: 'P-01',
@@ -361,10 +360,10 @@ test('Zod schemas enforce validation and catch invalid data structures', () => {
       importedAt: new Date(),
       expiresAt: new Date(),
     });
-  });
+  }).toThrow();
 
   // Empty batchId should throw
-  assert.throws(() => {
+  expect(() => {
     BatchItemSchema.parse({
       batchId: '',
       productId: 'P-01',
@@ -374,7 +373,7 @@ test('Zod schemas enforce validation and catch invalid data structures', () => {
       importedAt: new Date(),
       expiresAt: new Date(),
     });
-  });
+  }).toThrow();
 
   // Valid Shrinkage Record parses successfully
   const validShrinkage = ShrinkageRecordSchema.parse({
@@ -388,7 +387,7 @@ test('Zod schemas enforce validation and catch invalid data structures', () => {
     reason: 'SAMPLE_TASTING',
     loggedAt: new Date().toISOString(),
   });
-  assert.strictEqual(validShrinkage.reason, 'SAMPLE_TASTING');
+  expect(validShrinkage.reason).toBe('SAMPLE_TASTING');
 
   // Valid StockAlertPayload parses successfully
   const validAlert = StockAlertPayloadSchema.parse({
@@ -407,5 +406,5 @@ test('Zod schemas enforce validation and catch invalid data structures', () => {
     message: 'Tồn kho thấp',
     timestamp: new Date(),
   });
-  assert.strictEqual(validAlert.stockStatus, 'CRITICAL_LOW');
+  expect(validAlert.stockStatus).toBe('CRITICAL_LOW');
 });

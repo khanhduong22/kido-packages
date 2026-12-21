@@ -69,7 +69,7 @@ export const ShippingRuleSchema = z.object({
   tiers: z.array(DistanceTierSchema).optional(),
   freeShippingThreshold: z.number().nonnegative().optional().default(500000),
   maxDeliveryDistanceKm: z.number().positive().default(40),
-  surcharges: SurchargesConfigSchema.default({}),
+  surcharges: SurchargesConfigSchema.prefault({}),
 });
 
 export type ShippingRule = z.infer<typeof ShippingRuleSchema>;

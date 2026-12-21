@@ -1,4 +1,3 @@
-import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
 import { InMemoryEventBusDriver } from './drivers/in-memory-driver';
 import type {
@@ -75,7 +74,7 @@ export class EventBus {
     };
 
     const envelope: EventEnvelope<T> = {
-      id: randomUUID(),
+      id: crypto.randomUUID(),
       name: topicName,
       payload,
       metadata,

@@ -136,7 +136,7 @@ export type RouteQuote = z.infer<typeof RouteQuoteSchema>;
 export const RideBookingInputSchema = z.object({
   customerName: z.string().min(2, 'Tên khách hàng tối thiểu 2 ký tự'),
   customerPhone: z.string().regex(/^(0|\+84)[3|5|7|8|9][0-9]{8}$/, 'Số điện thoại Việt Nam không hợp lệ'),
-  customerEmail: z.string().email('Email không hợp lệ').optional().or(z.literal('')),
+  customerEmail: z.email('Email không hợp lệ').optional().or(z.literal('')),
   pickupAddress: z.string().min(3, 'Điểm đón không được để trống'),
   dropoffAddress: z.string().min(3, 'Điểm đến không được để trống'),
   pickupCoordinates: CoordinatesSchema.optional(),

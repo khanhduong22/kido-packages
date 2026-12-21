@@ -11,17 +11,17 @@ export const MutationStatusSchema = z.enum(['PENDING', 'SYNCING', 'SYNCED', 'FAI
 export type MutationStatus = z.infer<typeof MutationStatusSchema>;
 
 export const OutboxMutationSchema = z.object({
-  id: z.string().uuid().or(z.string().regex(/^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i)),
+  id: z.uuid(),
   entityType: z.string().min(1),
   action: MutationActionSchema,
-  payload: z.record(z.unknown()),
+  payload: z.record(z.string(), z.unknown()),
   timestamp: z.number().int().nonnegative(),
   status: MutationStatusSchema.default('PENDING'),
   retryCount: z.number().int().nonnegative().default(0),
   lastAttemptAt: z.number().int().nonnegative().optional(),
   error: z.string().optional(),
   version: z.number().int().nonnegative().optional(),
-  vectorClock: z.record(z.number().int().nonnegative()).optional(),
+  vectorClock: z.record(z.string(), z.number().int().nonnegative()).optional(),
   isFinancial: z.boolean().optional(),
 });
 export type OutboxMutation = z.infer<typeof OutboxMutationSchema>;

@@ -1,5 +1,4 @@
-import { describe, it } from 'node:test';
-import assert from 'node:assert/strict';
+import { describe, it, expect } from 'bun:test';
 import {
   haversineDistance,
   vincentyDistance,
@@ -36,7 +35,7 @@ describe('@kido/geo-guard Test Suite', () => {
     it('1. should calculate Haversine distance accurately between HCMC and Hanoi (~1138 km)', () => {
       const dist = haversineDistance(BEN_THANH, HANOI);
       // Expected: ~1,138,000 meters (+- 5,000m on sphere model)
-      assert.ok(dist > 1130000 && dist < 1145000, `Expected ~1138km, got ${dist}m`);
+      expect(dist > 1130000 && dist < 1145000, `Expected ~1138km, got ${dist}m`).toBeTruthy();
     });
 
     it('2. should calculate Vincenty distance with sub-meter precision for nearby points', () => {
@@ -44,25 +43,25 @@ describe('@kido/geo-guard Test Suite', () => {
       const distH = haversineDistance(BEN_THANH, NEARBY_STORE);
 
       // Distance should be approximately 7.5 meters
-      assert.ok(distV > 6 && distV < 10, `Vincenty distance: ${distV}m`);
-      assert.ok(Math.abs(distV - distH) < 0.5, 'Vincenty and Haversine should closely align locally');
+      expect(distV > 6 && distV < 10, `Vincenty distance: ${distV}m`).toBeTruthy();
+      expect(Math.abs(distV - distH) < 0.5, 'Vincenty and Haversine should closely align locally').toBeTruthy();
     });
 
     it('3. should verify user is INSIDE geofence when within allowed 50m radius', () => {
       const result = isInsideGeofence(BEN_THANH, NEARBY_STORE, 50);
 
-      assert.equal(result.isInside, true);
-      assert.equal(result.allowedRadiusMeters, 50);
-      assert.ok(result.distanceMeters < 50);
-      assert.ok(result.deltaMeters < 0, 'deltaMeters should be negative (margin remaining)');
+      expect(result.isInside).toBe(true);
+      expect(result.allowedRadiusMeters).toBe(50);
+      expect(result.distanceMeters < 50).toBeTruthy();
+      expect(result.deltaMeters < 0, 'deltaMeters should be negative (margin remaining)').toBeTruthy();
     });
 
     it('4. should verify user is OUTSIDE geofence when beyond 50m radius (Notre-Dame Cathedral)', () => {
       const result = isInsideGeofence(BEN_THANH, FARAWAY_CATHEDRAL, 50);
 
-      assert.equal(result.isInside, false);
-      assert.ok(result.distanceMeters > 700);
-      assert.ok(result.deltaMeters > 650, 'deltaMeters should show excess distance');
+      expect(result.isInside).toBe(false);
+      expect(result.distanceMeters > 700).toBeTruthy();
+      expect(result.deltaMeters > 650, 'deltaMeters should show excess distance').toBeTruthy();
     });
 
     it('5. should respect tolerance parameter for boundary edge cases', () => {
@@ -70,12 +69,12 @@ describe('@kido/geo-guard Test Suite', () => {
       const strictResult = isInsideGeofence(BEN_THANH, FARAWAY_CATHEDRAL, 800, {
         toleranceMeters: 0,
       });
-      assert.equal(strictResult.isInside, false);
+      expect(strictResult.isInside).toBe(false);
 
       const tolerantResult = isInsideGeofence(BEN_THANH, FARAWAY_CATHEDRAL, 800, {
         toleranceMeters: 20,
       });
-      assert.equal(tolerantResult.isInside, true);
+      expect(tolerantResult.isInside).toBe(true);
     });
   });
 
@@ -86,34 +85,34 @@ describe('@kido/geo-guard Test Suite', () => {
   describe('4-Layer Fake GPS Guard', () => {
     it('6. Layer 1: should detect native mock provider flags (isFromMockProvider / isMockProvider)', () => {
       const cleanCheck = checkMockProviderFlag({ lat: 10.77, lon: 106.69 });
-      assert.equal(cleanCheck.flagged, false);
+      expect(cleanCheck.flagged).toBe(false);
 
       const mockCheck1 = checkMockProviderFlag({
         lat: 10.77,
         lon: 106.69,
         isFromMockProvider: true,
       });
-      assert.equal(mockCheck1.flagged, true);
+      expect(mockCheck1.flagged).toBe(true);
 
       const mockCheck2 = checkMockProviderFlag({
         lat: 10.77,
         lon: 106.69,
         isMockProvider: true,
       });
-      assert.equal(mockCheck2.flagged, true);
+      expect(mockCheck2.flagged).toBe(true);
     });
 
     it('7. Layer 2: should flag GPS accuracy of exactly 0.0m or sub-centimeter precision', () => {
       const normalGps = checkAccuracyAnomaly({ lat: 10.77, lon: 106.69, accuracy: 8.5 });
-      assert.equal(normalGps.flagged, false);
+      expect(normalGps.flagged).toBe(false);
 
       const zeroAccuracy = checkAccuracyAnomaly({ lat: 10.77, lon: 106.69, accuracy: 0 });
-      assert.equal(zeroAccuracy.flagged, true);
-      assert.match(zeroAccuracy.details, /exactly 0\.0m/i);
+      expect(zeroAccuracy.flagged).toBe(true);
+      expect(zeroAccuracy.details).toMatch(/exactly 0\.0m/i);
 
       const subCentimeter = checkAccuracyAnomaly({ lat: 10.77, lon: 106.69, accuracy: 0.001 });
-      assert.equal(subCentimeter.flagged, true);
-      assert.match(subCentimeter.details, /unnaturally precise/i);
+      expect(subCentimeter.flagged).toBe(true);
+      expect(subCentimeter.details).toMatch(/unnaturally precise/i);
     });
 
     it('8. Layer 3: should flag teleportation (> 150 km/h) between 2 consecutive check-ins', () => {
@@ -132,9 +131,9 @@ describe('@kido/geo-guard Test Suite', () => {
       };
 
       const teleportResult = checkTeleportation(currentLoc, prevLoc, 150);
-      assert.equal(teleportResult.flagged, true);
-      assert.ok((teleportResult.calculatedSpeedKmh ?? 0) > 1000);
-      assert.match(teleportResult.details, /Impossible velocity/i);
+      expect(teleportResult.flagged).toBe(true);
+      expect((teleportResult.calculatedSpeedKmh ?? 0) > 1000).toBeTruthy();
+      expect(teleportResult.details).toMatch(/Impossible velocity/i);
     });
 
     it('9. Layer 3: should pass normal motorcycle travel speed (< 60 km/h)', () => {
@@ -153,8 +152,8 @@ describe('@kido/geo-guard Test Suite', () => {
       };
 
       const normalResult = checkTeleportation(currentLoc, prevLoc, 150);
-      assert.equal(normalResult.flagged, false);
-      assert.ok((normalResult.calculatedSpeedKmh ?? 0) < 60);
+      expect(normalResult.flagged).toBe(false);
+      expect((normalResult.calculatedSpeedKmh ?? 0) < 60).toBeTruthy();
     });
 
     it('10. Layer 4: Kinematic check should detect Android emulator static sensor signature (zero variance)', () => {
@@ -167,9 +166,9 @@ describe('@kido/geo-guard Test Suite', () => {
       ];
 
       const emulatorResult = checkKinematicSensor(emulatorSamples);
-      assert.equal(emulatorResult.flagged, true);
-      assert.equal(emulatorResult.isEmulatorLikely, true);
-      assert.match(emulatorResult.details, /Static sensor signature/i);
+      expect(emulatorResult.flagged).toBe(true);
+      expect(emulatorResult.isEmulatorLikely).toBe(true);
+      expect(emulatorResult.details).toMatch(/Static sensor signature/i);
     });
 
     it('11. Layer 4: Kinematic check should verify natural human hand tremor', () => {
@@ -183,9 +182,9 @@ describe('@kido/geo-guard Test Suite', () => {
       ];
 
       const humanResult = checkKinematicSensor(humanHandSamples);
-      assert.equal(humanResult.flagged, false);
-      assert.equal(humanResult.isEmulatorLikely, false);
-      assert.match(humanResult.details, /Natural human hand tremor verified/i);
+      expect(humanResult.flagged).toBe(false);
+      expect(humanResult.isEmulatorLikely).toBe(false);
+      expect(humanResult.details).toMatch(/Natural human hand tremor verified/i);
     });
 
     it('12. Full Mock Detector should aggregate threat score and classify risk levels', () => {
@@ -210,13 +209,13 @@ describe('@kido/geo-guard Test Suite', () => {
       };
 
       const result = detectMockLocation(fraudulentInput);
-      assert.equal(result.isMock, true);
-      assert.equal(result.riskLevel, 'CRITICAL');
-      assert.equal(result.threatScore, 100);
-      assert.ok(result.reasons.includes('MOCK_PROVIDER_FLAG_ACTIVE'));
-      assert.ok(result.reasons.includes('GPS_ACCURACY_EXACTLY_ZERO'));
-      assert.ok(result.reasons.includes('TELEPORTATION_EXCESSIVE_SPEED'));
-      assert.ok(result.reasons.includes('KINEMATIC_ZERO_VARIANCE_EMULATOR'));
+      expect(result.isMock).toBe(true);
+      expect(result.riskLevel).toBe('CRITICAL');
+      expect(result.threatScore).toBe(100);
+      expect(result.reasons.includes('MOCK_PROVIDER_FLAG_ACTIVE')).toBeTruthy();
+      expect(result.reasons.includes('GPS_ACCURACY_EXACTLY_ZERO')).toBeTruthy();
+      expect(result.reasons.includes('TELEPORTATION_EXCESSIVE_SPEED')).toBeTruthy();
+      expect(result.reasons.includes('KINEMATIC_ZERO_VARIANCE_EMULATOR')).toBeTruthy();
     });
   });
 
@@ -239,12 +238,12 @@ describe('@kido/geo-guard Test Suite', () => {
 
       // Extract metadata directly
       const metadata = extractExifFromBuffer(jpegBuffer);
-      assert.equal(metadata.hasExif, true);
-      assert.equal(metadata.cameraMake, 'Apple');
-      assert.equal(metadata.cameraModel, 'iPhone 15 Pro');
-      assert.ok(metadata.gps !== undefined);
-      assert.ok(Math.abs((metadata.gps?.latitude ?? 0) - BEN_THANH.lat) < 0.001);
-      assert.ok(Math.abs((metadata.gps?.longitude ?? 0) - BEN_THANH.lon) < 0.001);
+      expect(metadata.hasExif).toBe(true);
+      expect(metadata.cameraMake).toBe('Apple');
+      expect(metadata.cameraModel).toBe('iPhone 15 Pro');
+      expect(metadata.gps !== undefined).toBeTruthy();
+      expect(Math.abs((metadata.gps?.latitude ?? 0) - BEN_THANH.lat) < 0.001).toBeTruthy();
+      expect(Math.abs((metadata.gps?.longitude ?? 0) - BEN_THANH.lon) < 0.001).toBeTruthy();
 
       // Verify photo against current device location (at Ben Thanh Market)
       const context = {
@@ -253,10 +252,10 @@ describe('@kido/geo-guard Test Suite', () => {
       };
 
       const verification = verifyPhotoProof(jpegBuffer, context);
-      assert.equal(verification.isValid, true);
-      assert.ok(verification.flags.includes('VALID_AUTHENTIC_PHOTO'));
-      assert.ok((verification.distanceMeters ?? 999) < 20);
-      assert.ok((verification.timeDeltaSeconds ?? 999) <= 150);
+      expect(verification.isValid).toBe(true);
+      expect(verification.flags.includes('VALID_AUTHENTIC_PHOTO')).toBeTruthy();
+      expect((verification.distanceMeters ?? 999) < 20).toBeTruthy();
+      expect((verification.timeDeltaSeconds ?? 999) <= 150).toBeTruthy();
     });
 
     it('14. should detect and reject stale photo from gallery taken 2 days ago', () => {
@@ -278,9 +277,9 @@ describe('@kido/geo-guard Test Suite', () => {
         maxTimeDeltaSeconds: 600, // 10 minutes max
       });
 
-      assert.equal(verification.isValid, false);
-      assert.ok(verification.flags.includes('PHOTO_STALE_GALLERY_FRAUD'));
-      assert.ok((verification.timeDeltaSeconds ?? 0) > 100000);
+      expect(verification.isValid).toBe(false);
+      expect(verification.flags.includes('PHOTO_STALE_GALLERY_FRAUD')).toBeTruthy();
+      expect((verification.timeDeltaSeconds ?? 0) > 100000).toBeTruthy();
     });
 
     it('15. should reject photo taken 15 km away at different coordinates', () => {
@@ -302,9 +301,9 @@ describe('@kido/geo-guard Test Suite', () => {
         maxDistanceMeters: 100,
       });
 
-      assert.equal(verification.isValid, false);
-      assert.ok(verification.flags.includes('COORDINATES_MISMATCH'));
-      assert.ok((verification.distanceMeters ?? 0) > 10000);
+      expect(verification.isValid).toBe(false);
+      expect(verification.flags.includes('COORDINATES_MISMATCH')).toBeTruthy();
+      expect((verification.distanceMeters ?? 0) > 10000).toBeTruthy();
     });
 
     it('16. should reject photo missing EXIF metadata when requireGps is true', () => {
@@ -316,8 +315,8 @@ describe('@kido/geo-guard Test Suite', () => {
       };
 
       const verification = verifyPhotoProof(dummyBuffer, context, { requireGps: true });
-      assert.equal(verification.isValid, false);
-      assert.ok(verification.flags.includes('MISSING_EXIF_METADATA'));
+      expect(verification.isValid).toBe(false);
+      expect(verification.flags.includes('MISSING_EXIF_METADATA')).toBeTruthy();
     });
   });
 
@@ -327,9 +326,9 @@ describe('@kido/geo-guard Test Suite', () => {
 
   describe('FMCG B2B Tier Pricing & Credit Limit Guard', () => {
     it('17. should apply correct base discounts by Dealer Tier (Tier 2: 15%, Tier 1: 20%, Gold: 25%)', () => {
-      assert.equal(DEFAULT_TIER_DISCOUNTS.TIER_2, 15);
-      assert.equal(DEFAULT_TIER_DISCOUNTS.TIER_1, 20);
-      assert.equal(DEFAULT_TIER_DISCOUNTS.GOLD, 25);
+      expect(DEFAULT_TIER_DISCOUNTS.TIER_2).toBe(15);
+      expect(DEFAULT_TIER_DISCOUNTS.TIER_1).toBe(20);
+      expect(DEFAULT_TIER_DISCOUNTS.GOLD).toBe(25);
 
       const request = {
         dealer: {
@@ -350,20 +349,20 @@ describe('@kido/geo-guard Test Suite', () => {
       };
 
       const pricing = calculateTierPricingAndCredit(request);
-      assert.equal(pricing.dealerTier, 'TIER_1');
-      assert.equal(pricing.items[0].baseTierDiscountPercent, 20);
-      assert.equal(pricing.items[0].volumeDiscountPercent, 0);
-      assert.equal(pricing.items[0].totalDiscountPercent, 20);
-      assert.equal(pricing.grossTotal, 10000000); // 10,000,000 VND
-      assert.equal(pricing.totalDiscount, 2000000); // 20% = 2,000,000 VND
-      assert.equal(pricing.netTotal, 8000000); // 8,000,000 VND
+      expect(pricing.dealerTier).toBe('TIER_1');
+      expect(pricing.items[0].baseTierDiscountPercent).toBe(20);
+      expect(pricing.items[0].volumeDiscountPercent).toBe(0);
+      expect(pricing.items[0].totalDiscountPercent).toBe(20);
+      expect(pricing.grossTotal).toBe(10000000); // 10,000,000 VND
+      expect(pricing.totalDiscount).toBe(2000000); // 20% = 2,000,000 VND
+      expect(pricing.netTotal).toBe(8000000); // 8,000,000 VND
     });
 
     it('18. should apply tiered volume discounts for large orders (100+ -> +2%, 500+ -> +5%)', () => {
-      assert.equal(getVolumeDiscountPercent(50), 0);
-      assert.equal(getVolumeDiscountPercent(150), 2);
-      assert.equal(getVolumeDiscountPercent(600), 5);
-      assert.equal(getVolumeDiscountPercent(1200), 8);
+      expect(getVolumeDiscountPercent(50)).toBe(0);
+      expect(getVolumeDiscountPercent(150)).toBe(2);
+      expect(getVolumeDiscountPercent(600)).toBe(5);
+      expect(getVolumeDiscountPercent(1200)).toBe(8);
 
       const request = {
         dealer: {
@@ -385,12 +384,12 @@ describe('@kido/geo-guard Test Suite', () => {
 
       const pricing = calculateTierPricingAndCredit(request);
       const item = pricing.items[0];
-      assert.equal(item.baseTierDiscountPercent, 25);
-      assert.equal(item.volumeDiscountPercent, 5);
-      assert.equal(item.totalDiscountPercent, 30);
-      assert.equal(pricing.grossTotal, 50000000); // 50,000,000 VND
-      assert.equal(pricing.totalDiscount, 15000000); // 30% = 15,000,000 VND
-      assert.equal(pricing.netTotal, 35000000); // 35,000,000 VND
+      expect(item.baseTierDiscountPercent).toBe(25);
+      expect(item.volumeDiscountPercent).toBe(5);
+      expect(item.totalDiscountPercent).toBe(30);
+      expect(pricing.grossTotal).toBe(50000000); // 50,000,000 VND
+      expect(pricing.totalDiscount).toBe(15000000); // 30% = 15,000,000 VND
+      expect(pricing.netTotal).toBe(35000000); // 35,000,000 VND
     });
 
     it('19. should approve order when projected debt is within credit limit', () => {
@@ -413,11 +412,11 @@ describe('@kido/geo-guard Test Suite', () => {
       };
 
       const result = calculateTierPricingAndCredit(request);
-      assert.equal(result.isLocked, false);
-      assert.equal(result.lockReason, undefined);
-      assert.equal(result.excessDebtAmount, 0);
-      assert.ok(result.projectedDebt < result.creditLimit);
-      assert.ok(result.remainingCreditAfterOrder > 0);
+      expect(result.isLocked).toBe(false);
+      expect(result.lockReason).toBe(undefined);
+      expect(result.excessDebtAmount).toBe(0);
+      expect(result.projectedDebt < result.creditLimit).toBeTruthy();
+      expect(result.remainingCreditAfterOrder > 0).toBeTruthy();
     });
 
     it('20. should automatically lock order when projected debt exceeds credit limit', () => {
@@ -441,11 +440,11 @@ describe('@kido/geo-guard Test Suite', () => {
 
       const result = calculateTierPricingAndCredit(request);
       // Net order = ~17.85M VND. Projected debt = 45M + 17.85M = 62.85M > 50M limit!
-      assert.equal(result.isLocked, true);
-      assert.equal(result.lockReason, 'CREDIT_LIMIT_EXCEEDED');
-      assert.ok(result.excessDebtAmount > 12000000, `Excess: ${result.excessDebtAmount}`);
-      assert.equal(result.availableCreditBeforeOrder, 5000000);
-      assert.ok(result.remainingCreditAfterOrder < 0);
+      expect(result.isLocked).toBe(true);
+      expect(result.lockReason).toBe('CREDIT_LIMIT_EXCEEDED');
+      expect(result.excessDebtAmount > 12000000, `Excess: ${result.excessDebtAmount}`).toBeTruthy();
+      expect(result.availableCreditBeforeOrder).toBe(5000000);
+      expect(result.remainingCreditAfterOrder < 0).toBeTruthy();
     });
   });
 });

@@ -22,17 +22,16 @@
   "scripts": {
     "build": "tsup",
     "dev": "tsup --watch",
-    "typecheck": "tsc --noEmit",
-    "test": "tsx --test src/index.test.ts src/partition-archiver.test.ts src/api-audit/index.test.ts"
+    "typecheck": "bunx --bun tsc --noEmit",
+    "test": "bun test"
   },
   "dependencies": {
     "hono": "^4.7.0",
-    "zod": "^3.24.2"
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "@types/node": "^22.10.7",
     "tsup": "^8.4.0",
-    "tsx": "^4.23.15",
     "typescript": "^5.7.3"
   }
 }

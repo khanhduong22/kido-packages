@@ -1,14 +1,14 @@
 import { z } from 'zod';
 
 export const EmailMessageSchema = z.object({
-  to: z.union([z.string().email(), z.array(z.string().email())]),
+  to: z.union([z.email(), z.array(z.email())]),
   from: z.string().min(1),
   subject: z.string().min(1),
   html: z.string().min(1),
   text: z.string().optional(),
-  cc: z.union([z.string().email(), z.array(z.string().email())]).optional(),
-  bcc: z.union([z.string().email(), z.array(z.string().email())]).optional(),
-  replyTo: z.string().email().optional(),
+  cc: z.union([z.email(), z.array(z.email())]).optional(),
+  bcc: z.union([z.email(), z.array(z.email())]).optional(),
+  replyTo: z.email().optional(),
   tags: z.array(z.object({ name: z.string(), value: z.string() })).optional(),
 });
 export type EmailMessage = z.infer<typeof EmailMessageSchema>;

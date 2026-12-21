@@ -1,5 +1,4 @@
-import assert from 'node:assert/strict';
-import { describe, it } from 'node:test';
+import { describe, it, expect } from 'bun:test';
 import {
   computeInvoiceTotals,
   formatCurrencyVND,
@@ -96,39 +95,39 @@ describe('@kido/invoice-pdf Package Test Suite', () => {
   describe('1. Type-safe Zod Schema Validation', () => {
     it('should successfully parse valid InvoiceData', () => {
       const parsed = InvoiceDataSchema.parse(mockInvoice);
-      assert.equal(parsed.id, 'HD20260930-001');
-      assert.equal(parsed.items.length, 2);
-      assert.equal(parsed.store.bankInfo?.bank, 'MB');
-      assert.equal(parsed.paymentMethod, 'vietqr');
+      expect(parsed.id).toBe('HD20260930-001');
+      expect(parsed.items.length).toBe(2);
+      expect(parsed.store.bankInfo?.bank).toBe('MB');
+      expect(parsed.paymentMethod).toBe('vietqr');
     });
 
     it('should reject invalid store profile without name or address', () => {
-      assert.throws(() => {
+      expect(() => {
         StoreProfileSchema.parse({
           name: '',
           address: '',
           phone: '',
         });
-      });
+      }).toThrow();
     });
 
     it('should reject invalid line item with non-positive quantity', () => {
-      assert.throws(() => {
+      expect(() => {
         LineItemSchema.parse({
           name: 'Trà chanh',
           quantity: 0,
           unitPrice: 20000,
         });
-      });
+      }).toThrow();
     });
 
     it('should reject invoice with empty items list', () => {
-      assert.throws(() => {
+      expect(() => {
         InvoiceDataSchema.parse({
           ...mockInvoice,
           items: [],
         });
-      });
+      }).toThrow();
     });
   });
 
@@ -140,16 +139,16 @@ describe('@kido/invoice-pdf Package Test Suite', () => {
         cutPaper: true,
       });
 
-      assert.ok(text.includes('TIỆM CÀ PHÊ & FASTFOOD KT'));
-      assert.ok(text.includes('HÓA ĐƠN BÁN HÀNG'));
-      assert.ok(text.includes('Số HĐ: HD20260930-001'));
-      assert.ok(text.includes('Cà phê sữa đá Sài Gòn'));
-      assert.ok(text.includes('Gà rán sốt cay Hàn Quốc'));
-      assert.ok(text.includes('TỔNG THANH TOÁN:'));
-      assert.ok(text.includes('170.520 đ'));
-      assert.ok(text.includes('Wifi: KT_Coffee_5G'));
+      expect(text.includes('TIỆM CÀ PHÊ & FASTFOOD KT')).toBeTruthy();
+      expect(text.includes('HÓA ĐƠN BÁN HÀNG')).toBeTruthy();
+      expect(text.includes('Số HĐ: HD20260930-001')).toBeTruthy();
+      expect(text.includes('Cà phê sữa đá Sài Gòn')).toBeTruthy();
+      expect(text.includes('Gà rán sốt cay Hàn Quốc')).toBeTruthy();
+      expect(text.includes('TỔNG THANH TOÁN:')).toBeTruthy();
+      expect(text.includes('170.520 đ')).toBeTruthy();
+      expect(text.includes('Wifi: KT_Coffee_5G')).toBeTruthy();
       // Verify cut paper command appended
-      assert.ok(text.includes('\x1d\x56\x01'));
+      expect(text.includes('\x1d\x56\x01')).toBeTruthy();
     });
 
     it('should format production-ready K80 HTML receipt with VietQR embed', () => {
@@ -158,13 +157,13 @@ describe('@kido/invoice-pdf Package Test Suite', () => {
         includeQr: true,
       });
 
-      assert.ok(html.includes('<!DOCTYPE html>'));
-      assert.ok(html.includes('80mm auto'));
-      assert.ok(html.includes('border-top: 1px dashed #000;'));
-      assert.ok(html.includes('TIỆM CÀ PHÊ &amp; FASTFOOD KT'));
-      assert.ok(html.includes('HD20260930-001'));
-      assert.ok(html.includes('QUÉT MÃ VIETQR ĐỂ THANH TOÁN'));
-      assert.ok(html.includes('170.520 đ'));
+      expect(html.includes('<!DOCTYPE html>')).toBeTruthy();
+      expect(html.includes('80mm auto')).toBeTruthy();
+      expect(html.includes('border-top: 1px dashed #000;')).toBeTruthy();
+      expect(html.includes('TIỆM CÀ PHÊ &amp; FASTFOOD KT')).toBeTruthy();
+      expect(html.includes('HD20260930-001')).toBeTruthy();
+      expect(html.includes('QUÉT MÃ VIETQR ĐỂ THANH TOÁN')).toBeTruthy();
+      expect(html.includes('170.520 đ')).toBeTruthy();
     });
   });
 
@@ -178,12 +177,9 @@ describe('@kido/invoice-pdf Package Test Suite', () => {
       const lines = text.split('\n');
       for (const line of lines) {
         // Monospace width should not significantly exceed 32 columns
-        assert.ok(
-          getStringDisplayWidth(line) <= 34,
-          `Line width should be ~32 cols: "${line}"`
-        );
+        expect(getStringDisplayWidth(line) <= 34, `Line width should be ~32 cols: "${line}"`).toBeTruthy();
       }
-      assert.ok(text.includes('170.520 đ'));
+      expect(text.includes('170.520 đ')).toBeTruthy();
     });
 
     it('should strip Vietnamese diacritics when encoding is ascii_unaccented', () => {
@@ -193,10 +189,10 @@ describe('@kido/invoice-pdf Package Test Suite', () => {
       });
 
       // No accented characters like 'à', 'ê', 'đ', 'Đ'
-      assert.ok(!/[àáạảãâầấậẩẫăằắặẳẵèéẹẻẽêềếệểễìíịỉĩòóọỏõôồốộổỗơờớợởỡùúụủũưừứựửữỳýỵỷỹđĐ]/.test(text));
-      assert.ok(text.includes('TIEM CA PHE & FASTFOOD KT'));
-      assert.ok(text.includes('HOA DON BAN HANG'));
-      assert.ok(text.includes('Ca phe sua da Sai Gon'));
+      expect(!/[àáạảãâầấậẩẫăằắặẳẵèéẹẻẽêềếệểễìíịỉĩòóọỏõôồốộổỗơờớợởỡùúụủũưừứựửữỳýỵỷỹđĐ]/.test(text)).toBeTruthy();
+      expect(text.includes('TIEM CA PHE & FASTFOOD KT')).toBeTruthy();
+      expect(text.includes('HOA DON BAN HANG')).toBeTruthy();
+      expect(text.includes('Ca phe sua da Sai Gon')).toBeTruthy();
     });
   });
 
@@ -209,15 +205,15 @@ describe('@kido/invoice-pdf Package Test Suite', () => {
         showVietQr: true,
       });
 
-      assert.ok(html.includes('<!DOCTYPE html>'));
-      assert.ok(html.includes('HÓA ĐƠN BÁN HÀNG'));
-      assert.ok(html.includes('0312345678')); // MST
-      assert.ok(html.includes('Nguyễn Văn An')); // Customer
-      assert.ok(html.includes('Cà phê sữa đá Sài Gòn'));
-      assert.ok(html.includes('Số tiền viết bằng chữ:'));
-      assert.ok(html.includes('QUÉT MÃ VIETQR THANH TOÁN'));
-      assert.ok(html.includes('Người mua hàng'));
-      assert.ok(html.includes('Người lập phiếu / Thu ngân'));
+      expect(html.includes('<!DOCTYPE html>')).toBeTruthy();
+      expect(html.includes('HÓA ĐƠN BÁN HÀNG')).toBeTruthy();
+      expect(html.includes('0312345678')).toBeTruthy(); // MST
+      expect(html.includes('Nguyễn Văn An')).toBeTruthy(); // Customer
+      expect(html.includes('Cà phê sữa đá Sài Gòn')).toBeTruthy();
+      expect(html.includes('Số tiền viết bằng chữ:')).toBeTruthy();
+      expect(html.includes('QUÉT MÃ VIETQR THANH TOÁN')).toBeTruthy();
+      expect(html.includes('Người mua hàng')).toBeTruthy();
+      expect(html.includes('Người lập phiếu / Thu ngân')).toBeTruthy();
     });
 
     it('should format dedicated delivery slip HTML for shipper & COD', () => {
@@ -230,48 +226,43 @@ describe('@kido/invoice-pdf Package Test Suite', () => {
 
       const html = formatDeliverySlipHtml(deliveryInvoice);
 
-      assert.ok(html.includes('PHIẾU GIAO HÀNG'));
-      assert.ok(html.includes('TIỀN THU HỘ (COD):'));
-      assert.ok(html.includes('NGƯỜI GỬI (SENDER)'));
-      assert.ok(html.includes('NGƯỜI NHẬN (RECEIVER)'));
-      assert.ok(html.includes('0988776655')); // Recipient phone
-      assert.ok(html.includes('Người nhận hàng'));
-      assert.ok(html.includes('Người giao hàng (Shipper)'));
+      expect(html.includes('PHIẾU GIAO HÀNG')).toBeTruthy();
+      expect(html.includes('TIỀN THU HỘ (COD):')).toBeTruthy();
+      expect(html.includes('NGƯỜI GỬI (SENDER)')).toBeTruthy();
+      expect(html.includes('NGƯỜI NHẬN (RECEIVER)')).toBeTruthy();
+      expect(html.includes('0988776655')).toBeTruthy(); // Recipient phone
+      expect(html.includes('Người nhận hàng')).toBeTruthy();
+      expect(html.includes('Người giao hàng (Shipper)')).toBeTruthy();
     });
 
     it('should generate valid VietQR image URL from invoice data', () => {
       const qrUrl = generateVietQrFromInvoice(mockInvoice);
-      assert.ok(qrUrl);
-      assert.ok(qrUrl.includes('img.vietqr.io'));
-      assert.ok(qrUrl.includes('0901234567')); // Account number
-      assert.ok(qrUrl.includes('170520')); // Amount
+      expect(qrUrl).toBeTruthy();
+      if (!qrUrl) throw new Error('Expected VietQR URL');
+      expect(qrUrl.includes('img.vietqr.io')).toBeTruthy();
+      expect(qrUrl.includes('0901234567')).toBeTruthy(); // Account number
+      expect(qrUrl.includes('170520')).toBeTruthy(); // Amount
     });
   });
 
   describe('5. Vietnamese Currency & Number To Words Formatting', () => {
     it('should correctly convert numbers to Vietnamese spoken currency words', () => {
-      assert.equal(numberToVietnameseWords(0), 'Không đồng chẵn');
-      assert.equal(numberToVietnameseWords(15000), 'Mười lăm nghìn đồng chẵn');
-      assert.equal(numberToVietnameseWords(21000), 'Hai mươi mốt nghìn đồng chẵn');
-      assert.equal(numberToVietnameseWords(105000), 'Một trăm lẻ năm nghìn đồng chẵn');
-      assert.equal(numberToVietnameseWords(150000), 'Một trăm năm mươi nghìn đồng chẵn');
-      assert.equal(
-        numberToVietnameseWords(2500000),
-        'Hai triệu năm trăm nghìn đồng chẵn'
-      );
+      expect(numberToVietnameseWords(0)).toBe('Không đồng chẵn');
+      expect(numberToVietnameseWords(15000)).toBe('Mười lăm nghìn đồng chẵn');
+      expect(numberToVietnameseWords(21000)).toBe('Hai mươi mốt nghìn đồng chẵn');
+      expect(numberToVietnameseWords(105000)).toBe('Một trăm lẻ năm nghìn đồng chẵn');
+      expect(numberToVietnameseWords(150000)).toBe('Một trăm năm mươi nghìn đồng chẵn');
+      expect(numberToVietnameseWords(2500000)).toBe('Hai triệu năm trăm nghìn đồng chẵn');
     });
 
     it('should format VND currency with dots and suffix', () => {
-      assert.equal(formatCurrencyVND(0), '0 đ');
-      assert.equal(formatCurrencyVND(35000), '35.000 đ');
-      assert.equal(formatCurrencyVND(1250000), '1.250.000 đ');
+      expect(formatCurrencyVND(0)).toBe('0 đ');
+      expect(formatCurrencyVND(35000)).toBe('35.000 đ');
+      expect(formatCurrencyVND(1250000)).toBe('1.250.000 đ');
     });
 
     it('should remove accents accurately', () => {
-      assert.equal(
-        removeVietnameseDiacritics('Cà phê sữa đá & Bánh mì kẹp thịt'),
-        'Ca phe sua da & Banh mi kep thit'
-      );
+      expect(removeVietnameseDiacritics('Cà phê sữa đá & Bánh mì kẹp thịt')).toBe('Ca phe sua da & Banh mi kep thit');
     });
 
     it('should auto-compute totals when subtotal or totalAmount are not provided', () => {
@@ -287,14 +278,14 @@ describe('@kido/invoice-pdf Package Test Suite', () => {
 
       const totals = computeInvoiceTotals(rawData);
       // Items: (2 * 35000 - 0) + (1 * 79000 - 5000) = 70000 + 74000 = 144000
-      assert.equal(totals.subtotal, 144000);
-      assert.equal(totals.discountAmount, 10000);
+      expect(totals.subtotal).toBe(144000);
+      expect(totals.discountAmount).toBe(10000);
       // Taxable: 144000 - 10000 = 134000
       // VAT 10%: 13400
-      assert.equal(totals.vatAmount, 13400);
-      assert.equal(totals.shippingFee, 20000);
+      expect(totals.vatAmount).toBe(13400);
+      expect(totals.shippingFee).toBe(20000);
       // Total: 134000 + 13400 + 20000 = 167400
-      assert.equal(totals.totalAmount, 167400);
+      expect(totals.totalAmount).toBe(167400);
     });
   });
 });

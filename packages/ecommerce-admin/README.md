@@ -216,6 +216,6 @@ pnpm add @kido/ecommerce-admin
 ## 🧪 Kiểm Thử
 
 ```bash
-pnpm test
+bun test
 ```
 Toàn bộ 21 test cases được kiểm thử qua Bun Test Suite (`bun test`).

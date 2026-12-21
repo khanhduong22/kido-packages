@@ -1,5 +1,4 @@
-import assert from 'node:assert';
-import test from 'node:test';
+import { test, expect } from 'bun:test';
 import {
   crc16Ccitt,
   generatePaymentQr,
@@ -16,22 +15,22 @@ import {
 
 test('resolveBank resolves by code, shortName and bin', () => {
   const mb = resolveBank('MB');
-  assert.strictEqual(mb.bin, '970422');
-  assert.strictEqual(mb.shortName, 'MBBank');
+  expect(mb.bin).toBe('970422');
+  expect(mb.shortName).toBe('MBBank');
 
   const vcb = resolveBank('970436');
-  assert.strictEqual(vcb.code, 'VCB');
+  expect(vcb.code).toBe('VCB');
 
   const tcb = resolveBank('Techcombank');
-  assert.strictEqual(tcb.bin, '970407');
+  expect(tcb.bin).toBe('970407');
 });
 
 test('crc16Ccitt calculates accurate 4-char hex checksum', () => {
   // Test with standard EMVCo prefix
   const sample = '00020101021238540010A00000072701240006970422011001234567890208QRIBFTTA53037045405500005802VN62110807DH123456304';
   const crc = crc16Ccitt(sample);
-  assert.strictEqual(crc.length, 4);
-  assert.match(crc, /^[0-9A-F]{4}$/);
+  expect(crc.length).toBe(4);
+  expect(crc).toMatch(/^[0-9A-F]{4}$/);
 });
 
 test('generateVietQrEmvco creates valid EMVCo payload', () => {
@@ -42,18 +41,18 @@ test('generateVietQrEmvco creates valid EMVCo payload', () => {
     description: 'DH12345',
   });
 
-  assert.ok(payload.startsWith('000201010212')); // Dynamic QR
-  assert.ok(payload.includes('A000000727')); // VietQR AID
-  assert.ok(payload.includes('970422')); // MBBank BIN
-  assert.ok(payload.includes('0123456789')); // Account number
-  assert.ok(payload.includes('540550000')); // Amount 50000
-  assert.ok(payload.includes('62110807DH12345')); // Description
-  assert.ok(payload.includes('6304')); // CRC tag
+  expect(payload.startsWith('000201010212')).toBe(true); // Dynamic QR
+  expect(payload.includes('A000000727')).toBe(true); // VietQR AID
+  expect(payload.includes('970422')).toBe(true); // MBBank BIN
+  expect(payload.includes('0123456789')).toBe(true); // Account number
+  expect(payload.includes('540550000')).toBe(true); // Amount 50000
+  expect(payload.includes('62110807DH12345')).toBe(true); // Description
+  expect(payload.includes('6304')).toBe(true); // CRC tag
 
   // Verify CRC of generated payload
   const withoutCrc = payload.slice(0, -4);
   const expectedCrc = crc16Ccitt(withoutCrc);
-  assert.strictEqual(payload.slice(-4), expectedCrc);
+  expect(payload.slice(-4)).toBe(expectedCrc);
 });
 
 test('generateVietQrImageUrl and generateSepayQrUrl format valid URLs', () => {
@@ -64,9 +63,9 @@ test('generateVietQrImageUrl and generateSepayQrUrl format valid URLs', () => {
     description: 'ORD-999',
     accountName: 'NGUYEN VAN A',
   });
-  assert.ok(vietQrUrl.includes('img.vietqr.io/image/970422-0123456789-compact2.png'));
-  assert.ok(vietQrUrl.includes('amount=99000'));
-  assert.ok(vietQrUrl.includes('addInfo=ORD-999'));
+  expect(vietQrUrl.includes('img.vietqr.io/image/970422-0123456789-compact2.png')).toBe(true);
+  expect(vietQrUrl.includes('amount=99000')).toBe(true);
+  expect(vietQrUrl.includes('addInfo=ORD-999')).toBe(true);
 
   const sepayUrl = generateSepayQrUrl({
     bank: 'MB',
@@ -74,9 +73,9 @@ test('generateVietQrImageUrl and generateSepayQrUrl format valid URLs', () => {
     amount: 99000,
     description: 'ORD-999',
   });
-  assert.ok(sepayUrl.includes('qr.sepay.vn/img'));
-  assert.ok(sepayUrl.includes('acc=0123456789'));
-  assert.ok(sepayUrl.includes('bank=MB'));
+  expect(sepayUrl.includes('qr.sepay.vn/img')).toBe(true);
+  expect(sepayUrl.includes('acc=0123456789')).toBe(true);
+  expect(sepayUrl.includes('bank=MB')).toBe(true);
 });
 
 test('parseSepayWebhook validates payload and extracts order code', () => {
@@ -94,35 +93,35 @@ test('parseSepayWebhook validates payload and extracts order code', () => {
 
   // Valid without auth
   const res = parseSepayWebhook(webhookBody);
-  assert.strictEqual(res.isValid, true);
-  assert.strictEqual(res.provider, 'sepay');
-  assert.strictEqual(res.orderCode, '10023');
-  assert.strictEqual(res.amount, 150000);
-  assert.strictEqual(res.transactionId, '998822');
+  expect(res.isValid).toBe(true);
+  expect(res.provider).toBe('sepay');
+  expect(res.orderCode).toBe('10023');
+  expect(res.amount).toBe(150000);
+  expect(res.transactionId).toBe('998822');
 
   // Valid with auth check
   const resAuth = parseSepayWebhook(webhookBody, 'Apikey my_secret_key', {
     apiKey: 'my_secret_key',
   });
-  assert.strictEqual(resAuth.isValid, true);
+  expect(resAuth.isValid).toBe(true);
 
   // Invalid auth
   const resBadAuth = parseSepayWebhook(webhookBody, 'Apikey wrong_key', {
     apiKey: 'my_secret_key',
   });
-  assert.strictEqual(resBadAuth.isValid, false);
-  assert.ok(resBadAuth.error?.includes('Unauthorized'));
+  expect(resBadAuth.isValid).toBe(false);
+  expect(resBadAuth.error?.includes('Unauthorized')).toBe(true);
 
   // Fail-closed test: missing or empty expectedApiKey must return false
-  assert.strictEqual(verifySepayAuthorization('Apikey some_key', ''), false);
-  assert.strictEqual(verifySepayAuthorization('Apikey some_key', undefined as any), false);
-  assert.strictEqual(verifySepayAuthorization('', 'my_secret_key'), false);
-  assert.strictEqual(verifySepayAuthorization('Apikey my_secret_key', 'my_secret_key'), true);
+  expect(verifySepayAuthorization('Apikey some_key', '')).toBe(false);
+  expect(verifySepayAuthorization('Apikey some_key', undefined as any)).toBe(false);
+  expect(verifySepayAuthorization('', 'my_secret_key')).toBe(false);
+  expect(verifySepayAuthorization('Apikey my_secret_key', 'my_secret_key')).toBe(true);
 
   // Ignores outgoing transfer
   const outBody = { ...webhookBody, transferType: 'out' };
   const resOut = parseSepayWebhook(outBody);
-  assert.strictEqual(resOut.isValid, false);
+  expect(resOut.isValid).toBe(false);
 });
 
 test('parsePayosWebhook validates HMAC signature and order data', () => {
@@ -149,24 +148,24 @@ test('parsePayosWebhook validates HMAC signature and order data', () => {
   };
 
   const result = parsePayosWebhook(payload, { checksumKey });
-  assert.strictEqual(result.isValid, true);
-  assert.strictEqual(result.provider, 'payos');
-  assert.strictEqual(result.orderCode, '8899');
-  assert.strictEqual(result.amount, 250000);
-  assert.strictEqual(result.transactionId, 'REF889900');
+  expect(result.isValid).toBe(true);
+  expect(result.provider).toBe('payos');
+  expect(result.orderCode).toBe('8899');
+  expect(result.amount).toBe(250000);
+  expect(result.transactionId).toBe('REF889900');
 
   // Fail-closed test: missing checksumKey must return isValid: false
   const missingKeyResult = parsePayosWebhook(payload);
-  assert.strictEqual(missingKeyResult.isValid, false);
-  assert.ok(missingKeyResult.error?.includes('Missing required checksumKey'));
+  expect(missingKeyResult.isValid).toBe(false);
+  expect(missingKeyResult.error?.includes('Missing required checksumKey')).toBe(true);
 
   // Fail-closed test: empty string checksumKey must return isValid: false
   const emptyKeyResult = parsePayosWebhook(payload, { checksumKey: '' });
-  assert.strictEqual(emptyKeyResult.isValid, false);
+  expect(emptyKeyResult.isValid).toBe(false);
 
   // Timing-safe test: invalid signature must return isValid: false
   const badSigResult = parsePayosWebhook({ ...payload, signature: 'invalid_signature_hex_123' }, { checksumKey });
-  assert.strictEqual(badSigResult.isValid, false);
+  expect(badSigResult.isValid).toBe(false);
 });
 
 test('parseUnifiedWebhook automatically detects SePay and PayOS', () => {
@@ -182,6 +181,6 @@ test('parseUnifiedWebhook automatically detects SePay and PayOS', () => {
   };
 
   const detectedSepay = parseUnifiedWebhook(sepayBody);
-  assert.strictEqual(detectedSepay.provider, 'sepay');
-  assert.strictEqual(detectedSepay.isValid, true);
+  expect(detectedSepay.provider).toBe('sepay');
+  expect(detectedSepay.isValid).toBe(true);
 });

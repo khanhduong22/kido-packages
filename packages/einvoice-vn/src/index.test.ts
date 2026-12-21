@@ -1,5 +1,4 @@
-import { describe, it } from 'node:test';
-import assert from 'node:assert/strict';
+import { describe, it, expect } from 'bun:test';
 import {
   InvoiceSeriesSchema,
   InvoiceNumberSchema,
@@ -36,26 +35,26 @@ describe('@kido/einvoice-vn Package Suite', () => {
   describe('Zod Schemas & Types (TT78 / ND123)', () => {
     it('1. should validate valid invoice series (TT78) and reject invalid format', () => {
       // Valid series
-      assert.strictEqual(validateInvoiceSeries('C26TKT'), true);
-      assert.strictEqual(validateInvoiceSeries('K26TKT'), true);
-      assert.strictEqual(validateInvoiceSeries('C26MKT'), true);
-      assert.strictEqual(validateInvoiceSeries('C26NAA'), true);
+      expect(validateInvoiceSeries('C26TKT')).toBe(true);
+      expect(validateInvoiceSeries('K26TKT')).toBe(true);
+      expect(validateInvoiceSeries('C26MKT')).toBe(true);
+      expect(validateInvoiceSeries('C26NAA')).toBe(true);
 
       // Invalid series
-      assert.strictEqual(validateInvoiceSeries('X26TKT'), false); // Invalid first char
-      assert.strictEqual(validateInvoiceSeries('C26XKT'), false); // Invalid type char 'X'
-      assert.strictEqual(validateInvoiceSeries('C26T'), false);   // Too short
-      assert.strictEqual(validateInvoiceSeries('C26TKT1'), false); // Too long
+      expect(validateInvoiceSeries('X26TKT')).toBe(false); // Invalid first char
+      expect(validateInvoiceSeries('C26XKT')).toBe(false); // Invalid type char 'X'
+      expect(validateInvoiceSeries('C26T')).toBe(false);   // Too short
+      expect(validateInvoiceSeries('C26TKT1')).toBe(false); // Too long
     });
 
     it('2. should format and validate 8-digit invoice numbers', () => {
-      assert.strictEqual(formatInvoiceNumber(1), '00000001');
-      assert.strictEqual(formatInvoiceNumber('15'), '00000015');
-      assert.strictEqual(formatInvoiceNumber('00000123'), '00000123');
-      assert.strictEqual(formatInvoiceNumber(99999999), '99999999');
+      expect(formatInvoiceNumber(1)).toBe('00000001');
+      expect(formatInvoiceNumber('15')).toBe('00000015');
+      expect(formatInvoiceNumber('00000123')).toBe('00000123');
+      expect(formatInvoiceNumber(99999999)).toBe('99999999');
 
-      assert.throws(() => InvoiceNumberSchema.parse('100000000')); // > 8 digits
-      assert.throws(() => InvoiceNumberSchema.parse('ABC'));       // Non-digit
+      expect(() => InvoiceNumberSchema.parse('100000000')).toThrow(); // > 8 digits
+      expect(() => InvoiceNumberSchema.parse('ABC')).toThrow();       // Non-digit
     });
 
     it('3. should validate Seller and Buyer schemas correctly', () => {
@@ -66,7 +65,7 @@ describe('@kido/einvoice-vn Package Suite', () => {
         sellerAddress: '123 Đường Công Nghệ, Quận 1, TP. Hồ Chí Minh',
         sellerEmail: 'tax@khanhtam.vn',
       });
-      assert.strictEqual(validSeller.sellerTaxCode, '0109876543');
+      expect(validSeller.sellerTaxCode).toBe('0109876543');
 
       // Valid 13-digit MST (chi nhánh)
       const validBranch = SellerSchema.parse({
@@ -74,16 +73,15 @@ describe('@kido/einvoice-vn Package Suite', () => {
         sellerName: 'CHI NHÁNH CÔNG TY KHÁNH TÂM',
         sellerAddress: 'Hà Nội',
       });
-      assert.strictEqual(validBranch.sellerTaxCode, '0109876543-001');
+      expect(validBranch.sellerTaxCode).toBe('0109876543-001');
 
       // Invalid MST
-      assert.throws(() =>
+      expect(() =>
         SellerSchema.parse({
           sellerTaxCode: '123',
           sellerName: 'Test',
           sellerAddress: 'Test',
-        })
-      );
+        })).toThrow();
 
       // Valid Buyer
       const validBuyer = BuyerSchema.parse({
@@ -91,7 +89,7 @@ describe('@kido/einvoice-vn Package Suite', () => {
         buyerTaxCode: '0312345678',
         buyerEmail: 'an.nguyen@example.com',
       });
-      assert.strictEqual(validBuyer.buyerName, 'Nguyễn Văn An');
+      expect(validBuyer.buyerName).toBe('Nguyễn Văn An');
     });
   });
 
@@ -107,9 +105,9 @@ describe('@kido/einvoice-vn Package Suite', () => {
         vatRate: '10%',
       });
 
-      assert.strictEqual(line.amount, 1000000);
-      assert.strictEqual(line.vatAmount, 100000);
-      assert.strictEqual(line.unit, 'Cái');
+      expect(line.amount).toBe(1000000);
+      expect(line.vatAmount).toBe(100000);
+      expect(line.unit).toBe('Cái');
     });
 
     it('5. should handle discounts on line items (percentage and amount)', () => {
@@ -120,9 +118,9 @@ describe('@kido/einvoice-vn Package Suite', () => {
         discountRate: 10, // 10%
         vatRate: '10%',
       });
-      assert.strictEqual(lineWithPercentDiscount.amount, 900000);
-      assert.strictEqual(lineWithPercentDiscount.discountAmount, 100000);
-      assert.strictEqual(lineWithPercentDiscount.vatAmount, 90000);
+      expect(lineWithPercentDiscount.amount).toBe(900000);
+      expect(lineWithPercentDiscount.discountAmount).toBe(100000);
+      expect(lineWithPercentDiscount.vatAmount).toBe(90000);
 
       const lineWithFixedDiscount = calculateLineItem({
         itemName: 'Dịch vụ Tên miền',
@@ -131,8 +129,8 @@ describe('@kido/einvoice-vn Package Suite', () => {
         discountAmount: 50000,
         vatRate: '8%',
       });
-      assert.strictEqual(lineWithFixedDiscount.amount, 150000);
-      assert.strictEqual(lineWithFixedDiscount.vatAmount, 12000); // 8% of 150000
+      expect(lineWithFixedDiscount.amount).toBe(150000);
+      expect(lineWithFixedDiscount.vatAmount).toBe(12000); // 8% of 150000
     });
 
     it('6. should separate multiple VAT rate groups (0%, 5%, 8%, 10%, KCT) and calculate totals', () => {
@@ -146,37 +144,34 @@ describe('@kido/einvoice-vn Package Suite', () => {
 
       const { items, taxSummary } = calculateInvoiceTax(rawItems);
 
-      assert.strictEqual(items.length, 5);
-      assert.strictEqual(taxSummary.totalUntaxedAmount, 4700000);
-      assert.strictEqual(taxSummary.totalVatAmount, 150000); // 0 + 0 + 10000 + 40000 + 100000
-      assert.strictEqual(taxSummary.totalAmount, 4850000);
+      expect(items.length).toBe(5);
+      expect(taxSummary.totalUntaxedAmount).toBe(4700000);
+      expect(taxSummary.totalVatAmount).toBe(150000); // 0 + 0 + 10000 + 40000 + 100000
+      expect(taxSummary.totalAmount).toBe(4850000);
 
       // Verify VAT rate summaries group
       const kctGroup = taxSummary.vatSummaries.find((v) => v.vatRate === 'KCT');
-      assert.strictEqual(kctGroup?.taxableAmount, 2000000);
-      assert.strictEqual(kctGroup?.vatAmount, 0);
+      expect(kctGroup?.taxableAmount).toBe(2000000);
+      expect(kctGroup?.vatAmount).toBe(0);
 
       const vat8Group = taxSummary.vatSummaries.find((v) => v.vatRate === '8%');
-      assert.strictEqual(vat8Group?.taxableAmount, 500000);
-      assert.strictEqual(vat8Group?.vatAmount, 40000);
+      expect(vat8Group?.taxableAmount).toBe(500000);
+      expect(vat8Group?.vatAmount).toBe(40000);
 
       const vat10Group = taxSummary.vatSummaries.find((v) => v.vatRate === '10%');
-      assert.strictEqual(vat10Group?.taxableAmount, 1000000);
-      assert.strictEqual(vat10Group?.vatAmount, 100000);
+      expect(vat10Group?.taxableAmount).toBe(1000000);
+      expect(vat10Group?.vatAmount).toBe(100000);
     });
 
     it('7. should convert money amount to Vietnamese words correctly', () => {
-      assert.strictEqual(numberToVietnameseWords(0), 'Không đồng chẵn.');
-      assert.strictEqual(numberToVietnameseWords(1000000), 'Một triệu đồng chẵn.');
-      assert.strictEqual(
-        numberToVietnameseWords(1234567),
-        'Một triệu hai trăm ba mươi tư nghìn năm trăm sáu mươi bảy đồng chẵn.'
-      );
-      assert.strictEqual(numberToVietnameseWords(105000), 'Một trăm lẻ năm nghìn đồng chẵn.');
-      assert.strictEqual(numberToVietnameseWords(21000000), 'Hai mươi mốt triệu đồng chẵn.');
-      assert.strictEqual(numberToVietnameseWords(15), 'Mười lăm đồng chẵn.');
-      assert.strictEqual(numberToVietnameseWords(1000000005), 'Một tỷ không trăm lẻ năm đồng chẵn.');
-      assert.strictEqual(numberToVietnameseWords(-500000), 'Âm Năm trăm nghìn đồng chẵn.');
+      expect(numberToVietnameseWords(0)).toBe('Không đồng chẵn.');
+      expect(numberToVietnameseWords(1000000)).toBe('Một triệu đồng chẵn.');
+      expect(numberToVietnameseWords(1234567)).toBe('Một triệu hai trăm ba mươi tư nghìn năm trăm sáu mươi bảy đồng chẵn.');
+      expect(numberToVietnameseWords(105000)).toBe('Một trăm lẻ năm nghìn đồng chẵn.');
+      expect(numberToVietnameseWords(21000000)).toBe('Hai mươi mốt triệu đồng chẵn.');
+      expect(numberToVietnameseWords(15)).toBe('Mười lăm đồng chẵn.');
+      expect(numberToVietnameseWords(1000000005)).toBe('Một tỷ không trăm lẻ năm đồng chẵn.');
+      expect(numberToVietnameseWords(-500000)).toBe('Âm Năm trăm nghìn đồng chẵn.');
     });
   });
 
@@ -186,8 +181,8 @@ describe('@kido/einvoice-vn Package Suite', () => {
   describe('Tax Authority QR Code & Lookup URL', () => {
     it('8. should generate and parse standard TT78 QR pipe-delimited payload', () => {
       const mockTaxCode = generateMockTaxAuthorityCode(2026);
-      assert.strictEqual(mockTaxCode.length, 34);
-      assert.strictEqual(mockTaxCode.startsWith('0026'), true);
+      expect(mockTaxCode.length).toBe(34);
+      expect(mockTaxCode.startsWith('0026')).toBe(true);
 
       const qrInput = {
         sellerTaxCode: '0109876543',
@@ -201,22 +196,20 @@ describe('@kido/einvoice-vn Package Suite', () => {
       };
 
       const payload = generateTaxAuthorityQRPayload(qrInput);
-      assert.strictEqual(
-        payload,
-        `0109876543|C26TKT|00000001|2026-09-30|1100000|100000|${mockTaxCode}|TRACUU8899`
-      );
+      expect(payload).toBe(`0109876543|C26TKT|00000001|2026-09-30|1100000|100000|${mockTaxCode}|TRACUU8899`);
 
       // Parse payload
       const parsed = parseTaxAuthorityQRPayload(payload);
-      assert.ok(parsed);
-      assert.strictEqual(parsed.sellerTaxCode, '0109876543');
-      assert.strictEqual(parsed.invoiceSeries, 'C26TKT');
-      assert.strictEqual(parsed.invoiceNumber, '00000001');
-      assert.strictEqual(parsed.issuedDate, '2026-09-30');
-      assert.strictEqual(parsed.totalAmount, 1100000);
-      assert.strictEqual(parsed.vatAmount, 100000);
-      assert.strictEqual(parsed.taxAuthorityCode, mockTaxCode);
-      assert.strictEqual(parsed.lookupCode, 'TRACUU8899');
+      expect(parsed).toBeTruthy();
+      if (!parsed) throw new Error('Expected parsed QR payload');
+      expect(parsed.sellerTaxCode).toBe('0109876543');
+      expect(parsed.invoiceSeries).toBe('C26TKT');
+      expect(parsed.invoiceNumber).toBe('00000001');
+      expect(parsed.issuedDate).toBe('2026-09-30');
+      expect(parsed.totalAmount).toBe(1100000);
+      expect(parsed.vatAmount).toBe(100000);
+      expect(parsed.taxAuthorityCode).toBe(mockTaxCode);
+      expect(parsed.lookupCode).toBe('TRACUU8899');
     });
 
     it('9. should generate and parse direct lookup URL', () => {
@@ -232,18 +225,19 @@ describe('@kido/einvoice-vn Package Suite', () => {
       };
 
       const url = generateTaxAuthorityLookupUrl(qrInput, 'https://einvoice.khanhtam.vn');
-      assert.ok(url.includes('https://einvoice.khanhtam.vn/tra-cuu'));
-      assert.ok(url.includes('mst=0109876543'));
-      assert.ok(url.includes('kh=C26TKT'));
-      assert.ok(url.includes('shd=00000042'));
+      expect(url.includes('https://einvoice.khanhtam.vn/tra-cuu')).toBeTruthy();
+      expect(url.includes('mst=0109876543')).toBeTruthy();
+      expect(url.includes('kh=C26TKT')).toBeTruthy();
+      expect(url.includes('shd=00000042')).toBeTruthy();
 
       // Parse URL
       const parsed = parseTaxAuthorityQRPayload(url);
-      assert.ok(parsed);
-      assert.strictEqual(parsed.sellerTaxCode, '0109876543');
-      assert.strictEqual(parsed.invoiceSeries, 'C26TKT');
-      assert.strictEqual(parsed.invoiceNumber, '00000042');
-      assert.strictEqual(parsed.totalAmount, 540000);
+      expect(parsed).toBeTruthy();
+      if (!parsed) throw new Error('Expected parsed lookup URL');
+      expect(parsed.sellerTaxCode).toBe('0109876543');
+      expect(parsed.invoiceSeries).toBe('C26TKT');
+      expect(parsed.invoiceNumber).toBe('00000042');
+      expect(parsed.totalAmount).toBe(540000);
     });
   });
 
@@ -294,18 +288,18 @@ describe('@kido/einvoice-vn Package Suite', () => {
       };
 
       const xml = buildInvoiceXml(sampleInvoice, 'data-invoice-test');
-      assert.ok(xml.includes('<HDon>'));
-      assert.ok(xml.includes('<DLHDon Id="data-invoice-test">'));
-      assert.ok(xml.includes('<KHHDon>C26TKT</KHHDon>'));
-      assert.ok(xml.includes('<SHDon>00000001</SHDon>'));
-      assert.ok(xml.includes('<MST>0109876543</MST>'));
-      assert.ok(xml.includes('<TgTTTBSo>1100000</TgTTTBSo>'));
+      expect(xml.includes('<HDon>')).toBeTruthy();
+      expect(xml.includes('<DLHDon Id="data-invoice-test">')).toBeTruthy();
+      expect(xml.includes('<KHHDon>C26TKT</KHHDon>')).toBeTruthy();
+      expect(xml.includes('<SHDon>00000001</SHDon>')).toBeTruthy();
+      expect(xml.includes('<MST>0109876543</MST>')).toBeTruthy();
+      expect(xml.includes('<TgTTTBSo>1100000</TgTTTBSo>')).toBeTruthy();
     });
 
     it('11. should sign XML document using RSA-SHA256 enveloped signature and verify it', () => {
       const keys = generateSelfSignedCert({ commonName: 'KT Test Certificate' });
-      assert.ok(keys.privateKeyPem.includes('BEGIN PRIVATE KEY'));
-      assert.ok(keys.certificatePem.includes('BEGIN CERTIFICATE'));
+      expect(keys.privateKeyPem.includes('BEGIN PRIVATE KEY')).toBeTruthy();
+      expect(keys.certificatePem.includes('BEGIN CERTIFICATE')).toBeTruthy();
 
       const rawXml = `<HDon>
   <DLHDon Id="data-test">
@@ -326,16 +320,16 @@ describe('@kido/einvoice-vn Package Suite', () => {
         elementId: 'data-test',
       });
 
-      assert.ok(signResult.signedXml.includes('<ds:Signature'));
-      assert.ok(signResult.signedXml.includes('<ds:DigestValue>'));
-      assert.ok(signResult.signedXml.includes('<ds:SignatureValue>'));
-      assert.ok(signResult.signedXml.includes('<ds:X509Certificate>'));
+      expect(signResult.signedXml.includes('<ds:Signature')).toBeTruthy();
+      expect(signResult.signedXml.includes('<ds:DigestValue>')).toBeTruthy();
+      expect(signResult.signedXml.includes('<ds:SignatureValue>')).toBeTruthy();
+      expect(signResult.signedXml.includes('<ds:X509Certificate>')).toBeTruthy();
 
       // Verify signature
       const verifyResult = verifyInvoiceXmlSignature(signResult.signedXml);
-      assert.strictEqual(verifyResult.valid, true);
-      assert.strictEqual(verifyResult.digestValid, true);
-      assert.strictEqual(verifyResult.signatureValid, true);
+      expect(verifyResult.valid).toBe(true);
+      expect(verifyResult.digestValid).toBe(true);
+      expect(verifyResult.signatureValid).toBe(true);
     });
 
     it('12. should detect tampering and fail verification when XML content is modified', () => {
@@ -366,9 +360,9 @@ describe('@kido/einvoice-vn Package Suite', () => {
       );
 
       const verifyResult = verifyInvoiceXmlSignature(tamperedXml);
-      assert.strictEqual(verifyResult.valid, false);
-      assert.strictEqual(verifyResult.digestValid, false);
-      assert.ok(verifyResult.error?.includes('chỉnh sửa'));
+      expect(verifyResult.valid).toBe(false);
+      expect(verifyResult.digestValid).toBe(false);
+      expect(verifyResult.error?.includes('chỉnh sửa')).toBeTruthy();
     });
   });
 
@@ -414,22 +408,22 @@ describe('@kido/einvoice-vn Package Suite', () => {
 
       const result = await mockAdapter.issueInvoice(issueInput);
 
-      assert.strictEqual(result.success, true);
-      assert.strictEqual(result.invoiceSeries, 'C26TKT');
-      assert.strictEqual(result.invoiceNumber, '00000001'); // First auto sequential number
-      assert.strictEqual(result.status, 'TAX_APPROVED');
-      assert.ok(result.taxAuthorityCode?.startsWith('0026'));
-      assert.ok(result.lookupCode.startsWith('TRACUU'));
-      assert.ok(result.lookupUrl.includes('test-einvoice.khanhtam.vn/tra-cuu'));
-      assert.ok(result.signedXml?.includes('<ds:Signature'));
+      expect(result.success).toBe(true);
+      expect(result.invoiceSeries).toBe('C26TKT');
+      expect(result.invoiceNumber).toBe('00000001'); // First auto sequential number
+      expect(result.status).toBe('TAX_APPROVED');
+      expect(result.taxAuthorityCode?.startsWith('0026')).toBeTruthy();
+      expect(result.lookupCode.startsWith('TRACUU')).toBeTruthy();
+      expect(result.lookupUrl.includes('test-einvoice.khanhtam.vn/tra-cuu')).toBeTruthy();
+      expect(result.signedXml?.includes('<ds:Signature')).toBeTruthy();
 
       // Verify the signed XML inside the issued invoice
       const verify = verifyInvoiceXmlSignature(result.signedXml!);
-      assert.strictEqual(verify.valid, true);
+      expect(verify.valid).toBe(true);
 
       // Issue second invoice to verify auto-increment
       const result2 = await mockAdapter.issueInvoice(issueInput);
-      assert.strictEqual(result2.invoiceNumber, '00000002');
+      expect(result2.invoiceNumber).toBe('00000002');
     });
 
     it('14. MockAdapter: should lookup issued invoice by series/number or lookupCode', async () => {
@@ -440,21 +434,22 @@ describe('@kido/einvoice-vn Package Suite', () => {
         invoiceNumber: '00000001',
       });
 
-      assert.strictEqual(lookup1.found, true);
-      assert.ok(lookup1.invoice);
-      assert.strictEqual(lookup1.invoice.taxSummary.totalAmount, 11000000);
+      expect(lookup1.found).toBe(true);
+      expect(lookup1.invoice).toBeTruthy();
+      if (!lookup1.invoice) throw new Error('Expected lookup1.invoice');
+      expect(lookup1.invoice.taxSummary.totalAmount).toBe(11000000);
 
       // Lookup by lookupCode
       const lookupCode = lookup1.invoice.taxAuthority?.lookupCode;
-      assert.ok(lookupCode);
+      expect(lookupCode).toBeTruthy();
 
       const lookup2 = await mockAdapter.lookupInvoice({
         sellerTaxCode: sampleSeller.sellerTaxCode,
         lookupCode,
       });
 
-      assert.strictEqual(lookup2.found, true);
-      assert.strictEqual(lookup2.invoice?.invoiceNumber, '00000001');
+      expect(lookup2.found).toBe(true);
+      expect(lookup2.invoice?.invoiceNumber).toBe('00000001');
 
       // Download XML & PDF
       const xml = await mockAdapter.downloadInvoiceXml({
@@ -463,7 +458,7 @@ describe('@kido/einvoice-vn Package Suite', () => {
         invoiceNumber: '00000001',
         format: 'XML',
       });
-      assert.ok(xml.includes('<HDon>'));
+      expect(xml.includes('<HDon>')).toBeTruthy();
 
       const pdf = await mockAdapter.downloadInvoicePdf({
         sellerTaxCode: sampleSeller.sellerTaxCode,
@@ -471,7 +466,7 @@ describe('@kido/einvoice-vn Package Suite', () => {
         invoiceNumber: '00000001',
         format: 'PDF',
       });
-      assert.ok(pdf.length > 0);
+      expect(pdf.length > 0).toBeTruthy();
     });
 
     it('15. MockAdapter: should cancel invoice with notice 04/SS-HDDT', async () => {
@@ -484,8 +479,8 @@ describe('@kido/einvoice-vn Package Suite', () => {
         noticeDocDate: '2026-09-30',
       });
 
-      assert.strictEqual(cancelResult.success, true);
-      assert.strictEqual(cancelResult.status, 'CANCELLED');
+      expect(cancelResult.success).toBe(true);
+      expect(cancelResult.status).toBe('CANCELLED');
 
       // Verify status updated in database
       const lookup = await mockAdapter.lookupInvoice({
@@ -493,7 +488,7 @@ describe('@kido/einvoice-vn Package Suite', () => {
         invoiceSeries: 'C26TKT',
         invoiceNumber: '00000001',
       });
-      assert.strictEqual(lookup.invoice?.status, 'CANCELLED');
+      expect(lookup.invoice?.status).toBe('CANCELLED');
 
       // Cannot cancel again
       const doubleCancel = await mockAdapter.cancelInvoice({
@@ -504,8 +499,8 @@ describe('@kido/einvoice-vn Package Suite', () => {
         noticeDocNumber: '04/TB-KT-2026',
         noticeDocDate: '2026-09-30',
       });
-      assert.strictEqual(doubleCancel.success, false);
-      assert.ok(doubleCancel.errorMessage?.includes('đã được hủy'));
+      expect(doubleCancel.success).toBe(false);
+      expect(doubleCancel.errorMessage?.includes('đã được hủy')).toBeTruthy();
     });
 
     it('16. MockAdapter: should adjust and replace invoices with full audit metadata', async () => {
@@ -532,9 +527,9 @@ describe('@kido/einvoice-vn Package Suite', () => {
         },
       });
 
-      assert.strictEqual(adjustResult.success, true);
-      assert.strictEqual(adjustResult.originalNumber, originalNumber);
-      assert.ok(adjustResult.adjustmentNumber);
+      expect(adjustResult.success).toBe(true);
+      expect(adjustResult.originalNumber).toBe(originalNumber);
+      expect(adjustResult.adjustmentNumber).toBeTruthy();
 
       // Verify original status became ADJUSTED
       const originalLookup = await mockAdapter.lookupInvoice({
@@ -542,7 +537,7 @@ describe('@kido/einvoice-vn Package Suite', () => {
         invoiceSeries: 'C26TKT',
         invoiceNumber: originalNumber,
       });
-      assert.strictEqual(originalLookup.invoice?.status, 'ADJUSTED');
+      expect(originalLookup.invoice?.status).toBe('ADJUSTED');
 
       // Verify adjustment invoice links to original
       const adjLookup = await mockAdapter.lookupInvoice({
@@ -550,8 +545,8 @@ describe('@kido/einvoice-vn Package Suite', () => {
         invoiceSeries: adjustResult.adjustmentSeries,
         invoiceNumber: adjustResult.adjustmentNumber,
       });
-      assert.strictEqual(adjLookup.invoice?.relatedInvoice?.relationType, 'ADJUSTMENT');
-      assert.strictEqual(adjLookup.invoice?.relatedInvoice?.number, originalNumber);
+      expect(adjLookup.invoice?.relatedInvoice?.relationType).toBe('ADJUSTMENT');
+      expect(adjLookup.invoice?.relatedInvoice?.number).toBe(originalNumber);
 
       // 3. Replace invoice
       const replaceResult = await mockAdapter.replaceInvoice({
@@ -566,8 +561,8 @@ describe('@kido/einvoice-vn Package Suite', () => {
         },
       });
 
-      assert.strictEqual(replaceResult.success, true);
-      assert.ok(replaceResult.replacementNumber);
+      expect(replaceResult.success).toBe(true);
+      expect(replaceResult.replacementNumber).toBeTruthy();
 
       // Verify status became REPLACED
       const replacedLookup = await mockAdapter.lookupInvoice({
@@ -575,7 +570,7 @@ describe('@kido/einvoice-vn Package Suite', () => {
         invoiceSeries: adjustResult.adjustmentSeries,
         invoiceNumber: adjustResult.adjustmentNumber,
       });
-      assert.strictEqual(replacedLookup.invoice?.status, 'REPLACED');
+      expect(replacedLookup.invoice?.status).toBe('REPLACED');
     });
 
     it('17. VNPT, Viettel, and MISA adapters: format payloads and execute sandbox workflow', async () => {
@@ -587,15 +582,15 @@ describe('@kido/einvoice-vn Package Suite', () => {
         sellerTaxCode: '0109876543',
         isSandbox: true,
       });
-      assert.strictEqual(vnpt.providerName, 'VNPT_INVOICE');
+      expect(vnpt.providerName).toBe('VNPT_INVOICE');
       const vnptPayload = vnpt.formatVnptInvoicePayload({
         invoiceSeries: 'C26TKT',
         seller: sampleSeller,
         buyer: sampleBuyer,
         items: [{ itemName: 'Dịch vụ mạng VNPT', quantity: 1, unitPrice: 500000, vatRate: '10%' }],
       });
-      assert.ok(vnptPayload.includes('<Invoices>'));
-      assert.ok(vnptPayload.includes('<CusTaxCode>0398765432</CusTaxCode>'));
+      expect(vnptPayload.includes('<Invoices>')).toBeTruthy();
+      expect(vnptPayload.includes('<CusTaxCode>0398765432</CusTaxCode>')).toBeTruthy();
 
       const vnptIssue = await vnpt.issueInvoice({
         invoiceSeries: 'C26TKT',
@@ -603,7 +598,7 @@ describe('@kido/einvoice-vn Package Suite', () => {
         buyer: sampleBuyer,
         items: [{ itemName: 'Dịch vụ mạng VNPT', quantity: 1, unitPrice: 500000, vatRate: '10%' }],
       });
-      assert.strictEqual(vnptIssue.success, true);
+      expect(vnptIssue.success).toBe(true);
 
       // Viettel S-Invoice Adapter
       const viettel = new ViettelSInvoiceAdapter({
@@ -613,15 +608,15 @@ describe('@kido/einvoice-vn Package Suite', () => {
         supplierTaxCode: '0109876543',
         isSandbox: true,
       });
-      assert.strictEqual(viettel.providerName, 'VIETTEL_SINVOICE');
+      expect(viettel.providerName).toBe('VIETTEL_SINVOICE');
       const viettelPayload = viettel.formatViettelInvoicePayload({
         invoiceSeries: 'C26TKT',
         seller: sampleSeller,
         buyer: sampleBuyer,
         items: [{ itemName: 'Viettel Leased Line', quantity: 1, unitPrice: 2000000, vatRate: '10%' }],
       });
-      assert.ok((viettelPayload as any).generalInvoiceInfo);
-      assert.ok((viettelPayload as any).summarizeInfo);
+      expect((viettelPayload as any).generalInvoiceInfo).toBeTruthy();
+      expect((viettelPayload as any).summarizeInfo).toBeTruthy();
 
       const viettelIssue = await viettel.issueInvoice({
         invoiceSeries: 'C26TKT',
@@ -629,7 +624,7 @@ describe('@kido/einvoice-vn Package Suite', () => {
         buyer: sampleBuyer,
         items: [{ itemName: 'Viettel Leased Line', quantity: 1, unitPrice: 2000000, vatRate: '10%' }],
       });
-      assert.strictEqual(viettelIssue.success, true);
+      expect(viettelIssue.success).toBe(true);
 
       // MISA meInvoice Adapter
       const misa = new MisaMeInvoiceAdapter({
@@ -639,15 +634,15 @@ describe('@kido/einvoice-vn Package Suite', () => {
         secretToken: 'TOKEN_123',
         isSandbox: true,
       });
-      assert.strictEqual(misa.providerName, 'MISA_MEINVOICE');
+      expect(misa.providerName).toBe('MISA_MEINVOICE');
       const misaPayload = misa.formatMisaInvoicePayload({
         invoiceSeries: 'C26TKT',
         seller: sampleSeller,
         buyer: sampleBuyer,
         items: [{ itemName: 'MISA AMIS Kế toán', quantity: 1, unitPrice: 4000000, vatRate: '10%' }],
       });
-      assert.ok((misaPayload as any).OriginalInvoiceDetail);
-      assert.ok((misaPayload as any).TotalAmountWithoutVAT);
+      expect((misaPayload as any).OriginalInvoiceDetail).toBeTruthy();
+      expect((misaPayload as any).TotalAmountWithoutVAT).toBeTruthy();
 
       const misaIssue = await misa.issueInvoice({
         invoiceSeries: 'C26TKT',
@@ -655,7 +650,7 @@ describe('@kido/einvoice-vn Package Suite', () => {
         buyer: sampleBuyer,
         items: [{ itemName: 'MISA AMIS Kế toán', quantity: 1, unitPrice: 4000000, vatRate: '10%' }],
       });
-      assert.strictEqual(misaIssue.success, true);
+      expect(misaIssue.success).toBe(true);
     });
   });
 });

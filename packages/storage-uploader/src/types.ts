@@ -94,8 +94,8 @@ export const UploadOptionsSchema = z.object({
 export type UploadOptions = z.infer<typeof UploadOptionsSchema>;
 
 export const UploadResultSchema = z.object({
-  url: z.string().url(),
-  secureUrl: z.string().url(),
+  url: z.url(),
+  secureUrl: z.url(),
   key: z.string().min(1), // public_id for Cloudinary, Object Key for S3/R2
   provider: StorageProviderSchema,
   bytes: z.number().int().nonnegative(),
@@ -122,11 +122,11 @@ export type CloudinaryConfig = z.infer<typeof CloudinaryConfigSchema>;
 
 export const S3R2ConfigSchema = z.object({
   bucket: z.string().min(1, 'Bucket name is required'),
-  endpoint: z.string().url('Endpoint must be a valid URL'),
+  endpoint: z.url('Endpoint must be a valid URL'),
   region: z.string().default('auto'), // 'auto' for Cloudflare R2
   accessKeyId: z.string().min(1, 'accessKeyId is required'),
   secretAccessKey: z.string().min(1, 'secretAccessKey is required'),
-  publicUrlBase: z.string().url().optional(), // CDN / custom domain base URL
+  publicUrlBase: z.url().optional(), // CDN / custom domain base URL
   forcePathStyle: z.boolean().default(true).optional(),
 });
 export type S3R2Config = z.infer<typeof S3R2ConfigSchema>;
@@ -138,7 +138,7 @@ export const LocalMockConfigSchema = z.object({
 export type LocalMockConfig = z.infer<typeof LocalMockConfigSchema>;
 
 export const PresignedPutUrlResultSchema = z.object({
-  url: z.string().url(),
+  url: z.url(),
   method: z.literal('PUT'),
   headers: z.record(z.string(), z.string()),
   key: z.string(),

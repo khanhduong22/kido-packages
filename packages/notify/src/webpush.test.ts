@@ -1,5 +1,4 @@
-import assert from 'node:assert';
-import test from 'node:test';
+import { test, expect } from 'bun:test';
 import webpush from 'web-push';
 import {
   createWebPushNotifier,
@@ -40,28 +39,28 @@ const mockPayload: WebPushPayload = {
 
 test('generateVAPIDKeys generates valid base64url public and private keys', () => {
   const keys = generateVAPIDKeys();
-  assert.ok(typeof keys.publicKey === 'string' && keys.publicKey.length > 50);
-  assert.ok(typeof keys.privateKey === 'string' && keys.privateKey.length > 20);
+  expect(typeof keys.publicKey === 'string' && keys.publicKey.length > 50).toBeTruthy();
+  expect(typeof keys.privateKey === 'string' && keys.privateKey.length > 20).toBeTruthy();
 });
 
 test('WebPushSubscriptionSchema validates correct subscription structure', () => {
   const valid = WebPushSubscriptionSchema.safeParse(mockSubscription);
-  assert.strictEqual(valid.success, true);
+  expect(valid.success).toBe(true);
 
   const invalid = WebPushSubscriptionSchema.safeParse({
     endpoint: '',
     keys: { p256dh: '' },
   });
-  assert.strictEqual(invalid.success, false);
+  expect(invalid.success).toBe(false);
 });
 
 test('WebPushPayloadSchema validates and preserves custom metadata and actions', () => {
   const valid = WebPushPayloadSchema.safeParse(mockPayload);
-  assert.strictEqual(valid.success, true);
+  expect(valid.success).toBe(true);
   if (valid.success) {
-    assert.strictEqual(valid.data.title, '💰 Cơ hội mua! Gap +120 VND');
-    assert.strictEqual(valid.data.url, '/markets/p2p');
-    assert.deepStrictEqual(valid.data.data, { gap: 120, symbol: 'USDT/VND' });
+    expect(valid.data.title).toBe('💰 Cơ hội mua! Gap +120 VND');
+    expect(valid.data.url).toBe('/markets/p2p');
+    expect(valid.data.data).toStrictEqual({ gap: 120, symbol: 'USDT/VND' });
   }
 });
 
@@ -85,18 +84,18 @@ test('sendWebPush successfully sends notification when web-push succeeds', async
   try {
     const result = await sendWebPush(mockSubscription, mockPayload, mockVapid);
 
-    assert.strictEqual(result.success, true);
-    assert.strictEqual(result.statusCode, 201);
-    assert.strictEqual(result.isExpired, false);
-    assert.strictEqual(result.error, undefined);
+    expect(result.success).toBe(true);
+    expect(result.statusCode).toBe(201);
+    expect(result.isExpired).toBe(false);
+    expect(result.error).toBe(undefined);
 
     // Verify arguments passed to webpush.sendNotification
-    assert.deepStrictEqual(capturedSub, {
+    expect(capturedSub).toStrictEqual({
       endpoint: mockSubscription.endpoint,
       keys: mockSubscription.keys,
     });
-    assert.strictEqual(capturedPayload, JSON.stringify(mockPayload));
-    assert.deepStrictEqual((capturedOptions as any)?.vapidDetails, {
+    expect(capturedPayload).toBe(JSON.stringify(mockPayload));
+    expect((capturedOptions as any)?.vapidDetails).toStrictEqual({
       subject: mockVapid.subject,
       publicKey: mockVapid.publicKey,
       privateKey: mockVapid.privateKey,
@@ -119,8 +118,8 @@ test('sendWebPush accepts pre-serialized string payload', async () => {
     const rawString = JSON.stringify({ hello: 'world' });
     const result = await sendWebPush(mockSubscription, rawString, mockVapid);
 
-    assert.strictEqual(result.success, true);
-    assert.strictEqual(capturedPayload, rawString);
+    expect(result.success).toBe(true);
+    expect(capturedPayload).toBe(rawString);
   } finally {
     webpush.sendNotification = originalSendNotification;
   }
@@ -143,10 +142,10 @@ test('sendWebPush flags isExpired: true when subscription returns HTTP 410 Gone'
   try {
     const result = await sendWebPush(mockSubscription, mockPayload, mockVapid);
 
-    assert.strictEqual(result.success, false);
-    assert.strictEqual(result.statusCode, 410);
-    assert.strictEqual(result.isExpired, true);
-    assert.ok(result.error?.includes('410'));
+    expect(result.success).toBe(false);
+    expect(result.statusCode).toBe(410);
+    expect(result.isExpired).toBe(true);
+    expect(result.error?.includes('410')).toBeTruthy();
   } finally {
     webpush.sendNotification = originalSendNotification;
   }
@@ -169,10 +168,10 @@ test('sendWebPush flags isExpired: true when subscription returns HTTP 404 Not F
   try {
     const result = await sendWebPush(mockSubscription, mockPayload, mockVapid);
 
-    assert.strictEqual(result.success, false);
-    assert.strictEqual(result.statusCode, 404);
-    assert.strictEqual(result.isExpired, true);
-    assert.ok(result.error?.includes('404'));
+    expect(result.success).toBe(false);
+    expect(result.statusCode).toBe(404);
+    expect(result.isExpired).toBe(true);
+    expect(result.error?.includes('404')).toBeTruthy();
   } finally {
     webpush.sendNotification = originalSendNotification;
   }
@@ -188,10 +187,10 @@ test('sendWebPush flags isExpired: false on network or connection errors', async
   try {
     const result = await sendWebPush(mockSubscription, mockPayload, mockVapid);
 
-    assert.strictEqual(result.success, false);
-    assert.strictEqual(result.statusCode, undefined);
-    assert.strictEqual(result.isExpired, false);
-    assert.ok(result.error?.includes('ECONNREFUSED'));
+    expect(result.success).toBe(false);
+    expect(result.statusCode).toBe(undefined);
+    expect(result.isExpired).toBe(false);
+    expect(result.error?.includes('ECONNREFUSED')).toBeTruthy();
   } finally {
     webpush.sendNotification = originalSendNotification;
   }
@@ -214,10 +213,10 @@ test('sendWebPush flags isExpired: false on server 500 error', async () => {
   try {
     const result = await sendWebPush(mockSubscription, mockPayload, mockVapid);
 
-    assert.strictEqual(result.success, false);
-    assert.strictEqual(result.statusCode, 500);
-    assert.strictEqual(result.isExpired, false);
-    assert.ok(result.error?.includes('Internal Server Error'));
+    expect(result.success).toBe(false);
+    expect(result.statusCode).toBe(500);
+    expect(result.isExpired).toBe(false);
+    expect(result.error?.includes('Internal Server Error')).toBeTruthy();
   } finally {
     webpush.sendNotification = originalSendNotification;
   }
@@ -227,18 +226,18 @@ test('sendWebPush validates invalid subscription arguments upfront', async () =>
   const invalidSub = { endpoint: '', keys: { p256dh: '', auth: '' } } as any;
   const result = await sendWebPush(invalidSub, mockPayload, mockVapid);
 
-  assert.strictEqual(result.success, false);
-  assert.strictEqual(result.isExpired, false);
-  assert.ok(result.error?.includes('Invalid push subscription'));
+  expect(result.success).toBe(false);
+  expect(result.isExpired).toBe(false);
+  expect(result.error?.includes('Invalid push subscription')).toBeTruthy();
 });
 
 test('sendWebPush validates missing VAPID credentials upfront', async () => {
   const invalidVapid = { subject: '', publicKey: '', privateKey: '' } as any;
   const result = await sendWebPush(mockSubscription, mockPayload, invalidVapid);
 
-  assert.strictEqual(result.success, false);
-  assert.strictEqual(result.isExpired, false);
-  assert.ok(result.error?.includes('VAPID credentials missing'));
+  expect(result.success).toBe(false);
+  expect(result.isExpired).toBe(false);
+  expect(result.error?.includes('VAPID credentials missing')).toBeTruthy();
 });
 
 test('WebPushNotifier class and createWebPushNotifier helper work correctly', async () => {
@@ -250,12 +249,12 @@ test('WebPushNotifier class and createWebPushNotifier helper work correctly', as
 
   try {
     const notifier = createWebPushNotifier(mockVapid);
-    assert.ok(notifier instanceof WebPushNotifier);
+    expect(notifier instanceof WebPushNotifier).toBeTruthy();
 
     const result = await notifier.send(mockSubscription, mockPayload, { TTL: 3600 });
-    assert.strictEqual(result.success, true);
-    assert.strictEqual(result.statusCode, 201);
-    assert.strictEqual(result.isExpired, false);
+    expect(result.success).toBe(true);
+    expect(result.statusCode).toBe(201);
+    expect(result.isExpired).toBe(false);
   } finally {
     webpush.sendNotification = originalSendNotification;
   }

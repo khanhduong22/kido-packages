@@ -1,4 +1,4 @@
-import * as crypto from 'node:crypto';
+import { timingSafeEqual } from 'node:crypto';
 import {
   GuestAccessPass,
   GuestAccessPassSchema,
@@ -126,7 +126,7 @@ export class TokenManager {
     const secret = secretKey || this.defaultSecret;
     const expStr = payload.expiresAt instanceof Date ? payload.expiresAt.toISOString() : payload.expiresAt;
     const raw = `${payload.eventId}:${payload.guestId || ''}:${payload.tableNumber || ''}:${expStr}:${payload.shortCode}`;
-    return crypto.createHmac('sha256', secret).update(raw).digest('hex').substring(0, 16);
+    return new Bun.CryptoHasher('sha256', secret).update(raw).digest('hex').substring(0, 16);
   }
 
   /**
@@ -138,7 +138,9 @@ export class TokenManager {
     const expiresAt = new Date(issuedAt.getTime() + ttlSeconds * 1000);
 
     // Short ID: v7_ followed by 8 high-entropy alphanumeric chars
-    const randomSuffix = crypto.randomBytes(4).toString('hex');
+    const randomBytes = new Uint8Array(4);
+    crypto.getRandomValues(randomBytes);
+    const randomSuffix = Buffer.from(randomBytes).toString('hex');
     const shortCode = `v7_${randomSuffix}`;
 
     const prefix = options.shortUrlPrefix || this.defaultPrefix;
@@ -241,7 +243,7 @@ export class TokenManager {
 
       if (
         expectedBuffer.length !== actualBuffer.length ||
-        !crypto.timingSafeEqual(expectedBuffer, actualBuffer)
+        !timingSafeEqual(expectedBuffer, actualBuffer)
       ) {
         const failureStatus = this.rateLimiter.recordFailure(rateLimitKey);
         return {

@@ -445,6 +445,6 @@ import { ChainOfThought, TraceLine, SourcesCitation } from '@kido/admin-ui';
 
 Tại thư mục `packages/admin-ui`:
 
-- `pnpm run build`: Build song song định dạng ESM (`dist/index.mjs`), CJS (`dist/index.js`), DTS (`dist/index.d.ts`).
-- `pnpm run typecheck`: Kiểm tra TypeScript strict mode không sinh code emit (`tsc --noEmit`).
-- `pnpm run test`: Chạy unit tests thông qua `bun test`.
+- `bun run build`: Build song song định dạng ESM (`dist/index.mjs`), CJS (`dist/index.js`), DTS (`dist/index.d.ts`).
+- `bun run typecheck`: Kiểm tra TypeScript strict mode không sinh code emit (`tsc --noEmit`).
+- `bun test`: Chạy unit tests thông qua `bun test`.

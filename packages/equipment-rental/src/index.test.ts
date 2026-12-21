@@ -1,5 +1,4 @@
-import { describe, it } from 'node:test';
-import assert from 'node:assert/strict';
+import { describe, it, expect } from 'bun:test';
 import {
   GearItem,
   RentalBooking,
@@ -127,10 +126,10 @@ describe('@kido/equipment-rental Test Suite', () => {
         existingBookings
       );
 
-      assert.strictEqual(res.hasConflict, true);
-      assert.strictEqual(res.conflictingBookings.length, 1);
-      assert.strictEqual(res.conflictingBookings[0].id, 'BOOKING-101');
-      assert.ok(res.reason?.includes('conflicts with 1 booking'));
+      expect(res.hasConflict).toBe(true);
+      expect(res.conflictingBookings.length).toBe(1);
+      expect(res.conflictingBookings[0].id).toBe('BOOKING-101');
+      expect(res.reason?.includes('conflicts with 1 booking')).toBeTruthy();
     });
 
     it('1.2 should detect conflict during 2-hour teardown buffer (14:00 to 16:00)', () => {
@@ -144,8 +143,8 @@ describe('@kido/equipment-rental Test Suite', () => {
         2 // 2h buffer
       );
 
-      assert.strictEqual(res.hasConflict, true);
-      assert.strictEqual(res.conflictingBookings.length, 1);
+      expect(res.hasConflict).toBe(true);
+      expect(res.conflictingBookings.length).toBe(1);
     });
 
     it('1.3 should detect conflict during 2-hour setup buffer (08:00 to 10:00)', () => {
@@ -159,7 +158,7 @@ describe('@kido/equipment-rental Test Suite', () => {
         2
       );
 
-      assert.strictEqual(res.hasConflict, true);
+      expect(res.hasConflict).toBe(true);
     });
 
     it('1.4 should ALLOW booking when requested exactly after the 2-hour teardown buffer (at or after 16:00)', () => {
@@ -173,17 +172,14 @@ describe('@kido/equipment-rental Test Suite', () => {
         2
       );
 
-      assert.strictEqual(res.hasConflict, false);
-      assert.strictEqual(res.conflictingBookings.length, 0);
-      assert.strictEqual(
-        isGearAvailable(
+      expect(res.hasConflict).toBe(false);
+      expect(res.conflictingBookings.length).toBe(0);
+      expect(isGearAvailable(
           'GEAR-GLAMBOT-01',
           '2026-10-10T16:00:00.000Z',
           '2026-10-10T20:00:00.000Z',
           existingBookings
-        ),
-        true
-      );
+        )).toBe(true);
     });
 
     it('1.5 should ignore CANCELLED bookings and not report false conflicts', () => {
@@ -195,7 +191,7 @@ describe('@kido/equipment-rental Test Suite', () => {
         existingBookings
       );
 
-      assert.strictEqual(res.hasConflict, false);
+      expect(res.hasConflict).toBe(false);
     });
   });
 
@@ -228,8 +224,8 @@ describe('@kido/equipment-rental Test Suite', () => {
 
       // GEAR-CAM-A7M4-SG is available in HCM.
       // GEAR-LENS-2470-SG is in HCM but status is MAINTENANCE -> excluded!
-      assert.strictEqual(hcmGears.length, 1);
-      assert.strictEqual(hcmGears[0].id, 'GEAR-CAM-A7M4-SG');
+      expect(hcmGears.length).toBe(1);
+      expect(hcmGears[0].id).toBe('GEAR-CAM-A7M4-SG');
     });
 
     it('2.2 should filter available gears by category and exclude conflicted gears', () => {
@@ -242,7 +238,7 @@ describe('@kido/equipment-rental Test Suite', () => {
         'PHOTOBOOTH_GLAMBOT',
         'DA_NANG'
       );
-      assert.strictEqual(dnGlambots.length, 0);
+      expect(dnGlambots.length).toBe(0);
 
       // Find MAGIC_MIRROR in DA_NANG at the same time (GEAR-MIRROR-01 is free)
       const dnMirrors = findAvailableGear(
@@ -253,8 +249,8 @@ describe('@kido/equipment-rental Test Suite', () => {
         'MAGIC_MIRROR',
         'DA_NANG'
       );
-      assert.strictEqual(dnMirrors.length, 1);
-      assert.strictEqual(dnMirrors[0].id, 'GEAR-MIRROR-01');
+      expect(dnMirrors.length).toBe(1);
+      expect(dnMirrors[0].id).toBe('GEAR-MIRROR-01');
     });
   });
 
@@ -266,17 +262,14 @@ describe('@kido/equipment-rental Test Suite', () => {
       const tracker = new InventoryTracker(mockGears);
       const summaryBefore = tracker.getInventorySummary();
 
-      assert.strictEqual(summaryBefore.totalGears, 4);
-      assert.strictEqual(summaryBefore.locations.DA_NANG.total, 2);
-      assert.strictEqual(summaryBefore.locations.HO_CHI_MINH.total, 2);
-      assert.strictEqual(summaryBefore.maintenanceCount, 1); // 24-70 GM II lens
+      expect(summaryBefore.totalGears).toBe(4);
+      expect(summaryBefore.locations.DA_NANG.total).toBe(2);
+      expect(summaryBefore.locations.HO_CHI_MINH.total).toBe(2);
+      expect(summaryBefore.maintenanceCount).toBe(1); // 24-70 GM II lens
 
       // Update A7M4 status to ASSIGNED_SHOW
       tracker.updateGearStatus('GEAR-CAM-A7M4-SG', 'ASSIGNED_SHOW');
-      assert.strictEqual(
-        tracker.getGear('GEAR-CAM-A7M4-SG')?.status,
-        'ASSIGNED_SHOW'
-      );
+      expect(tracker.getGear('GEAR-CAM-A7M4-SG')?.status).toBe('ASSIGNED_SHOW');
     });
 
     it('3.2 should execute complete Transfer Order lifecycle (Da Nang -> TP.HCM)', () => {
@@ -290,25 +283,22 @@ describe('@kido/equipment-rental Test Suite', () => {
         notes: 'Điều chuyển phục vụ sự kiện City Marathon HCM',
       });
 
-      assert.strictEqual(order.status, 'PENDING');
-      assert.strictEqual(order.sourceLocation, 'DA_NANG');
-      assert.strictEqual(order.targetLocation, 'HO_CHI_MINH');
+      expect(order.status).toBe('PENDING');
+      expect(order.sourceLocation).toBe('DA_NANG');
+      expect(order.targetLocation).toBe('HO_CHI_MINH');
 
       // 2. Dispatch Transfer
       const dispatched = tracker.dispatchTransfer(order.id);
-      assert.strictEqual(dispatched.status, 'IN_TRANSIT');
-      assert.strictEqual(
-        tracker.getGear('GEAR-MIRROR-01')?.status,
-        'IN_TRANSIT'
-      );
+      expect(dispatched.status).toBe('IN_TRANSIT');
+      expect(tracker.getGear('GEAR-MIRROR-01')?.status).toBe('IN_TRANSIT');
 
       // 3. Receive Transfer at TP.HCM
       const received = tracker.receiveTransfer(order.id);
-      assert.strictEqual(received.status, 'COMPLETED');
+      expect(received.status).toBe('COMPLETED');
 
       const gearAfterTransfer = tracker.getGear('GEAR-MIRROR-01');
-      assert.strictEqual(gearAfterTransfer?.warehouseLocation, 'HO_CHI_MINH');
-      assert.strictEqual(gearAfterTransfer?.status, 'AVAILABLE');
+      expect(gearAfterTransfer?.warehouseLocation).toBe('HO_CHI_MINH');
+      expect(gearAfterTransfer?.status).toBe('AVAILABLE');
     });
 
     it('3.3 should revert gear to source warehouse when transfer order is cancelled', () => {
@@ -322,15 +312,9 @@ describe('@kido/equipment-rental Test Suite', () => {
       tracker.dispatchTransfer(order.id);
 
       const cancelled = tracker.cancelTransfer(order.id, 'Xe tải bị hỏng lốp');
-      assert.strictEqual(cancelled.status, 'CANCELLED');
-      assert.strictEqual(
-        tracker.getGear('GEAR-GLAMBOT-01')?.warehouseLocation,
-        'DA_NANG'
-      );
-      assert.strictEqual(
-        tracker.getGear('GEAR-GLAMBOT-01')?.status,
-        'AVAILABLE'
-      );
+      expect(cancelled.status).toBe('CANCELLED');
+      expect(tracker.getGear('GEAR-GLAMBOT-01')?.warehouseLocation).toBe('DA_NANG');
+      expect(tracker.getGear('GEAR-GLAMBOT-01')?.status).toBe('AVAILABLE');
     });
   });
 
@@ -348,21 +332,21 @@ describe('@kido/equipment-rental Test Suite', () => {
         warningThresholdPercent: 20, // < 80 prints triggers warning
       });
 
-      assert.strictEqual(roll.remainingCapacity, 400);
+      expect(roll.remainingCapacity).toBe(400);
 
       // Show 1: Corporate Gala prints 250 photos + 5 test prints = 255 prints
       const usage1 = meter.recordUsage('ROLL-DNP-001', 255, 'Annual Tech Summit 2026');
-      assert.strictEqual(usage1.updatedItem.remainingCapacity, 145);
-      assert.strictEqual(usage1.remainingPercentage, 36.25);
-      assert.strictEqual(usage1.isLowWarning, false);
+      expect(usage1.updatedItem.remainingCapacity).toBe(145);
+      expect(usage1.remainingPercentage).toBe(36.25);
+      expect(usage1.isLowWarning).toBe(false);
 
       // Show 2: Wedding prints 80 photos -> remaining 65 prints (16.25% <= 20%)
       const usage2 = meter.recordUsage('ROLL-DNP-001', 80, 'Wedding Minh & Lan');
-      assert.strictEqual(usage2.updatedItem.remainingCapacity, 65);
-      assert.strictEqual(usage2.remainingPercentage, 16.25);
-      assert.strictEqual(usage2.isLowWarning, true);
-      assert.ok(usage2.warningMessage?.includes('CẢNH BÁO VẬT TƯ'));
-      assert.ok(usage2.warningMessage?.includes('chỉ còn 65/400 prints'));
+      expect(usage2.updatedItem.remainingCapacity).toBe(65);
+      expect(usage2.remainingPercentage).toBe(16.25);
+      expect(usage2.isLowWarning).toBe(true);
+      expect(usage2.warningMessage?.includes('CẢNH BÁO VẬT TƯ')).toBeTruthy();
+      expect(usage2.warningMessage?.includes('chỉ còn 65/400 prints')).toBeTruthy();
     });
 
     it('4.2 should support simultaneous paper and ribbon session recording', () => {
@@ -378,14 +362,11 @@ describe('@kido/equipment-rental Test Suite', () => {
         eventName: 'Tech Expo 2026',
       });
 
-      assert.strictEqual(session.totalPrints, 360);
-      assert.strictEqual(session.paperResult.updatedItem.remainingCapacity, 40);
-      assert.strictEqual(
-        session.ribbonResult?.updatedItem.remainingCapacity,
-        40
-      );
-      assert.strictEqual(session.hasAnyWarning, true);
-      assert.strictEqual(session.warnings.length, 2);
+      expect(session.totalPrints).toBe(360);
+      expect(session.paperResult.updatedItem.remainingCapacity).toBe(40);
+      expect(session.ribbonResult?.updatedItem.remainingCapacity).toBe(40);
+      expect(session.hasAnyWarning).toBe(true);
+      expect(session.warnings.length).toBe(2);
     });
 
     it('4.3 should accurately calculate remaining shows and reload rolls', () => {
@@ -397,11 +378,11 @@ describe('@kido/equipment-rental Test Suite', () => {
 
       // If average consumption per show is 100 prints -> 240 / 100 = 2 full shows remaining
       const showsLeft = meter.calculateShowsRemaining('PAPER-02', 100);
-      assert.strictEqual(showsLeft, 2);
+      expect(showsLeft).toBe(2);
 
       // Reload fresh roll
       const reloaded = meter.reloadConsumable('PAPER-02');
-      assert.strictEqual(reloaded.remainingCapacity, 400);
+      expect(reloaded.remainingCapacity).toBe(400);
     });
   });
 
@@ -428,14 +409,14 @@ describe('@kido/equipment-rental Test Suite', () => {
         customerRepresentative: 'Trần Thị Khách Hàng',
       });
 
-      assert.strictEqual(checkout.type, 'CHECK_OUT');
-      assert.strictEqual(checkout.totalPenaltyFee, 0);
-      assert.strictEqual(checkout.items.length, 2);
-      assert.ok(checkout.k80ReceiptText?.includes('BIÊN BẢN BÀN GIAO THIẾT BỊ (CHECK-OUT)'));
-      assert.ok(checkout.k80ReceiptText?.includes('T-RED MEDIA & PHOTOBOOTH'));
-      assert.ok(checkout.k80ReceiptText?.includes('Lễ ra mắt Xe Điện VinFast'));
-      assert.ok(checkout.k80ReceiptText?.includes('BÊN GIAO'));
-      assert.ok(checkout.k80ReceiptText?.includes('BÊN NHẬN'));
+      expect(checkout.type).toBe('CHECK_OUT');
+      expect(checkout.totalPenaltyFee).toBe(0);
+      expect(checkout.items.length).toBe(2);
+      expect(checkout.k80ReceiptText?.includes('BIÊN BẢN BÀN GIAO THIẾT BỊ (CHECK-OUT)')).toBeTruthy();
+      expect(checkout.k80ReceiptText?.includes('T-RED MEDIA & PHOTOBOOTH')).toBeTruthy();
+      expect(checkout.k80ReceiptText?.includes('Lễ ra mắt Xe Điện VinFast')).toBeTruthy();
+      expect(checkout.k80ReceiptText?.includes('BÊN GIAO')).toBeTruthy();
+      expect(checkout.k80ReceiptText?.includes('BÊN NHẬN')).toBeTruthy();
     });
 
     it('5.2 should calculate penalty for missing accessories and damaged equipment on Check-In', () => {
@@ -459,44 +440,38 @@ describe('@kido/equipment-rental Test Suite', () => {
         ],
       });
 
-      assert.strictEqual(checkin.type, 'CHECK_IN');
+      expect(checkin.type).toBe('CHECK_IN');
 
       const glambotReport = checkin.items.find(
         (i) => i.gearId === 'GEAR-GLAMBOT-01'
       )!;
-      assert.strictEqual(glambotReport.accessoryPenaltyFee, 350_000);
-      assert.strictEqual(glambotReport.damagePenaltyFee, 0);
-      assert.strictEqual(glambotReport.totalPenaltyFee, 350_000);
+      expect(glambotReport.accessoryPenaltyFee).toBe(350_000);
+      expect(glambotReport.damagePenaltyFee).toBe(0);
+      expect(glambotReport.totalPenaltyFee).toBe(350_000);
 
       const cameraReport = checkin.items.find(
         (i) => i.gearId === 'GEAR-CAM-A7M4-SG'
       )!;
-      assert.strictEqual(cameraReport.accessoryPenaltyFee, 200_000);
-      assert.strictEqual(cameraReport.damagePenaltyFee, 4_800_000);
-      assert.strictEqual(cameraReport.totalPenaltyFee, 5_000_000);
+      expect(cameraReport.accessoryPenaltyFee).toBe(200_000);
+      expect(cameraReport.damagePenaltyFee).toBe(4_800_000);
+      expect(cameraReport.totalPenaltyFee).toBe(5_000_000);
 
       // Total = 350,000 + 5,000,000 = 5,350,000 VND
-      assert.strictEqual(checkin.totalPenaltyFee, 5_350_000);
+      expect(checkin.totalPenaltyFee).toBe(5_350_000);
 
       // Check receipt printout formatting
-      assert.ok(
-        checkin.k80ReceiptText?.includes(
+      expect(checkin.k80ReceiptText?.includes(
           'BIÊN BẢN THU HỒI THIẾT BỊ (CHECK-IN)'
-        )
-      );
-      assert.ok(checkin.k80ReceiptText?.includes('(!) MẤT PHỤ KIỆN'));
-      assert.ok(checkin.k80ReceiptText?.includes('Cáp tín hiệu HDMI 10m'));
-      assert.ok(
-        checkin.k80ReceiptText?.includes('Vỡ kính ngắm EVF và xước thân máy')
-      );
-      assert.ok(
-        checkin.k80ReceiptText?.includes('TỔNG TIỀN BỒI THƯỜNG:')
-      );
+        )).toBeTruthy();
+      expect(checkin.k80ReceiptText?.includes('(!) MẤT PHỤ KIỆN')).toBeTruthy();
+      expect(checkin.k80ReceiptText?.includes('Cáp tín hiệu HDMI 10m')).toBeTruthy();
+      expect(checkin.k80ReceiptText?.includes('Vỡ kính ngắm EVF và xước thân máy')).toBeTruthy();
+      expect(checkin.k80ReceiptText?.includes('TỔNG TIỀN BỒI THƯỜNG:')).toBeTruthy();
     });
 
     it('5.3 should format VND currency properly', () => {
       const formatted = formatVND(15_000_000);
-      assert.ok(formatted.includes('15.000.000') || formatted.includes('15,000,000'));
+      expect(formatted.includes('15.000.000') || formatted.includes('15,000,000')).toBeTruthy();
     });
   });
 });

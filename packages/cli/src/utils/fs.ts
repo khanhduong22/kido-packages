@@ -29,9 +29,10 @@ export function findMonorepoRoot(startDir: string = process.cwd()): string | nul
     if (fs.existsSync(candidateRegistry)) {
       return current;
     }
-    const candidateWorkspace = path.join(current, 'pnpm-workspace.yaml');
+    const hasBunLock = fs.existsSync(path.join(current, 'bun.lock'));
+    const hasLegacyWorkspace = fs.existsSync(path.join(current, 'pnpm-workspace.yaml'));
     if (
-      fs.existsSync(candidateWorkspace) &&
+      (hasBunLock || hasLegacyWorkspace) &&
       fs.existsSync(path.join(current, 'packages'))
     ) {
       return current;

@@ -1,5 +1,4 @@
-import assert from 'node:assert';
-import test from 'node:test';
+import { test, expect } from 'bun:test';
 import {
   createNotificationScheduler,
   createValkeyZSetAdapter,
@@ -71,9 +70,9 @@ test('HybridNotificationScheduler: O(1) bucket insertion, deduplication, and can
     },
   });
 
-  assert.ok(scheduler instanceof HybridNotificationScheduler);
-  assert.strictEqual(scheduler.getTelemetry().activeTimerArmed, false);
-  assert.strictEqual(scheduler.getTelemetry().totalPendingJobs, 0);
+  expect(scheduler instanceof HybridNotificationScheduler).toBeTruthy();
+  expect(scheduler.getTelemetry().activeTimerArmed).toBe(false);
+  expect(scheduler.getTelemetry().totalPendingJobs).toBe(0);
 
   // 1. Insert first job at T + 10_000ms (bucket 1010)
   const res1 = await scheduler.schedule({
@@ -84,15 +83,15 @@ test('HybridNotificationScheduler: O(1) bucket insertion, deduplication, and can
     payload: { title: 'Ca sáng bắt đầu sau 15 phút' },
   });
 
-  assert.strictEqual(res1.scheduled, true);
-  assert.strictEqual(res1.deduplicated, false);
-  assert.strictEqual(res1.bucketKey, 1010);
-  assert.strictEqual(scheduler.hasJob('shift-reminder-1'), true);
-  assert.strictEqual(scheduler.getTelemetry().totalPendingJobs, 1);
-  assert.strictEqual(scheduler.getTelemetry().totalBuckets, 1);
-  assert.strictEqual(scheduler.getTelemetry().activeTimerArmed, true);
-  assert.strictEqual(scheduler.getTelemetry().nextWakeupMs, 1_010_200);
-  assert.strictEqual(harness.getActiveTimers().length, 1);
+  expect(res1.scheduled).toBe(true);
+  expect(res1.deduplicated).toBe(false);
+  expect(res1.bucketKey).toBe(1010);
+  expect(scheduler.hasJob('shift-reminder-1')).toBe(true);
+  expect(scheduler.getTelemetry().totalPendingJobs).toBe(1);
+  expect(scheduler.getTelemetry().totalBuckets).toBe(1);
+  expect(scheduler.getTelemetry().activeTimerArmed).toBe(true);
+  expect(scheduler.getTelemetry().nextWakeupMs).toBe(1_010_200);
+  expect(harness.getActiveTimers().length).toBe(1);
 
   // 2. Deduplicate/reschedule the SAME job ID to a later bucket T + 25_000ms (bucket 1025)
   const res2 = await scheduler.schedule({
@@ -103,32 +102,29 @@ test('HybridNotificationScheduler: O(1) bucket insertion, deduplication, and can
     payload: { title: 'Ca sáng dời lịch sau 30 phút' },
   });
 
-  assert.strictEqual(res2.deduplicated, true);
-  assert.strictEqual(res2.bucketKey, 1025);
-  assert.strictEqual(scheduler.getTelemetry().totalPendingJobs, 1);
-  assert.strictEqual(scheduler.getTelemetry().totalBuckets, 1);
-  assert.strictEqual(scheduler.getTelemetry().nextWakeupMs, 1_025_500);
-  assert.strictEqual(
-    scheduler.getJob('shift-reminder-1')?.payload.title,
-    'Ca sáng dời lịch sau 30 phút'
-  );
+  expect(res2.deduplicated).toBe(true);
+  expect(res2.bucketKey).toBe(1025);
+  expect(scheduler.getTelemetry().totalPendingJobs).toBe(1);
+  expect(scheduler.getTelemetry().totalBuckets).toBe(1);
+  expect(scheduler.getTelemetry().nextWakeupMs).toBe(1_025_500);
+  expect(scheduler.getJob('shift-reminder-1')?.payload.title).toBe('Ca sáng dời lịch sau 30 phút');
   // Still only 1 active setTimeout handle
-  assert.strictEqual(harness.getActiveTimers().length, 1);
+  expect(harness.getActiveTimers().length).toBe(1);
 
   // 3. Cancel the job in O(1)
   const cancelled = await scheduler.cancel('shift-reminder-1');
-  assert.strictEqual(cancelled, true);
-  assert.strictEqual(scheduler.hasJob('shift-reminder-1'), false);
-  assert.strictEqual(scheduler.getTelemetry().totalPendingJobs, 0);
-  assert.strictEqual(scheduler.getTelemetry().totalBuckets, 0);
-  assert.strictEqual(scheduler.getTelemetry().activeTimerArmed, false);
-  assert.strictEqual(scheduler.getTelemetry().nextWakeupAt, null);
-  assert.strictEqual(scheduler.getTelemetry().cancelledCount, 1);
-  assert.strictEqual(harness.getActiveTimers().length, 0);
+  expect(cancelled).toBe(true);
+  expect(scheduler.hasJob('shift-reminder-1')).toBe(false);
+  expect(scheduler.getTelemetry().totalPendingJobs).toBe(0);
+  expect(scheduler.getTelemetry().totalBuckets).toBe(0);
+  expect(scheduler.getTelemetry().activeTimerArmed).toBe(false);
+  expect(scheduler.getTelemetry().nextWakeupAt).toBe(null);
+  expect(scheduler.getTelemetry().cancelledCount).toBe(1);
+  expect(harness.getActiveTimers().length).toBe(0);
 
   // Cancelling non-existent job returns false
-  assert.strictEqual(await scheduler.cancel('non-existent'), false);
-  assert.strictEqual(fired.length, 0);
+  expect(await scheduler.cancel('non-existent')).toBe(false);
+  expect(fired.length).toBe(0);
 });
 
 test('HybridNotificationScheduler: Single setTimeout re-arms ONLY when an earlier job arrives', async () => {
@@ -152,10 +148,10 @@ test('HybridNotificationScheduler: Single setTimeout re-arms ONLY when an earlie
     payload: { msg: '30s' },
   });
 
-  assert.strictEqual(scheduler.getTelemetry().timerReArmCount, 1);
-  assert.strictEqual(scheduler.getTelemetry().nextWakeupMs, 5_030_000);
-  assert.strictEqual(scheduler.getTelemetry().lastScheduledDelayMs, 30_000);
-  assert.strictEqual(harness.getActiveTimers().length, 1);
+  expect(scheduler.getTelemetry().timerReArmCount).toBe(1);
+  expect(scheduler.getTelemetry().nextWakeupMs).toBe(5_030_000);
+  expect(scheduler.getTelemetry().lastScheduledDelayMs).toBe(30_000);
+  expect(harness.getActiveTimers().length).toBe(1);
 
   // Schedule job B at +60s (LATER than 30s) -> MUST NOT re-arm or create a second timer!
   await scheduler.schedule({
@@ -164,9 +160,9 @@ test('HybridNotificationScheduler: Single setTimeout re-arms ONLY when an earlie
     payload: { msg: '60s' },
   });
 
-  assert.strictEqual(scheduler.getTelemetry().timerReArmCount, 1);
-  assert.strictEqual(scheduler.getTelemetry().nextWakeupMs, 5_030_000);
-  assert.strictEqual(harness.getActiveTimers().length, 1);
+  expect(scheduler.getTelemetry().timerReArmCount).toBe(1);
+  expect(scheduler.getTelemetry().nextWakeupMs).toBe(5_030_000);
+  expect(harness.getActiveTimers().length).toBe(1);
 
   // Schedule job C at +10s (EARLIER than 30s) -> MUST clear old timer and re-arm for +10s!
   await scheduler.schedule({
@@ -175,22 +171,19 @@ test('HybridNotificationScheduler: Single setTimeout re-arms ONLY when an earlie
     payload: { msg: '10s' },
   });
 
-  assert.strictEqual(scheduler.getTelemetry().timerReArmCount, 2);
-  assert.strictEqual(scheduler.getTelemetry().nextWakeupMs, 5_010_000);
-  assert.strictEqual(scheduler.getTelemetry().lastScheduledDelayMs, 10_000);
-  assert.strictEqual(harness.getActiveTimers().length, 1);
+  expect(scheduler.getTelemetry().timerReArmCount).toBe(2);
+  expect(scheduler.getTelemetry().nextWakeupMs).toBe(5_010_000);
+  expect(scheduler.getTelemetry().lastScheduledDelayMs).toBe(10_000);
+  expect(harness.getActiveTimers().length).toBe(1);
 
   // Advance clock to +10s and flush due jobs -> fires job-10s and automatically chains timer to job-30s
   harness.setNow(5_010_000);
   const batch1 = await scheduler.flushDueJobs();
-  assert.deepStrictEqual(
-    batch1.map((j) => j.id),
-    ['job-10s']
-  );
-  assert.deepStrictEqual(firedIds, ['job-10s']);
-  assert.strictEqual(scheduler.getTelemetry().nextWakeupMs, 5_030_000);
-  assert.strictEqual(scheduler.getTelemetry().lastScheduledDelayMs, 20_000);
-  assert.strictEqual(harness.getActiveTimers().length, 1);
+  expect(batch1.map((j) => j.id)).toStrictEqual(['job-10s']);
+  expect(firedIds).toStrictEqual(['job-10s']);
+  expect(scheduler.getTelemetry().nextWakeupMs).toBe(5_030_000);
+  expect(scheduler.getTelemetry().lastScheduledDelayMs).toBe(20_000);
+  expect(harness.getActiveTimers().length).toBe(1);
 });
 
 test('HybridNotificationScheduler: Batch firing of multiple jobs in the same time bucket', async () => {
@@ -223,25 +216,25 @@ test('HybridNotificationScheduler: Batch firing of multiple jobs in the same tim
 
   // Verify 4 jobs are grouped into bucket 10005, and 1 job in bucket 10008 (total 2 buckets)
   const telemetryBefore = scheduler.getTelemetry();
-  assert.strictEqual(telemetryBefore.totalPendingJobs, 5);
-  assert.strictEqual(telemetryBefore.totalBuckets, 2);
-  assert.strictEqual(telemetryBefore.nextWakeupMs, 10_005_100);
-  assert.strictEqual(harness.getActiveTimers().length, 1);
+  expect(telemetryBefore.totalPendingJobs).toBe(5);
+  expect(telemetryBefore.totalBuckets).toBe(2);
+  expect(telemetryBefore.nextWakeupMs).toBe(10_005_100);
+  expect(harness.getActiveTimers().length).toBe(1);
 
   // Advance clock to end of bucket 10005 (10_005_999) and flush
   harness.setNow(10_005_999);
   const firedBatch = await scheduler.flushDueJobs();
 
-  assert.strictEqual(firedBatch.length, 4);
-  assert.deepStrictEqual(individualFired, ['staff-a', 'staff-b', 'staff-c', 'staff-d']);
-  assert.deepStrictEqual(batchHistory, [['staff-a', 'staff-b', 'staff-c', 'staff-d']]);
+  expect(firedBatch.length).toBe(4);
+  expect(individualFired).toStrictEqual(['staff-a', 'staff-b', 'staff-c', 'staff-d']);
+  expect(batchHistory).toStrictEqual([['staff-a', 'staff-b', 'staff-c', 'staff-d']]);
 
   // Only 'staff-later' remains, and the single timer is re-armed for 10_008_000
   const telemetryAfter = scheduler.getTelemetry();
-  assert.strictEqual(telemetryAfter.totalPendingJobs, 1);
-  assert.strictEqual(telemetryAfter.totalBuckets, 1);
-  assert.strictEqual(telemetryAfter.firedCount, 4);
-  assert.strictEqual(telemetryAfter.nextWakeupMs, 10_008_000);
+  expect(telemetryAfter.totalPendingJobs).toBe(1);
+  expect(telemetryAfter.totalBuckets).toBe(1);
+  expect(telemetryAfter.firedCount).toBe(4);
+  expect(telemetryAfter.nextWakeupMs).toBe(10_008_000);
 });
 
 test('HybridNotificationScheduler: Valkey/Redis ZSET atomic zrem claim prevents duplicate execution across 2 concurrent workers', async () => {
@@ -281,12 +274,12 @@ test('HybridNotificationScheduler: Valkey/Redis ZSET atomic zrem claim prevents 
     { id: 'checkin-remind-3', fireAtMs: 20_005_500, payload: { shiftId: 'S3' } },
   ]);
 
-  assert.strictEqual(sharedValkeyZSet.size(), 3);
+  expect(sharedValkeyZSet.size()).toBe(3);
 
   // Worker B hydrates from shared Valkey ZSET (simulating multi-replica startup)
   const hydratedCount = await workerB.hydrateFromZSet();
-  assert.strictEqual(hydratedCount, 3);
-  assert.strictEqual(workerB.getTelemetry().totalPendingJobs, 3);
+  expect(hydratedCount).toBe(3);
+  expect(workerB.getTelemetry().totalPendingJobs).toBe(3);
 
   // Advance clock to 20_006_000 and trigger BOTH Worker A and Worker B concurrently!
   harness.setNow(20_006_000);
@@ -294,19 +287,19 @@ test('HybridNotificationScheduler: Valkey/Redis ZSET atomic zrem claim prevents 
 
   // Total notifications fired across BOTH workers combined MUST equal 3 (zero duplicates!)
   const combinedFired = [...workerAFired, ...workerBFired].sort();
-  assert.deepStrictEqual(combinedFired, [
+  expect(combinedFired).toStrictEqual([
     'checkin-remind-1',
     'checkin-remind-2',
     'checkin-remind-3',
   ]);
-  assert.strictEqual(workerAFired.length + workerBFired.length, 3);
+  expect(workerAFired.length + workerBFired.length).toBe(3);
 
   // Verify telemetry reflects claimed vs skippedByClaim counts across the 2 workers
   const telA = workerA.getTelemetry();
   const telB = workerB.getTelemetry();
-  assert.strictEqual(telA.claimedCount + telB.claimedCount, 3);
-  assert.strictEqual(telA.skippedByClaimCount + telB.skippedByClaimCount, 3);
-  assert.strictEqual(sharedValkeyZSet.size(), 0);
+  expect(telA.claimedCount + telB.claimedCount).toBe(3);
+  expect(telA.skippedByClaimCount + telB.skippedByClaimCount).toBe(3);
+  expect(sharedValkeyZSet.size()).toBe(0);
 });
 
 test('HybridNotificationScheduler: 32-bit MAX_TIMEOUT_MS overflow protection (> 24.8 days)', async () => {
@@ -335,31 +328,31 @@ test('HybridNotificationScheduler: 32-bit MAX_TIMEOUT_MS overflow protection (> 
   });
 
   const telemetry1 = scheduler.getTelemetry();
-  assert.strictEqual(telemetry1.activeTimerArmed, true);
-  assert.strictEqual(telemetry1.nextWakeupMs, targetFireAtMs);
+  expect(telemetry1.activeTimerArmed).toBe(true);
+  expect(telemetry1.nextWakeupMs).toBe(targetFireAtMs);
   // Delay MUST be clamped to MAX_TIMEOUT_MS (2_147_483_647) to prevent 32-bit signed int overflow
-  assert.strictEqual(telemetry1.lastScheduledDelayMs, MAX_TIMEOUT_MS);
+  expect(telemetry1.lastScheduledDelayMs).toBe(MAX_TIMEOUT_MS);
 
   const activeTimers1 = harness.getActiveTimers();
-  assert.strictEqual(activeTimers1.length, 1);
-  assert.strictEqual(activeTimers1[0].delayMs, MAX_TIMEOUT_MS);
+  expect(activeTimers1.length).toBe(1);
+  expect(activeTimers1[0].delayMs).toBe(MAX_TIMEOUT_MS);
 
   // Simulate the first MAX_TIMEOUT_MS wakeup (~24.85 days later): job is NOT due yet!
   harness.setNow(initialNow + MAX_TIMEOUT_MS);
   const dueAtOverflowCheckpoint = await scheduler.flushDueJobs();
-  assert.strictEqual(dueAtOverflowCheckpoint.length, 0);
-  assert.strictEqual(fired.length, 0);
+  expect(dueAtOverflowCheckpoint.length).toBe(0);
+  expect(fired.length).toBe(0);
 
   // Scheduler automatically re-arms the single timer for the remaining ~5.15 days (444,516,353 ms)
   const remainingDelayMs = thirtyDaysMs - MAX_TIMEOUT_MS;
   const telemetry2 = scheduler.getTelemetry();
-  assert.strictEqual(telemetry2.activeTimerArmed, true);
-  assert.strictEqual(telemetry2.lastScheduledDelayMs, remainingDelayMs);
+  expect(telemetry2.activeTimerArmed).toBe(true);
+  expect(telemetry2.lastScheduledDelayMs).toBe(remainingDelayMs);
 
   // Advance the remaining 5.15 days -> job fires!
   harness.setNow(targetFireAtMs);
   const dueAtTarget = await scheduler.flushDueJobs();
-  assert.strictEqual(dueAtTarget.length, 1);
-  assert.deepStrictEqual(fired, ['monthly-payroll-reminder']);
-  assert.strictEqual(scheduler.getTelemetry().activeTimerArmed, false);
+  expect(dueAtTarget.length).toBe(1);
+  expect(fired).toStrictEqual(['monthly-payroll-reminder']);
+  expect(scheduler.getTelemetry().activeTimerArmed).toBe(false);
 });

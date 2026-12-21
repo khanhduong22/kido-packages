@@ -6,3 +6,6 @@ export * from './rate-limiter';
 export * from './flashsale-engine';
 export * from './adaptive-crawler';
 export * from './semantic-cache';
+export * from './cdn-edge-cache';
+export * from './distributed-lock';
+export * from './hierarchical-epoch';

@@ -1,5 +1,4 @@
-import { describe, it, beforeEach } from 'node:test';
-import assert from 'node:assert/strict';
+import { describe, it, beforeEach, expect } from 'bun:test';
 import {
   WalletLedger,
   WithdrawalStateMachine,
@@ -28,21 +27,21 @@ describe('@kido/wallet-ledger Test Suite', () => {
     it('1.1 should initialize dual-wallet with USE (non-withdrawable) and EARN (withdrawable)', () => {
       const wallet = ledger.createWallet('wal_01', 'usr_01', 'VND');
 
-      assert.strictEqual(wallet.walletId, 'wal_01');
-      assert.strictEqual(wallet.userId, 'usr_01');
-      assert.strictEqual(wallet.currency, 'VND');
+      expect(wallet.walletId).toBe('wal_01');
+      expect(wallet.userId).toBe('usr_01');
+      expect(wallet.currency).toBe('VND');
 
       // Use account assertions
-      assert.strictEqual(wallet.useAccount.available, 0);
-      assert.strictEqual(wallet.useAccount.held, 0);
-      assert.strictEqual(wallet.useAccount.total, 0);
-      assert.strictEqual(wallet.useAccount.isWithdrawable, false);
+      expect(wallet.useAccount.available).toBe(0);
+      expect(wallet.useAccount.held).toBe(0);
+      expect(wallet.useAccount.total).toBe(0);
+      expect(wallet.useAccount.isWithdrawable).toBe(false);
 
       // Earn account assertions
-      assert.strictEqual(wallet.earnAccount.available, 0);
-      assert.strictEqual(wallet.earnAccount.held, 0);
-      assert.strictEqual(wallet.earnAccount.total, 0);
-      assert.strictEqual(wallet.earnAccount.isWithdrawable, true);
+      expect(wallet.earnAccount.available).toBe(0);
+      expect(wallet.earnAccount.held).toBe(0);
+      expect(wallet.earnAccount.total).toBe(0);
+      expect(wallet.earnAccount.isWithdrawable).toBe(true);
     });
 
     it('1.2 should credit and debit USE account with exact balance tracking', () => {
@@ -57,10 +56,10 @@ describe('@kido/wallet-ledger Test Suite', () => {
         idempotencyKey: 'idem_credit_1',
       });
 
-      assert.strictEqual(creditEntry.direction, 'CREDIT');
-      assert.strictEqual(creditEntry.amount, 500_000);
-      assert.strictEqual(w1.useAccount.available, 500_000);
-      assert.strictEqual(w1.useAccount.total, 500_000);
+      expect(creditEntry.direction).toBe('CREDIT');
+      expect(creditEntry.amount).toBe(500_000);
+      expect(w1.useAccount.available).toBe(500_000);
+      expect(w1.useAccount.total).toBe(500_000);
 
       // Debit 120,000 VND
       const { entry: debitEntry, wallet: w2 } = ledger.debitUseAccount({
@@ -71,10 +70,10 @@ describe('@kido/wallet-ledger Test Suite', () => {
         idempotencyKey: 'idem_debit_1',
       });
 
-      assert.strictEqual(debitEntry.direction, 'DEBIT');
-      assert.strictEqual(debitEntry.amount, 120_000);
-      assert.strictEqual(w2.useAccount.available, 380_000);
-      assert.strictEqual(w2.useAccount.total, 380_000);
+      expect(debitEntry.direction).toBe('DEBIT');
+      expect(debitEntry.amount).toBe(120_000);
+      expect(w2.useAccount.available).toBe(380_000);
+      expect(w2.useAccount.total).toBe(380_000);
     });
 
     it('1.3 should prevent double charging via idempotency key', () => {
@@ -99,27 +98,24 @@ describe('@kido/wallet-ledger Test Suite', () => {
       });
 
       // Balance must NOT double to 200,000; it must stay 100,000
-      assert.strictEqual(repeat.wallet.useAccount.available, 100_000);
+      expect(repeat.wallet.useAccount.available).toBe(100_000);
 
       const entries = ledger.getLedgerEntries('wal_03');
-      assert.strictEqual(entries.length, 1);
+      expect(entries.length).toBe(1);
     });
 
     it('1.4 should reject debit when available balance is insufficient', () => {
       ledger.createWallet('wal_04', 'usr_04', 'VND');
 
-      assert.throws(
-        () => {
-          ledger.debitUseAccount({
-            walletId: 'wal_04',
-            amount: 50_000,
-            referenceType: 'PURCHASE',
-            referenceId: 'P1',
-            idempotencyKey: 'idem_fail_1',
-          });
-        },
-        /Insufficient available balance/
-      );
+      expect(() => {
+        ledger.debitUseAccount({
+          walletId: 'wal_04',
+          amount: 50_000,
+          referenceType: 'PURCHASE',
+          referenceId: 'P1',
+          idempotencyKey: 'idem_fail_1',
+        });
+      }).toThrow(/Insufficient available balance/);
     });
 
     it('1.5 should transfer funds from EARN to USE with bonus incentive', () => {
@@ -143,12 +139,12 @@ describe('@kido/wallet-ledger Test Suite', () => {
       });
 
       // Earn account available reduced by 100,000
-      assert.strictEqual(result.wallet.earnAccount.available, 100_000);
-      assert.strictEqual(result.earnEntry.amount, 100_000);
+      expect(result.wallet.earnAccount.available).toBe(100_000);
+      expect(result.earnEntry.amount).toBe(100_000);
 
       // Use account received 100,000 + 10,000 bonus = 110,000
-      assert.strictEqual(result.wallet.useAccount.available, 110_000);
-      assert.strictEqual(result.useEntry.amount, 110_000);
+      expect(result.wallet.useAccount.available).toBe(110_000);
+      expect(result.useEntry.amount).toBe(110_000);
     });
   });
 
@@ -182,17 +178,17 @@ describe('@kido/wallet-ledger Test Suite', () => {
         idempotencyKey: 'idem_wd_1',
       });
 
-      assert.strictEqual(request.status, 'PENDING');
-      assert.strictEqual(request.amount, 300_000);
-      assert.strictEqual(request.netAmount, 290_000);
+      expect(request.status).toBe('PENDING');
+      expect(request.amount).toBe(300_000);
+      expect(request.netAmount).toBe(290_000);
 
       const wallet = ledger.getWallet('wal_wd_01')!;
       // Available must be 700,000
-      assert.strictEqual(wallet.earnAccount.available, 700_000);
+      expect(wallet.earnAccount.available).toBe(700_000);
       // Held must be 300,000
-      assert.strictEqual(wallet.earnAccount.held, 300_000);
+      expect(wallet.earnAccount.held).toBe(300_000);
       // Total must still be 1,000,000
-      assert.strictEqual(wallet.earnAccount.total, 1_000_000);
+      expect(wallet.earnAccount.total).toBe(1_000_000);
     });
 
     it('2.2 should execute complete withdrawal lifecycle: REQUEST -> APPROVE -> COMPLETE', () => {
@@ -208,20 +204,20 @@ describe('@kido/wallet-ledger Test Suite', () => {
 
       // Approve
       const approved = sm.approveWithdrawal(request.withdrawalId, 'admin_kido');
-      assert.strictEqual(approved.status, 'APPROVED');
+      expect(approved.status).toBe('APPROVED');
 
       // Complete
       const completed = sm.completeWithdrawal(request.withdrawalId, 'TX_BANK_REF_9988');
-      assert.strictEqual(completed.status, 'COMPLETED');
-      assert.strictEqual(completed.txHashOrRef, 'TX_BANK_REF_9988');
+      expect(completed.status).toBe('COMPLETED');
+      expect(completed.txHashOrRef).toBe('TX_BANK_REF_9988');
 
       const wallet = ledger.getWallet('wal_wd_01')!;
       // Available: 600,000
-      assert.strictEqual(wallet.earnAccount.available, 600_000);
+      expect(wallet.earnAccount.available).toBe(600_000);
       // Held: 0
-      assert.strictEqual(wallet.earnAccount.held, 0);
+      expect(wallet.earnAccount.held).toBe(0);
       // Total: 600,000 (400,000 completely debited)
-      assert.strictEqual(wallet.earnAccount.total, 600_000);
+      expect(wallet.earnAccount.total).toBe(600_000);
     });
 
     it('2.3 should release held funds back to available balance upon REJECT or CANCEL', () => {
@@ -235,18 +231,18 @@ describe('@kido/wallet-ledger Test Suite', () => {
       });
 
       const walletBefore = ledger.getWallet('wal_wd_01')!;
-      assert.strictEqual(walletBefore.earnAccount.available, 750_000);
-      assert.strictEqual(walletBefore.earnAccount.held, 250_000);
+      expect(walletBefore.earnAccount.available).toBe(750_000);
+      expect(walletBefore.earnAccount.held).toBe(250_000);
 
       // Admin rejects
       const rejected = sm.rejectWithdrawal(request.withdrawalId, 'Invalid crypto wallet address format');
-      assert.strictEqual(rejected.status, 'REJECTED');
+      expect(rejected.status).toBe('REJECTED');
 
       const walletAfter = ledger.getWallet('wal_wd_01')!;
       // Held balance refunded to available
-      assert.strictEqual(walletAfter.earnAccount.available, 1_000_000);
-      assert.strictEqual(walletAfter.earnAccount.held, 0);
-      assert.strictEqual(walletAfter.earnAccount.total, 1_000_000);
+      expect(walletAfter.earnAccount.available).toBe(1_000_000);
+      expect(walletAfter.earnAccount.held).toBe(0);
+      expect(walletAfter.earnAccount.total).toBe(1_000_000);
     });
 
     it('2.4 should prevent illegal state transitions (e.g. rejecting completed withdrawal)', () => {
@@ -261,12 +257,9 @@ describe('@kido/wallet-ledger Test Suite', () => {
 
       sm.completeWithdrawal(request.withdrawalId, 'TX_DONE');
 
-      assert.throws(
-        () => {
-          sm.rejectWithdrawal(request.withdrawalId, 'Trying to reject after completed');
-        },
-        /Cannot reject already COMPLETED/
-      );
+      expect(() => {
+        sm.rejectWithdrawal(request.withdrawalId, 'Trying to reject after completed');
+      }).toThrow(/Cannot reject already COMPLETED/);
     });
   });
 
@@ -285,13 +278,13 @@ describe('@kido/wallet-ledger Test Suite', () => {
         safetyBufferPercent: 0.5,
       });
 
-      assert.strictEqual(fx.effectiveRate, 24_892);
-      assert.strictEqual(fx.appliedSpreadPercent, 2.0);
-      assert.strictEqual(fx.isFloorTriggered, false);
+      expect(fx.effectiveRate).toBe(24_892);
+      expect(fx.appliedSpreadPercent).toBe(2.0);
+      expect(fx.isFloorTriggered).toBe(false);
 
       const conv = fx.convert(100); // 100 USDT
-      assert.strictEqual(conv.convertedAmount, 2_489_200);
-      assert.strictEqual(conv.spreadFeeAmount, 50_800); // Profit retained
+      expect(conv.convertedAmount).toBe(2_489_200);
+      expect(conv.spreadFeeAmount).toBe(50_800); // Profit retained
     });
 
     it('3.2 should enforce minFloorRate when calculated rate drops too low', () => {
@@ -303,8 +296,8 @@ describe('@kido/wallet-ledger Test Suite', () => {
       });
 
       // Raw = 20,000 * 0.945 = 18,900 < 19,500
-      assert.strictEqual(fx.effectiveRate, 19_500);
-      assert.strictEqual(fx.isFloorTriggered, true);
+      expect(fx.effectiveRate).toBe(19_500);
+      expect(fx.isFloorTriggered).toBe(true);
     });
 
     it('3.3 should reject negative amounts in conversion', () => {
@@ -313,9 +306,9 @@ describe('@kido/wallet-ledger Test Suite', () => {
         direction: 'DEPOSIT',
       });
 
-      assert.throws(() => {
+      expect(() => {
         fx.convert(-50);
-      }, /Cannot convert negative amount/);
+      }).toThrow(/Cannot convert negative amount/);
     });
   });
 
@@ -373,9 +366,9 @@ describe('@kido/wallet-ledger Test Suite', () => {
       });
 
       const audit = ledger.auditLedgerIntegrity('wal_audit_1');
-      assert.strictEqual(audit.isValid, true);
-      assert.strictEqual(audit.discrepancies.length, 0);
-      assert.strictEqual(audit.totalEntries > 0, true);
+      expect(audit.isValid).toBe(true);
+      expect(audit.discrepancies.length).toBe(0);
+      expect(audit.totalEntries > 0).toBe(true);
     });
 
     it('4.2 should detect tampering when wallet live balance is illegally modified', () => {
@@ -394,8 +387,8 @@ describe('@kido/wallet-ledger Test Suite', () => {
       wallet.useAccount.available = 999_999; // Forged
 
       const audit = ledger.auditLedgerIntegrity('wal_tamper_1');
-      assert.strictEqual(audit.isValid, false);
-      assert.ok(audit.discrepancies.some((d) => d.includes('Final USE available mismatch')));
+      expect(audit.isValid).toBe(false);
+      expect(audit.discrepancies.some((d) => d.includes('Final USE available mismatch'))).toBe(true);
     });
   });
 
@@ -418,11 +411,11 @@ describe('@kido/wallet-ledger Test Suite', () => {
         fee: 50_000,
       });
 
-      assert.strictEqual(state.holdings.length, 1);
-      assert.strictEqual(state.holdings[0]?.symbol, 'HPG');
-      assert.strictEqual(state.holdings[0]?.quantity, 1000);
-      assert.strictEqual(state.holdings[0]?.avgCostPrice, 50_050);
-      assert.strictEqual(state.cashBalance, 49_950_000);
+      expect(state.holdings.length).toBe(1);
+      expect(state.holdings[0]?.symbol).toBe('HPG');
+      expect(state.holdings[0]?.quantity).toBe(1000);
+      expect(state.holdings[0]?.avgCostPrice).toBe(50_050);
+      expect(state.cashBalance).toBe(49_950_000);
 
       // Buy another 1,000 HPG at 60,000 + 50,000 fee -> total cost = 110,100,000 / 2000 = 55,050
       state = executeWacbTransaction(state, {
@@ -433,8 +426,8 @@ describe('@kido/wallet-ledger Test Suite', () => {
         fee: 50_000,
       });
 
-      assert.strictEqual(state.holdings[0]?.quantity, 2000);
-      assert.strictEqual(state.holdings[0]?.avgCostPrice, 55_050);
+      expect(state.holdings[0]?.quantity).toBe(2000);
+      expect(state.holdings[0]?.avgCostPrice).toBe(55_050);
 
       // Sell 500 HPG at 65,000 -> avgCostPrice remains 55,050, quantity becomes 1500
       state = executeWacbTransaction(state, {
@@ -445,8 +438,8 @@ describe('@kido/wallet-ledger Test Suite', () => {
         fee: 25_000,
       });
 
-      assert.strictEqual(state.holdings[0]?.quantity, 1500);
-      assert.strictEqual(state.holdings[0]?.avgCostPrice, 55_050);
+      expect(state.holdings[0]?.quantity).toBe(1500);
+      expect(state.holdings[0]?.avgCostPrice).toBe(55_050);
     });
 
     it('5.2 should valuate portfolio holdings and filter asset classes cleanly', () => {
@@ -467,12 +460,12 @@ describe('@kido/wallet-ledger Test Suite', () => {
         { filterAssetType: 'STOCK' },
       );
 
-      assert.strictEqual(summary.holdings.length, 2);
-      assert.strictEqual(summary.marketValue, 118_000_000); // 62M + 56M
-      assert.strictEqual(summary.totalCost, 100_000_000); // 50M + 50M
-      assert.strictEqual(summary.totalValue, 128_000_000); // 118M + 10M cash
-      assert.strictEqual(summary.totalPnL, 18_000_000);
-      assert.strictEqual(summary.totalPnLPct, 18);
+      expect(summary.holdings.length).toBe(2);
+      expect(summary.marketValue).toBe(118_000_000); // 62M + 56M
+      expect(summary.totalCost).toBe(100_000_000); // 50M + 50M
+      expect(summary.totalValue).toBe(128_000_000); // 118M + 10M cash
+      expect(summary.totalPnL).toBe(18_000_000);
+      expect(summary.totalPnLPct).toBe(18);
     });
 
     it('5.3 should compute Sharpe Ratio, Beta, Max Drawdown, Alpha, and downsample chart labels', () => {
@@ -485,18 +478,18 @@ describe('@kido/wallet-ledger Test Suite', () => {
       ];
 
       const metrics = calculatePortfolioRiskMetrics(points);
-      assert.strictEqual(metrics.totalReturnPct, 8);
-      assert.strictEqual(metrics.benchmarkReturnPct, 3.5);
-      assert.strictEqual(metrics.alphaPct, 4.5);
-      assert.strictEqual(metrics.maxDrawdownPct, 3); // 103M -> 99.91M is 3% drawdown
-      assert.ok(metrics.sharpeRatio > 0);
-      assert.ok(metrics.beta > 0);
+      expect(metrics.totalReturnPct).toBe(8);
+      expect(metrics.benchmarkReturnPct).toBe(3.5);
+      expect(metrics.alphaPct).toBe(4.5);
+      expect(metrics.maxDrawdownPct).toBe(3); // 103M -> 99.91M is 3% drawdown
+      expect(metrics.sharpeRatio > 0).toBe(true);
+      expect(metrics.beta > 0).toBe(true);
 
       const rawLabels = ['D1', 'D2', 'D3', 'D4', 'D5', 'D6', 'D7', 'D8', 'D9', 'D10'];
       const ticks = downsampleChartLabels(rawLabels, 4);
-      assert.strictEqual(ticks.length, 4);
-      assert.strictEqual(ticks[0], 'D1');
-      assert.strictEqual(ticks[3], 'D10');
+      expect(ticks.length).toBe(4);
+      expect(ticks[0]).toBe('D1');
+      expect(ticks[3]).toBe('D10');
     });
   });
 });

@@ -1,6 +1,5 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import zlib from 'node:zlib';
 import {
   COOKIE_ENV_MAP,
   COOKIE_HEADER_NAME,
@@ -28,29 +27,8 @@ export interface ZipEntry {
   data: Buffer | Uint8Array | string;
 }
 
-// Precomputed CRC32 table fallback
-const CRC_TABLE = new Uint32Array(256);
-for (let i = 0; i < 256; i++) {
-  let c = i;
-  for (let j = 0; j < 8; j++) {
-    c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1;
-  }
-  CRC_TABLE[i] = c >>> 0;
-}
-
-/**
- * Compute CRC32 checksum for a buffer.
- */
 export function computeCrc32(buf: Buffer): number {
-  const nodeZlib = zlib as unknown as { crc32?: (b: Buffer) => number };
-  if (typeof nodeZlib.crc32 === 'function') {
-    return nodeZlib.crc32(buf) >>> 0;
-  }
-  let crc = 0 ^ -1;
-  for (let i = 0; i < buf.length; i++) {
-    crc = (crc >>> 8) ^ CRC_TABLE[(crc ^ buf[i]) & 0xff];
-  }
-  return (crc ^ -1) >>> 0;
+  return Bun.hash.crc32(buf) >>> 0;
 }
 
 /**
@@ -189,7 +167,7 @@ export function createZipBuffer(entries: ZipEntry[]): Buffer {
     const nameBuf = Buffer.from(normalizedName, 'utf8');
 
     const uncompressedSize = rawData.length;
-    const compressed = zlib.deflateRawSync(rawData);
+    const compressed = Buffer.from(Bun.deflateSync(new Uint8Array(rawData)));
     const compressedSize = compressed.length;
     const crc = computeCrc32(rawData);
 

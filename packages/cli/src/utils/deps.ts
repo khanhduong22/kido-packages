@@ -101,9 +101,11 @@ export function analyzeImports(fileContents: string[]): DependencyAnalysis {
       return;
     }
 
-    // Node built-in with node: scheme
-    if (specifier.startsWith('node:')) {
-      hasNodeDeps = true;
+    // Node or Bun built-in with node:/bun: scheme
+    if (specifier.startsWith('node:') || specifier.startsWith('bun:')) {
+      if (specifier.startsWith('node:')) {
+        hasNodeDeps = true;
+      }
       return;
     }
 

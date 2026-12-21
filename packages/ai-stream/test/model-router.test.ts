@@ -1,8 +1,7 @@
 /**
  * @kido/ai-stream - Level 15 Intelligent Model Routing & FrugalGPT Cascade Test Suite
  */
-import { describe, it } from 'node:test';
-import assert from 'node:assert/strict';
+import { describe, it, expect } from 'bun:test';
 
 import {
   PromptComplexityClassifier,
@@ -24,17 +23,17 @@ describe('Level 15 Intelligent Model Routing & FrugalGPT Cascade Suite', () => {
   describe('1. Router-local Trigram Vector & Cosine Similarity', () => {
     it('computes L2-normalized vectors with high similarity for paraphrases and low for unrelated text', () => {
       const vEmpty = computeRouterTrigramVector('');
-      assert.equal(vEmpty.length, 128);
-      assert.equal(computeRouterCosineSimilarity(vEmpty, vEmpty), 0);
+      expect(vEmpty.length).toBe(128);
+      expect(computeRouterCosineSimilarity(vEmpty, vEmpty)).toBe(0);
 
       const v1 = computeRouterTrigramVector('quên mật khẩu thì làm sao');
       const v2 = computeRouterTrigramVector('quen mat khau lam sao de doi');
       const v3 = computeRouterTrigramVector('PostgreSQL pgvector HNSW deadlock explain analyze');
 
       const norm1 = Math.sqrt(v1.reduce((acc, x) => acc + x * x, 0));
-      assert.ok(Math.abs(norm1 - 1) < 1e-6);
-      assert.ok(computeRouterCosineSimilarity(v1, v2) > computeRouterCosineSimilarity(v1, v3));
-      assert.equal(computeRouterCosineSimilarity([1, 0], [1, 0, 0]), 0);
+      expect(Math.abs(norm1 - 1) < 1e-6).toBeTruthy();
+      expect(computeRouterCosineSimilarity(v1, v2) > computeRouterCosineSimilarity(v1, v3)).toBeTruthy();
+      expect(computeRouterCosineSimilarity([1, 0], [1, 0, 0])).toBe(0);
     });
   });
 
@@ -44,9 +43,9 @@ describe('Level 15 Intelligent Model Routing & FrugalGPT Cascade Suite', () => {
     it('routes empty input, greetings, banter, thanks, and capability checks to zero_cost', () => {
       for (const prompt of ['', '   ', 'hi', 'xin chào shop', 'cảm ơn bạn nhiều nhé!', 'thanks!', '👍', 'what can you do?']) {
         const res = classifier.classify(prompt);
-        assert.equal(res.tier, 'zero_cost', `Expected zero_cost for "${prompt}", got ${res.tier}`);
-        assert.equal(res.routePort, 'easy');
-        assert.equal(res.score, 0);
+        expect(res.tier, `Expected zero_cost for "${prompt}", got ${res.tier}`).toBe('zero_cost');
+        expect(res.routePort).toBe('easy');
+        expect(res.score).toBe(0);
       }
     });
 
@@ -62,9 +61,9 @@ describe('Level 15 Intelligent Model Routing & FrugalGPT Cascade Suite', () => {
       ];
       for (const prompt of easyPrompts) {
         const res = classifier.classify(prompt);
-        assert.equal(res.routePort, 'easy', `Expected easy routePort for "${prompt}", got ${res.routePort} (${res.score})`);
-        assert.notEqual(res.tier, 'zero_cost', `Must not short-circuit real FAQ "${prompt}" to zero_cost`);
-        assert.notEqual(res.tier, 'hard', `Must not over-classify FAQ "${prompt}" as hard`);
+        expect(res.routePort, `Expected easy routePort for "${prompt}", got ${res.routePort} (${res.score})`).toBe('easy');
+        expect(res.tier, `Must not short-circuit real FAQ "${prompt}" to zero_cost`).not.toBe('zero_cost');
+        expect(res.tier, `Must not over-classify FAQ "${prompt}" as hard`).not.toBe('hard');
       }
     });
 
@@ -79,9 +78,9 @@ describe('Level 15 Intelligent Model Routing & FrugalGPT Cascade Suite', () => {
       ];
       for (const prompt of hardPrompts) {
         const res = classifier.classify(prompt);
-        assert.equal(res.tier, 'hard', `Expected hard tier for "${prompt}", got ${res.tier} (${res.score})`);
-        assert.equal(res.routePort, 'hard');
-        assert.ok(res.score >= classifier.getThreshold());
+        expect(res.tier, `Expected hard tier for "${prompt}", got ${res.tier} (${res.score})`).toBe('hard');
+        expect(res.routePort).toBe('hard');
+        expect(res.score >= classifier.getThreshold()).toBeTruthy();
       }
     });
 
@@ -98,15 +97,15 @@ describe('Level 15 Intelligent Model Routing & FrugalGPT Cascade Suite', () => {
       ];
       const customClassifier = new PromptComplexityClassifier({ centroids: customCentroids });
       const customRes = customClassifier.classify('multi region active active disaster recovery compliance audit');
-      assert.equal(customRes.routePort, 'hard');
-      assert.equal(customRes.signals.matchedCentroidId, 'custom_enterprise_rfp');
+      expect(customRes.routePort).toBe('hard');
+      expect(customRes.signals.matchedCentroidId).toBe('custom_enterprise_rfp');
 
       const start = performance.now();
       for (let i = 0; i < 500; i++) {
         customClassifier.classify(i % 5 === 0 ? 'Debug webhook HMAC signature JSON 502 error' : 'quên mật khẩu thì làm sao');
       }
       const elapsedPerCallMs = (performance.now() - start) / 500;
-      assert.ok(elapsedPerCallMs < 1.0, `Expected <1ms per classify(), got ${elapsedPerCallMs}ms`);
+      expect(elapsedPerCallMs < 1.0, `Expected <1ms per classify(), got ${elapsedPerCallMs}ms`).toBeTruthy();
     });
   });
 
@@ -128,58 +127,58 @@ describe('Level 15 Intelligent Model Routing & FrugalGPT Cascade Suite', () => {
       ];
 
       const byShare = calibrateRouteThreshold(samples, 0.2);
-      assert.equal(byShare.sampleCount, 10);
-      assert.equal(byShare.hardCount, 2);
-      assert.equal(byShare.easyCount, 8);
-      assert.equal(byShare.achievedHardShare, 0.2);
-      assert.ok(byShare.optimalTau >= 0.15 && byShare.optimalTau <= 0.92);
-      assert.ok(byShare.estimatedCostPerTaskCents < 0.76);
-      assert.equal(byShare.estimatedAccuracyPct, 100);
+      expect(byShare.sampleCount).toBe(10);
+      expect(byShare.hardCount).toBe(2);
+      expect(byShare.easyCount).toBe(8);
+      expect(byShare.achievedHardShare).toBe(0.2);
+      expect(byShare.optimalTau >= 0.15 && byShare.optimalTau <= 0.92).toBeTruthy();
+      expect(byShare.estimatedCostPerTaskCents < 0.76).toBeTruthy();
+      expect(byShare.estimatedAccuracyPct).toBe(100);
 
       const byBudget = calibrateRouteThreshold(samples, {
         maxCostPerTaskCents: 0.76,
         smallCostCents: 0.0273,
         largeCostCents: 3.19,
       });
-      assert.ok(byBudget.estimatedCostPerTaskCents <= 0.76);
-      assert.ok(byBudget.optimalTau > 0.2);
+      expect(byBudget.estimatedCostPerTaskCents <= 0.76).toBeTruthy();
+      expect(byBudget.optimalTau > 0.2).toBeTruthy();
     });
   });
 
   describe('4. evaluateAnswerConfidence (FrugalGPT <1ms Scorer)', () => {
     it('rejects empty answers, EN/VI refusal hedging, unclosed fences, and missing entity/price/citation grounding', () => {
-      assert.equal(evaluateAnswerConfidence('test', '').score, 0);
-      assert.equal(evaluateAnswerConfidence('test', '   ').passed, false);
+      expect(evaluateAnswerConfidence('test', '').score).toBe(0);
+      expect(evaluateAnswerConfidence('test', '   ').passed).toBe(false);
 
       const enHedge = evaluateAnswerConfidence('Debug webhook', "I'm not sure how your HMAC signature works; please contact support for more.");
-      assert.equal(enHedge.checks.noRefusalOrHedging, false);
-      assert.equal(enHedge.passed, false);
-      assert.ok(enHedge.score < 0.6);
+      expect(enHedge.checks.noRefusalOrHedging).toBe(false);
+      expect(enHedge.passed).toBe(false);
+      expect(enHedge.score < 0.6).toBeTruthy();
 
       const viHedge = evaluateAnswerConfidence('Kiểm tra tồn kho', 'Mình không chắc chắn thông tin này, chưa có thông tin chính xác ạ.');
-      assert.equal(viHedge.checks.noRefusalOrHedging, false);
-      assert.equal(viHedge.passed, false);
+      expect(viHedge.checks.noRefusalOrHedging).toBe(false);
+      expect(viHedge.passed).toBe(false);
 
       const unclosed = evaluateAnswerConfidence('Write code', '```ts\nconst x = 1;');
-      assert.equal(unclosed.checks.structurallyComplete, false);
-      assert.equal(unclosed.passed, false);
+      expect(unclosed.checks.structurallyComplete).toBe(false);
+      expect(unclosed.passed).toBe(false);
 
       const badJson = evaluateAnswerConfidence('Return JSON', '{ "status": "ok"');
-      assert.equal(badJson.checks.structurallyComplete, false);
+      expect(badJson.checks.structurallyComplete).toBe(false);
 
       const strictJson = evaluateAnswerConfidence('Return JSON', 'not json at all', { expectedFormat: 'json' });
-      assert.equal(strictJson.checks.structurallyComplete, false);
-      assert.equal(strictJson.passed, false);
+      expect(strictJson.checks.structurallyComplete).toBe(false);
+      expect(strictJson.passed).toBe(false);
 
       const missingEntityPriceCitation = evaluateAnswerConfidence('Baohong 300gsm giá bao nhiêu?', 'Sản phẩm đang có sẵn tại cửa hàng.', {
         requiredEntities: ['Baohong', '300gsm'],
         requirePriceGrounding: true,
         requireCitations: true,
       });
-      assert.equal(missingEntityPriceCitation.checks.entityGrounded, false);
-      assert.equal(missingEntityPriceCitation.checks.priceGrounded, false);
-      assert.equal(missingEntityPriceCitation.checks.citationGrounded, false);
-      assert.equal(missingEntityPriceCitation.passed, false);
+      expect(missingEntityPriceCitation.checks.entityGrounded).toBe(false);
+      expect(missingEntityPriceCitation.checks.priceGrounded).toBe(false);
+      expect(missingEntityPriceCitation.checks.citationGrounded).toBe(false);
+      expect(missingEntityPriceCitation.passed).toBe(false);
 
       const grounded = evaluateAnswerConfidence(
         'Baohong 300gsm giá bao nhiêu?',
@@ -190,9 +189,9 @@ describe('Level 15 Intelligent Model Routing & FrugalGPT Cascade Suite', () => {
           requireCitations: true,
         }
       );
-      assert.equal(grounded.score, 1);
-      assert.equal(grounded.passed, true);
-      assert.deepEqual(grounded.reasons, []);
+      expect(grounded.score).toBe(1);
+      expect(grounded.passed).toBe(true);
+      expect(grounded.reasons).toEqual([]);
     });
   });
 
@@ -215,33 +214,33 @@ describe('Level 15 Intelligent Model Routing & FrugalGPT Cascade Suite', () => {
       });
 
       const rZero = await router.route({ prompt: 'xin chào' });
-      assert.equal(rZero.selectedModelTier, 'zero_cost');
-      assert.equal(rZero.costCents, 0);
-      assert.equal(rZero.headers['X-Model-Tier'], 'zero_cost');
+      expect(rZero.selectedModelTier).toBe('zero_cost');
+      expect(rZero.costCents).toBe(0);
+      expect(rZero.headers['X-Model-Tier']).toBe('zero_cost');
 
       const rEasy = await router.route({ prompt: 'quên mật khẩu thì làm sao' });
-      assert.equal(rEasy.selectedModelTier, 'small');
-      assert.equal(rEasy.costCents, 0.0273);
-      assert.equal(rEasy.escalated, false);
-      assert.equal(rEasy.headers['X-Route-Port'], 'easy');
+      expect(rEasy.selectedModelTier).toBe('small');
+      expect(rEasy.costCents).toBe(0.0273);
+      expect(rEasy.escalated).toBe(false);
+      expect(rEasy.headers['X-Route-Port']).toBe('easy');
 
       const rHard = await router.route({
         prompt: 'Debug webhook HMAC-SHA256 signature returning 401 on JSON payload {"event":"order.paid"}',
       });
-      assert.equal(rHard.selectedModelTier, 'large');
-      assert.equal(rHard.costCents, 3.19);
-      assert.equal(rHard.headers['X-Route-Port'], 'hard');
+      expect(rHard.selectedModelTier).toBe('large');
+      expect(rHard.costCents).toBe(3.19);
+      expect(rHard.headers['X-Route-Port']).toBe('hard');
 
-      assert.equal(smallCalls, 1);
-      assert.equal(largeCalls, 1);
+      expect(smallCalls).toBe(1);
+      expect(largeCalls).toBe(1);
 
       const stats = router.getStats();
-      assert.equal(stats.totalRequests, 3);
-      assert.equal(stats.zeroCostCount, 1);
-      assert.equal(stats.smallCount, 1);
-      assert.equal(stats.largeCount, 1);
-      assert.ok(stats.totalSavedCents > 6);
-      assert.ok(stats.savingsPct > 60);
+      expect(stats.totalRequests).toBe(3);
+      expect(stats.zeroCostCount).toBe(1);
+      expect(stats.smallCount).toBe(1);
+      expect(stats.largeCount).toBe(1);
+      expect(stats.totalSavedCents > 6).toBeTruthy();
+      expect(stats.savingsPct > 60).toBeTruthy();
     });
 
     it('escalates from small -> large in FrugalModelCascade when confidence < minConfidence', async () => {
@@ -262,13 +261,13 @@ describe('Level 15 Intelligent Model Routing & FrugalGPT Cascade Suite', () => {
       });
 
       const res = await cascade.cascade({ prompt: 'giấy vẽ 300gsm giá bao nhiêu?' });
-      assert.equal(smallCalls, 1);
-      assert.equal(largeCalls, 1);
-      assert.equal(res.selectedModelTier, 'large');
-      assert.equal(res.escalated, true);
-      assert.equal(res.headers['X-Frugal-Escalated'], '1');
-      assert.equal(res.costCents, Number((0.0273 + 3.19).toFixed(6)));
-      assert.equal(cascade.getStats().escalatedCount, 1);
+      expect(smallCalls).toBe(1);
+      expect(largeCalls).toBe(1);
+      expect(res.selectedModelTier).toBe('large');
+      expect(res.escalated).toBe(true);
+      expect(res.headers['X-Frugal-Escalated']).toBe('1');
+      expect(res.costCents).toBe(Number((0.0273 + 3.19).toFixed(6)));
+      expect(cascade.getStats().escalatedCount).toBe(1);
     });
 
     it('keeps 80% easy traffic off large-tier RPM and gracefully degrades when large hits RPM ceiling or 429', async () => {
@@ -296,32 +295,32 @@ describe('Level 15 Intelligent Model Routing & FrugalGPT Cascade Suite', () => {
       // 8 easy queries should NEVER consume large RPM quota
       for (let i = 0; i < 8; i++) {
         const res = await router.route({ prompt: 'quên mật khẩu thì làm sao' });
-        assert.equal(res.selectedModelTier, 'small');
+        expect(res.selectedModelTier).toBe('small');
       }
-      assert.equal(router.getStats().largeTierRemainingRpm, 2);
-      assert.equal(largeCalls, 0);
+      expect(router.getStats().largeTierRemainingRpm).toBe(2);
+      expect(largeCalls).toBe(0);
 
       // First 2 hard queries succeed on large
       const h1 = await router.route({ prompt: 'TypeError: Cannot read properties of undefined at handler (app.ts:10:2)' });
       const h2 = await router.route({ prompt: 'Debug webhook HMAC signature verification 401 JSON payload {"id":1}' });
-      assert.equal(h1.selectedModelTier, 'large');
-      assert.equal(h2.selectedModelTier, 'large');
-      assert.equal(h1.degradedFromLarge, false);
+      expect(h1.selectedModelTier).toBe('large');
+      expect(h2.selectedModelTier).toBe('large');
+      expect(h1.degradedFromLarge).toBe(false);
 
       // 3rd hard query within same 60s window hits large RPM ceiling -> degrades gracefully to small (no 429 throw!)
       const h3 = await router.route({ prompt: 'Compare PostgreSQL pgvector HNSW vs IVFFlat tradeoffs under burst traffic' });
-      assert.equal(h3.selectedModelTier, 'small');
-      assert.equal(h3.degradedFromLarge, true);
-      assert.equal(h3.degradationReason, 'large_rpm_ceiling');
-      assert.equal(h3.headers['X-Large-Degraded'], '1');
-      assert.equal(largeCalls, 2);
-      assert.equal(smallCalls, 9);
+      expect(h3.selectedModelTier).toBe('small');
+      expect(h3.degradedFromLarge).toBe(true);
+      expect(h3.degradationReason).toBe('large_rpm_ceiling');
+      expect(h3.headers['X-Large-Degraded']).toBe('1');
+      expect(largeCalls).toBe(2);
+      expect(smallCalls).toBe(9);
 
       // Advancing clock past 60s window replenishes large RPM capacity
       nowMs += 61_000;
       const h4 = await router.route({ prompt: 'Debug webhook HMAC signature verification 401 JSON payload {"id":2}' });
-      assert.equal(h4.selectedModelTier, 'large');
-      assert.equal(h4.degradedFromLarge, false);
+      expect(h4.selectedModelTier).toBe('large');
+      expect(h4.degradedFromLarge).toBe(false);
 
       // Upstream 429 from large provider also degrades gracefully
       const upstream429Cascade = new FrugalModelCascade({
@@ -337,9 +336,9 @@ describe('Level 15 Intelligent Model Routing & FrugalGPT Cascade Suite', () => {
       const degraded429 = await upstream429Cascade.route({
         prompt: 'Debug webhook HMAC signature verification 401 JSON payload {"id":3}',
       });
-      assert.equal(degraded429.selectedModelTier, 'small');
-      assert.equal(degraded429.degradedFromLarge, true);
-      assert.equal(degraded429.degradationReason, 'large_upstream_429');
+      expect(degraded429.selectedModelTier).toBe('small');
+      expect(degraded429.degradedFromLarge).toBe(true);
+      expect(degraded429.degradationReason).toBe('large_upstream_429');
     });
 
     it('supports classifyOnly, trySmallFirstOnHard, static_fallback, throw mode, setThreshold, and resetStats', async () => {
@@ -360,14 +359,14 @@ describe('Level 15 Intelligent Model Routing & FrugalGPT Cascade Suite', () => {
       });
 
       const preview = router.classifyOnly('quên mật khẩu thì làm sao', { nowMs });
-      assert.equal(preview.targetModelTier, 'small');
-      assert.equal(preview.largeTierHasCapacity, true);
+      expect(preview.targetModelTier).toBe('small');
+      expect(preview.largeTierHasCapacity).toBe(true);
 
       // Default zeroCostHandler (EN & VI)
       const enZero = await router.route({ prompt: 'hello' });
       const viZero = await router.route({ prompt: 'xin chào' });
-      assert.ok(enZero.answer.includes('Hello'));
-      assert.ok(viZero.answer.includes('Xin chào'));
+      expect(enZero.answer.includes('Hello')).toBeTruthy();
+      expect(viZero.answer.includes('Xin chào')).toBeTruthy();
 
       // trySmallFirstOnHard passes when small returns confident answer
       const hardSolvedBySmall = await router.route({
@@ -375,16 +374,16 @@ describe('Level 15 Intelligent Model Routing & FrugalGPT Cascade Suite', () => {
         confidenceOptions: { expectedFormat: 'code' },
       });
       // small returned plain JSON text without code syntax -> escalated to large!
-      assert.equal(hardSolvedBySmall.selectedModelTier, 'large');
-      assert.equal(hardSolvedBySmall.escalated, true);
+      expect(hardSolvedBySmall.selectedModelTier).toBe('large');
+      expect(hardSolvedBySmall.escalated).toBe(true);
 
       // Next hard call exceeds largeTierMaxRpm=1 -> static_fallback
       const hardStaticFallback = await router.route({
         prompt: 'Uncertain debug webhook HMAC signature error 502',
       });
-      assert.equal(hardStaticFallback.degradedFromLarge, true);
-      assert.equal(hardStaticFallback.degradationReason, 'large_rpm_ceiling');
-      assert.equal(hardStaticFallback.answer, 'Capacity busy fallback.');
+      expect(hardStaticFallback.degradedFromLarge).toBe(true);
+      expect(hardStaticFallback.degradationReason).toBe('large_rpm_ceiling');
+      expect(hardStaticFallback.answer).toBe('Capacity busy fallback.');
 
       // Strict throw mode
       const strictRouter = createIntelligentModelRouter({
@@ -395,17 +394,14 @@ describe('Level 15 Intelligent Model Routing & FrugalGPT Cascade Suite', () => {
           largeModelHandler: () => 'large',
         },
       });
-      await assert.rejects(
-        () => strictRouter.route({ prompt: 'TypeError: undefined at app.ts:1:1' }),
-        /Large tier RPM ceiling exceeded/
-      );
+      await expect(async () => (() => strictRouter.route({ prompt: 'TypeError: undefined at app.ts:1:1' }))()).rejects.toThrow(/Large tier RPM ceiling exceeded/);
 
       // Threshold adjustment & resetStats
       router.getClassifier().setThreshold(0.3);
-      assert.equal(router.getClassifier().getThreshold(), 0.3);
+      expect(router.getClassifier().getThreshold()).toBe(0.3);
       router.resetStats();
-      assert.equal(router.getStats().totalRequests, 0);
-      assert.equal(router.getStats().largeTierRemainingRpm, 1);
+      expect(router.getStats().totalRequests).toBe(0);
+      expect(router.getStats().largeTierRemainingRpm).toBe(1);
     });
   });
 
@@ -415,51 +411,51 @@ describe('Level 15 Intelligent Model Routing & FrugalGPT Cascade Suite', () => {
 
       // Compare all_large: 20 req/s @ 3.19c/task -> hits 429 ceiling & > 0.76c/task budget
       const allLarge = sim.comparisons.all_large;
-      assert.ok(allLarge.rateLimited429Count > 0);
-      assert.equal(allLarge.passedAnsweredSla, false);
-      assert.ok(allLarge.costPerTaskCents > 0.76);
-      assert.equal(allLarge.passedCostSla, false);
-      assert.equal(allLarge.passedSla, false);
+      expect(allLarge.rateLimited429Count > 0).toBeTruthy();
+      expect(allLarge.passedAnsweredSla).toBe(false);
+      expect(allLarge.costPerTaskCents > 0.76).toBeTruthy();
+      expect(allLarge.passedCostSla).toBe(false);
+      expect(allLarge.passedSla).toBe(false);
 
       // Compare all_small: 0.0273c/task -> fails >=93% hard & >=85% overall accuracy
       const allSmall = sim.comparisons.all_small;
-      assert.equal(allSmall.costPerTaskCents, 0.0273);
-      assert.ok(allSmall.hardAccuracyPct < 93);
-      assert.ok(allSmall.overallAccuracyPct < 85);
-      assert.equal(allSmall.passedHardAccuracySla, false);
-      assert.equal(allSmall.passedOverallAccuracySla, false);
-      assert.equal(allSmall.passedSla, false);
+      expect(allSmall.costPerTaskCents).toBe(0.0273);
+      expect(allSmall.hardAccuracyPct < 93).toBeTruthy();
+      expect(allSmall.overallAccuracyPct < 85).toBeTruthy();
+      expect(allSmall.passedHardAccuracySla).toBe(false);
+      expect(allSmall.passedOverallAccuracySla).toBe(false);
+      expect(allSmall.passedSla).toBe(false);
 
       // Verify model_router 3-Star record (80% easy -> openai_small + 20% hard -> openai_large, stream: true)
-      assert.equal(sim.strategy, 'model_router');
-      assert.equal(sim.totalTasks, 2400);
-      assert.equal(sim.easyTasks, 1920);
-      assert.equal(sim.hardTasks, 480);
-      assert.equal(sim.rateLimited429Count, 0);
-      assert.ok(sim.answeredPct >= 99);
-      assert.ok(sim.ttftMs < 2000);
-      assert.ok(sim.hardAccuracyPct >= 93);
-      assert.ok(sim.overallAccuracyPct >= 85);
-      assert.equal(sim.costPerTaskUc, 659_856);
-      assert.equal(sim.costPerTaskCents, 0.6599);
-      assert.ok(sim.costPerTaskUc <= 760_000);
-      assert.equal(sim.passedSla, true);
-      assert.equal(sim.isThreeStarRecord, true);
+      expect(sim.strategy).toBe('model_router');
+      expect(sim.totalTasks).toBe(2400);
+      expect(sim.easyTasks).toBe(1920);
+      expect(sim.hardTasks).toBe(480);
+      expect(sim.rateLimited429Count).toBe(0);
+      expect(sim.answeredPct >= 99).toBeTruthy();
+      expect(sim.ttftMs < 2000).toBeTruthy();
+      expect(sim.hardAccuracyPct >= 93).toBeTruthy();
+      expect(sim.overallAccuracyPct >= 85).toBeTruthy();
+      expect(sim.costPerTaskUc).toBe(659_856);
+      expect(sim.costPerTaskCents).toBe(0.6599);
+      expect(sim.costPerTaskUc <= 760_000).toBeTruthy();
+      expect(sim.passedSla).toBe(true);
+      expect(sim.isThreeStarRecord).toBe(true);
 
       // Non-streaming fails < 2,000ms TTFT SLA
       const nonStreaming = simulateLevel15CheapModelFirst({ strategy: 'model_router', stream: false });
-      assert.ok(nonStreaming.ttftMs > 2000);
-      assert.equal(nonStreaming.passedTtftSla, false);
-      assert.equal(nonStreaming.passedSla, false);
+      expect(nonStreaming.ttftMs > 2000).toBeTruthy();
+      expect(nonStreaming.passedTtftSla).toBe(false);
+      expect(nonStreaming.passedSla).toBe(false);
     });
 
     it('re-exports model-router APIs cleanly from package root index.ts without collisions', () => {
-      assert.equal(typeof rootPackage.PromptComplexityClassifier, 'function');
-      assert.equal(typeof rootPackage.calibrateRouteThreshold, 'function');
-      assert.equal(typeof rootPackage.evaluateAnswerConfidence, 'function');
-      assert.equal(typeof rootPackage.IntelligentModelRouter, 'function');
-      assert.equal(typeof rootPackage.FrugalModelCascade, 'function');
-      assert.equal(typeof rootPackage.simulateLevel15CheapModelFirst, 'function');
+      expect(typeof rootPackage.PromptComplexityClassifier).toBe('function');
+      expect(typeof rootPackage.calibrateRouteThreshold).toBe('function');
+      expect(typeof rootPackage.evaluateAnswerConfidence).toBe('function');
+      expect(typeof rootPackage.IntelligentModelRouter).toBe('function');
+      expect(typeof rootPackage.FrugalModelCascade).toBe('function');
+      expect(typeof rootPackage.simulateLevel15CheapModelFirst).toBe('function');
     });
   });
 });

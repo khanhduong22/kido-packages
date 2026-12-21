@@ -9,8 +9,6 @@
  * 5. Verify byte length & SHA-256 match before executing DROP TABLE (data-loss protection invariant)
  */
 
-import { createHash } from 'node:crypto';
-import { gunzipSync, gzipSync } from 'node:zlib';
 import { assertValidPgIdentifier } from './declarative-partition';
 import type {
   ArchivePartitionOptions,
@@ -63,10 +61,15 @@ export function compressRowsToNdjsonGzip(
   const uncompressedBuffer = Buffer.from(ndjsonText, 'utf8');
   const uncompressedBytes = uncompressedBuffer.byteLength;
 
-  const compressedBuffer = gzipSync(uncompressedBuffer);
+  const compressedBytesArray = Bun.gzipSync(uncompressedBuffer);
+  const compressedBuffer = Buffer.from(
+    compressedBytesArray.buffer,
+    compressedBytesArray.byteOffset,
+    compressedBytesArray.byteLength,
+  );
   const compressedBytes = compressedBuffer.byteLength;
 
-  const sha256Checksum = createHash('sha256')
+  const sha256Checksum = new Bun.CryptoHasher('sha256')
     .update(compressedBuffer)
     .digest('hex');
 
@@ -114,7 +117,9 @@ export function decompressNdjsonGzipToRows<T = Record<string, unknown>>(
   }
 
   if (expectedSha256) {
-    const actualSha256 = createHash('sha256').update(buffer).digest('hex');
+    const actualSha256 = new Bun.CryptoHasher('sha256')
+      .update(buffer)
+      .digest('hex');
     if (actualSha256.toLowerCase() !== expectedSha256.toLowerCase()) {
       throw new Error(
         `SHA-256 checksum mismatch: expected ${expectedSha256}, got ${actualSha256}`,
@@ -122,8 +127,8 @@ export function decompressNdjsonGzipToRows<T = Record<string, unknown>>(
     }
   }
 
-  const uncompressed = gunzipSync(buffer);
-  const text = uncompressed.toString('utf8').trim();
+  const uncompressed = Bun.gunzipSync(new Uint8Array(buffer));
+  const text = new TextDecoder('utf-8').decode(uncompressed).trim();
 
   if (text.length === 0) {
     return [];

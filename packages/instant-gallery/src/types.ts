@@ -44,9 +44,9 @@ export type WatermarkPosition = z.infer<typeof WatermarkPositionSchema>;
  */
 export const WatermarkConfigSchema = z.object({
   text: z.string().default('T-RED Media • fotobooth.vn'),
-  logoUrl: z.string().url().optional(),
-  brandedFrameUrl: z.string().url().optional(),
-  sponsorLogoUrl: z.string().url().optional(),
+  logoUrl: z.url().optional(),
+  brandedFrameUrl: z.url().optional(),
+  sponsorLogoUrl: z.url().optional(),
   coupleNames: z.string().optional(),
   eventHashtag: z.string().optional(),
   opacity: z.number().min(0).max(1).default(0.4),
@@ -61,8 +61,8 @@ export type WatermarkConfig = z.infer<typeof WatermarkConfigSchema>;
 export const SponsorBannerSchema = z.object({
   id: z.string().min(1),
   name: z.string().min(1),
-  logoUrl: z.string().url(),
-  targetUrl: z.string().url().optional(),
+  logoUrl: z.url(),
+  targetUrl: z.url().optional(),
   callToAction: z.string().optional(),
   displayPlacement: z.enum(['HEADER', 'FOOTER', 'MODAL_GATE', 'INTERSTITIAL']).default('HEADER'),
 });
@@ -92,9 +92,9 @@ export const MediaItemSchema = z.object({
   type: MediaTypeSchema,
   title: z.string().optional(),
   aspectRatio: AspectRatioSchema.default('9:16'),
-  previewUrl: z.string().url(),
-  originalUrl: z.string().url(),
-  thumbnailUrl: z.string().url(),
+  previewUrl: z.url(),
+  originalUrl: z.url(),
+  thumbnailUrl: z.url(),
   durationSeconds: z.number().nonnegative().optional(),
   fileSizeBytes: z.number().int().nonnegative(),
   resolution: ResolutionSchema,
@@ -122,7 +122,7 @@ export const EventGallerySchema = z.object({
   allowGuestUpload: z.boolean().default(false),
   requireLeadCapture: z.boolean().default(true),
   sponsorBanners: z.array(SponsorBannerSchema).default([]),
-  defaultWatermark: WatermarkConfigSchema.default({}),
+  defaultWatermark: WatermarkConfigSchema.prefault({}),
   totalGuests: z.number().int().nonnegative().optional(),
   totalMediaCount: z.number().int().nonnegative().optional(),
 });
@@ -134,7 +134,7 @@ export type EventGallery = z.infer<typeof EventGallerySchema>;
 export const GuestAccessPassSchema = z.object({
   tokenId: z.string().min(1),
   shortCode: z.string().min(1),
-  fullShortUrl: z.string().url(),
+  fullShortUrl: z.url(),
   eventId: z.string().min(1),
   guestId: z.string().optional(),
   tableNumber: z.string().optional(),
@@ -184,7 +184,7 @@ export const LeadCaptureSubmissionSchema = z.object({
   email: z
     .string()
     .trim()
-    .email('Địa chỉ email không hợp lệ'),
+    .pipe(z.email('Địa chỉ email không hợp lệ')),
   company: z.string().trim().max(120).optional(),
   jobTitle: z.string().trim().max(80).optional(),
   consentMarketing: z
@@ -214,7 +214,7 @@ export type CapturedLeadRecord = z.infer<typeof CapturedLeadRecordSchema>;
  * Presigned Download Result
  */
 export const PresignedDownloadResultSchema = z.object({
-  url: z.string().url(),
+  url: z.url(),
   tier: AccessTierSchema,
   expiresInSeconds: z.number().int().positive(),
   fileName: z.string().min(1),
@@ -233,11 +233,11 @@ export type PlatformShareDetail = z.infer<typeof PlatformShareDetailSchema>;
 export const SocialSharePayloadSchema = z.object({
   title: z.string().min(1),
   description: z.string(),
-  openGraphUrl: z.string().url(),
-  ogImageUrl: z.string().url(),
-  ogVideoUrl: z.string().url().optional(),
+  openGraphUrl: z.url(),
+  ogImageUrl: z.url(),
+  ogVideoUrl: z.url().optional(),
   hashtags: z.array(z.string()),
-  storyAssetUrl: z.string().url(),
+  storyAssetUrl: z.url(),
   platformTargets: z.record(SharePlatformSchema, PlatformShareDetailSchema),
 });
 export type SocialSharePayload = Omit<z.infer<typeof SocialSharePayloadSchema>, 'platformTargets'> & {

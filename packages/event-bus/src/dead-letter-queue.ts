@@ -1,4 +1,3 @@
-import { randomUUID } from 'node:crypto';
 import type { EventBus } from './event-bus';
 import type {
   DLQFilter,
@@ -91,7 +90,7 @@ export class DeadLetterQueue {
         : undefined;
 
     const record: DLQRecord = {
-      id: randomUUID(),
+      id: crypto.randomUUID(),
       eventId: input.event.id,
       topic: input.topic,
       payload: input.event.payload,

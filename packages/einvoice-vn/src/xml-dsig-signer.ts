@@ -1,5 +1,4 @@
 import * as crypto from 'node:crypto';
-import { execFileSync } from 'node:child_process';
 import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
@@ -130,7 +129,7 @@ export function canonicalizeXml(xml: string): string {
  * Tính giá trị SHA-256 Digest của chuỗi XML và mã hóa Base64
  */
 export function computeXmlDigest(xmlContent: string): string {
-  return crypto.createHash('sha256').update(xmlContent, 'utf8').digest('base64');
+  return new Bun.CryptoHasher('sha256').update(xmlContent, 'utf8').digest('base64');
 }
 
 export interface SignXmlOptions {
@@ -372,9 +371,9 @@ export function generateSelfSignedCert(options?: {
 
   try {
     const subj = `/CN=${commonName}/O=${org}/C=VN`;
-    execFileSync(
-      'openssl',
+    const proc = Bun.spawnSync(
       [
+        'openssl',
         'req',
         '-x509',
         '-newkey',
@@ -390,9 +389,14 @@ export function generateSelfSignedCert(options?: {
         subj,
       ],
       {
-        stdio: 'ignore',
+        stdin: 'ignore',
+        stdout: 'ignore',
+        stderr: 'ignore',
       }
     );
+    if (proc.exitCode !== 0) {
+      throw new Error(`openssl failed with exit code ${proc.exitCode}`);
+    }
 
     const privateKeyPem = fs.readFileSync(keyPath, 'utf8');
     const certificatePem = fs.readFileSync(certPath, 'utf8');

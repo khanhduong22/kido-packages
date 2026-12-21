@@ -162,7 +162,7 @@ export interface BankConfig {
 
 export const orderCustomerSchema = z.object({
   name: z.string().min(1, 'Customer name is required'),
-  email: z.string().email('Valid email is required'),
+  email: z.email('Valid email is required'),
   phone: z.string().optional(),
   address: z.string().optional(),
   city: z.string().optional(),
@@ -175,7 +175,7 @@ export const orderSlotSchema = z.object({
   selectedVariantId: z.string().min(1),
   variantName: z.string().optional(),
   price: z.number().optional(),
-  options: z.record(z.any()).optional(),
+  options: z.record(z.string(), z.any()).optional(),
 });
 
 export const createOrderSchema = z.object({
@@ -195,7 +195,7 @@ export const createOrderSchema = z.object({
   notes: z.string().optional(),
   slots: z.array(orderSlotSchema).optional().default([]),
   customer: orderCustomerSchema,
-  metadata: z.record(z.any()).optional(),
+  metadata: z.record(z.string(), z.any()).optional(),
 });
 
 export const updateOrderStatusSchema = z.object({

@@ -1,5 +1,3 @@
-import { createHash } from "crypto";
-
 /**
  * Normalizes query string for exact caching:
  * Unicode NFC, lowercase, strips punctuation, collapses whitespace.
@@ -31,7 +29,7 @@ export function removeDiacritics(str: string): string {
  * Computes a deterministic SHA-256 slice for exact cache key generation.
  */
 export function buildExactQueryHash(normalizedQuery: string, length = 32): string {
-  return createHash("sha256")
+  return new Bun.CryptoHasher("sha256")
     .update(normalizedQuery)
     .digest("hex")
     .slice(0, length);

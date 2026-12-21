@@ -4,3 +4,4 @@ export * from './telegram';
 export * from './webpush';
 export * from './ops-alert-bridge';
 export * from './scheduler';
+export * from './cron-guard';

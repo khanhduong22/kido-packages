@@ -172,7 +172,7 @@ const sanitizedStaff = sanitizeStaffMember({
 ## Installation
 
 ```bash
-pnpm add @kido/tenant-guard
+bun add @kido/tenant-guard
 ```
 
 ---
@@ -308,6 +308,6 @@ const refundOrder = protectFunction(
 
 Run test suite:
 ```bash
-pnpm test
+bun test
 ```
 Result: 27 test cases passing (100% pass rate).

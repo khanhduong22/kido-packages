@@ -1,5 +1,4 @@
-import { describe, it, beforeEach } from 'node:test';
-import assert from 'node:assert/strict';
+import { describe, it, beforeEach, expect } from 'bun:test';
 import {
   ReferralFraudGuard,
   ReferralNetRevenueResolver,
@@ -43,11 +42,11 @@ describe('@kido/referral-guard Test Suite', () => {
 
       const result = guard.evaluateRegistration(reg, baseReferrerHistory);
 
-      assert.strictEqual(result.isAllowed, false);
-      assert.strictEqual(result.action, 'BLOCK');
-      assert.ok(result.reasons.includes('EXACT_IP_MATCH_WITH_REFERRER'));
-      assert.strictEqual(result.details.matchedIp, '14.161.22.45');
-      assert.ok(result.riskScore >= 70);
+      expect(result.isAllowed).toBe(false);
+      expect(result.action).toBe('BLOCK');
+      expect(result.reasons.includes('EXACT_IP_MATCH_WITH_REFERRER')).toBe(true);
+      expect(result.details.matchedIp).toBe('14.161.22.45');
+      expect(result.riskScore >= 70).toBe(true);
     });
 
     it('1.2 should detect suspicious subnet match (/24) within same local network', () => {
@@ -61,9 +60,9 @@ describe('@kido/referral-guard Test Suite', () => {
 
       const result = guard.evaluateRegistration(reg, baseReferrerHistory);
 
-      assert.ok(result.reasons.includes('SUBNET_MATCH_WITH_REFERRER'));
-      assert.strictEqual(result.details.matchedSubnet, '14.161.22.45');
-      assert.ok(result.riskScore >= 35);
+      expect(result.reasons.includes('SUBNET_MATCH_WITH_REFERRER')).toBe(true);
+      expect(result.details.matchedSubnet).toBe('14.161.22.45');
+      expect(result.riskScore >= 35).toBe(true);
     });
 
     it('1.3 should block disposable / temporary email domains', () => {
@@ -77,17 +76,17 @@ describe('@kido/referral-guard Test Suite', () => {
 
       const result = guard.evaluateRegistration(reg, baseReferrerHistory);
 
-      assert.strictEqual(result.isAllowed, false);
-      assert.strictEqual(result.action, 'BLOCK');
-      assert.ok(result.reasons.includes('DISPOSABLE_EMAIL_DOMAIN'));
+      expect(result.isAllowed).toBe(false);
+      expect(result.action).toBe('BLOCK');
+      expect(result.reasons.includes('DISPOSABLE_EMAIL_DOMAIN')).toBe(true);
     });
 
     it('1.4 should detect Gmail +alias tricks and normalize email', () => {
       const email = 'My.Name+affiliateBonus1@gmail.com';
       const { normalized, isAliased } = guard.normalizeEmail(email);
 
-      assert.strictEqual(normalized, 'myname@gmail.com');
-      assert.strictEqual(isAliased, true);
+      expect(normalized).toBe('myname@gmail.com');
+      expect(isAliased).toBe(true);
 
       const reg: ReferralRegistration = {
         referralCode: 'REF_TEST',
@@ -98,8 +97,8 @@ describe('@kido/referral-guard Test Suite', () => {
       };
 
       const result = guard.evaluateRegistration(reg, baseReferrerHistory);
-      assert.ok(result.reasons.includes('GMAIL_ALIAS_ABUSE'));
-      assert.strictEqual(result.details.normalizedEmail, 'myname@gmail.com');
+      expect(result.reasons.includes('GMAIL_ALIAS_ABUSE')).toBe(true);
+      expect(result.details.normalizedEmail).toBe('myname@gmail.com');
     });
 
     it('1.5 should flag velocity limit when registrations exceed hourly threshold', () => {
@@ -120,8 +119,8 @@ describe('@kido/referral-guard Test Suite', () => {
 
       // 4th registration should trigger velocity limit
       const result = guard.evaluateRegistration(makeReg(4), baseReferrerHistory);
-      assert.ok(result.reasons.includes('VELOCITY_LIMIT_EXCEEDED_HOURLY'));
-      assert.ok(result.riskScore >= 40);
+      expect(result.reasons.includes('VELOCITY_LIMIT_EXCEEDED_HOURLY')).toBe(true);
+      expect(result.riskScore >= 40).toBe(true);
     });
 
     it('1.6 should allow legitimate clean registration with zero risk score', () => {
@@ -135,10 +134,10 @@ describe('@kido/referral-guard Test Suite', () => {
 
       const result = guard.evaluateRegistration(reg, baseReferrerHistory);
 
-      assert.strictEqual(result.isAllowed, true);
-      assert.strictEqual(result.action, 'ALLOW');
-      assert.strictEqual(result.riskScore, 0);
-      assert.strictEqual(result.reasons.length, 0);
+      expect(result.isAllowed).toBe(true);
+      expect(result.action).toBe('ALLOW');
+      expect(result.riskScore).toBe(0);
+      expect(result.reasons.length).toBe(0);
     });
   });
 
@@ -159,11 +158,11 @@ describe('@kido/referral-guard Test Suite', () => {
         taxPercent: 8,
       });
 
-      assert.strictEqual(breakdown.grossAmount, 1_000_000);
-      assert.strictEqual(breakdown.discountAmount, 100_000);
-      assert.strictEqual(breakdown.gatewayFee, 22_500);
-      assert.strictEqual(breakdown.taxAmount, 72_000);
-      assert.strictEqual(breakdown.netRevenue, 805_500);
+      expect(breakdown.grossAmount).toBe(1_000_000);
+      expect(breakdown.discountAmount).toBe(100_000);
+      expect(breakdown.gatewayFee).toBe(22_500);
+      expect(breakdown.taxAmount).toBe(72_000);
+      expect(breakdown.netRevenue).toBe(805_500);
     });
 
     it('2.2 should resolve commission on net revenue rather than gross', () => {
@@ -183,10 +182,10 @@ describe('@kido/referral-guard Test Suite', () => {
       // Tax (8%): 144,000
       // Net: 1,611,000
       // Commission 10% on Net = 161,100 (instead of 200,000 on gross!)
-      assert.strictEqual(calculation.breakdown.netRevenue, 1_611_000);
-      assert.strictEqual(calculation.commissionAmount, 161_100);
-      assert.strictEqual(calculation.commissionRate, 10);
-      assert.strictEqual(calculation.currency, 'VND');
+      expect(calculation.breakdown.netRevenue).toBe(1_611_000);
+      expect(calculation.commissionAmount).toBe(161_100);
+      expect(calculation.commissionRate).toBe(10);
+      expect(calculation.currency).toBe('VND');
     });
 
     it('2.3 should resolve commission using tiered volume ladder', () => {
@@ -204,9 +203,9 @@ describe('@kido/referral-guard Test Suite', () => {
         tiers,
       });
 
-      assert.strictEqual(calc.tierName, 'Silver');
-      assert.strictEqual(calc.commissionRate, 15);
-      assert.strictEqual(calc.commissionAmount, 300_000);
+      expect(calc.tierName).toBe('Silver');
+      expect(calc.commissionRate).toBe(15);
+      expect(calc.commissionAmount).toBe(300_000);
     });
 
     it('2.4 should resolve multi-tier split commission for direct and parent affiliates', () => {
@@ -222,15 +221,15 @@ describe('@kido/referral-guard Test Suite', () => {
       });
 
       // Net revenue = 1,000,000 - 20,000 (fee) - 100,000 (tax) = 880,000
-      assert.strictEqual(result.breakdown.netRevenue, 880_000);
-      assert.strictEqual(result.splits.length, 2);
+      expect(result.breakdown.netRevenue).toBe(880_000);
+      expect(result.splits.length).toBe(2);
 
       // Tier 1: 12% of 880,000 = 105,600
-      assert.strictEqual(result.splits[0].commissionAmount, 105_600);
+      expect(result.splits[0].commissionAmount).toBe(105_600);
       // Tier 2: 3% of 880,000 = 26,400
-      assert.strictEqual(result.splits[1].commissionAmount, 26_400);
+      expect(result.splits[1].commissionAmount).toBe(26_400);
 
-      assert.strictEqual(result.totalCommissionPayout, 132_000);
+      expect(result.totalCommissionPayout).toBe(132_000);
     });
   });
 
@@ -257,10 +256,10 @@ describe('@kido/referral-guard Test Suite', () => {
         createdAt: now,
       });
 
-      assert.strictEqual(reward.status, 'PENDING_HOLD');
-      assert.strictEqual(reward.amount, 250_000);
-      assert.strictEqual(reward.holdDays, 14);
-      assert.strictEqual(reward.holdUntil, now + 14 * 24 * 60 * 60 * 1000);
+      expect(reward.status).toBe('PENDING_HOLD');
+      expect(reward.amount).toBe(250_000);
+      expect(reward.holdDays).toBe(14);
+      expect(reward.holdUntil).toBe(now + 14 * 24 * 60 * 60 * 1000);
     });
 
     it('3.2 should identify clearable rewards when hold period elapses', () => {
@@ -275,16 +274,16 @@ describe('@kido/referral-guard Test Suite', () => {
 
       // Before 14 days
       const clearableBefore = clawback.getClearableRewards(now + 10 * 86400000);
-      assert.strictEqual(clearableBefore.length, 0);
+      expect(clearableBefore.length).toBe(0);
 
       // After 15 days
       const clearableAfter = clawback.getClearableRewards(now + 15 * 86400000);
-      assert.strictEqual(clearableAfter.length, 1);
-      assert.strictEqual(clearableAfter[0].rewardId, reward.rewardId);
+      expect(clearableAfter.length).toBe(1);
+      expect(clearableAfter[0].rewardId).toBe(reward.rewardId);
 
       // Clear the reward
       const cleared = clawback.clearReward(reward.rewardId, now + 15 * 86400000);
-      assert.strictEqual(cleared.status, 'CLEARED');
+      expect(cleared.status).toBe('CLEARED');
     });
 
     it('3.3 should cancel pending reward when customer refunds during hold window', async () => {
@@ -300,14 +299,14 @@ describe('@kido/referral-guard Test Suite', () => {
         reason: 'Customer requested refund within 7-day money-back guarantee',
       });
 
-      assert.strictEqual(results.length, 1);
-      assert.strictEqual(results[0].success, true);
-      assert.strictEqual(results[0].action, 'CANCELLED_PENDING');
-      assert.strictEqual(results[0].amount, 300_000);
+      expect(results.length).toBe(1);
+      expect(results[0].success).toBe(true);
+      expect(results[0].action).toBe('CANCELLED_PENDING');
+      expect(results[0].amount).toBe(300_000);
 
       const updated = clawback.getRewardsByOrderId('ORD_REFUND_HOLD')[0];
-      assert.strictEqual(updated.status, 'CANCELLED_CLAWBACK');
-      assert.ok(updated.clawedBackAt !== undefined);
+      expect(updated.status).toBe('CANCELLED_CLAWBACK');
+      expect(updated.clawedBackAt).toBeDefined();
     });
 
     it('3.4 should trigger Earn wallet debit when refund occurs after commission clearance', async () => {
@@ -334,14 +333,14 @@ describe('@kido/referral-guard Test Suite', () => {
         },
       });
 
-      assert.strictEqual(results.length, 1);
-      assert.strictEqual(results[0].success, true);
-      assert.strictEqual(results[0].action, 'DEBITED_EARN_WALLET');
-      assert.strictEqual(debitedWalletUser, 'ref_usr_03');
-      assert.strictEqual(debitedAmount, 450_000);
+      expect(results.length).toBe(1);
+      expect(results[0].success).toBe(true);
+      expect(results[0].action).toBe('DEBITED_EARN_WALLET');
+      expect(debitedWalletUser as string | null).toBe('ref_usr_03');
+      expect(debitedAmount).toBe(450_000);
 
       const updated = clawback.getReward(reward.rewardId)!;
-      assert.strictEqual(updated.status, 'RECOVERED_CLAWBACK');
+      expect(updated.status).toBe('RECOVERED_CLAWBACK');
     });
 
     it('3.5 should handle repeated clawback gracefully as NOT_ELIGIBLE', async () => {
@@ -363,9 +362,9 @@ describe('@kido/referral-guard Test Suite', () => {
         reason: 'Refund again',
       });
 
-      assert.strictEqual(second.length, 1);
-      assert.strictEqual(second[0].action, 'NOT_ELIGIBLE');
-      assert.ok(second[0].notes.includes('already clawed back'));
+      expect(second.length).toBe(1);
+      expect(second[0].action).toBe('NOT_ELIGIBLE');
+      expect(second[0].notes.includes('already clawed back')).toBe(true);
     });
   });
 });

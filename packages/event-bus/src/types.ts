@@ -17,7 +17,7 @@ export const EventMetadataSchema = z.object({
 export type EventMetadata = z.infer<typeof EventMetadataSchema>;
 
 export const EventEnvelopeSchema = z.object({
-  id: z.string().uuid(),
+  id: z.uuid(),
   name: z.string().min(1),
   payload: z.unknown(),
   metadata: EventMetadataSchema,
@@ -128,7 +128,7 @@ export const ProcessedEventRecordSchema = z.object({
   eventId: z.string(),
   consumerName: z.string(),
   processedAt: z.date(),
-  metadata: z.record(z.unknown()).optional(),
+  metadata: z.record(z.string(), z.unknown()).optional(),
 });
 
 export type ProcessedEventRecord = z.infer<typeof ProcessedEventRecordSchema>;

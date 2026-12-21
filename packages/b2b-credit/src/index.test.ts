@@ -1,5 +1,4 @@
-import test, { describe, it } from 'node:test';
-import assert from 'node:assert/strict';
+import { test, describe, it, expect } from 'bun:test';
 import {
   // Types & Formatters
   formatVnd,
@@ -56,18 +55,18 @@ describe('@kido/b2b-credit Package Comprehensive Test Suite', () => {
         unpaidInvoices: [],
       });
 
-      assert.equal(result.isLocked, false);
-      assert.equal(result.status, 'APPROVED');
-      assert.equal(result.canPlaceOrder, true);
-      assert.equal(result.totalExposure, 170_000_000);
-      assert.equal(result.remainingCreditAfterOrder, 30_000_000);
-      assert.equal(result.utilizationRate, 0.85);
-      assert.equal(isOrderAllowed({
+      expect(result.isLocked).toBe(false);
+      expect(result.status).toBe('APPROVED');
+      expect(result.canPlaceOrder).toBe(true);
+      expect(result.totalExposure).toBe(170_000_000);
+      expect(result.remainingCreditAfterOrder).toBe(30_000_000);
+      expect(result.utilizationRate).toBe(0.85);
+      expect(isOrderAllowed({
         dealerId: mockDealer.id,
         creditLimit: mockDealer.creditLimit,
         currentDebt: mockDealer.currentDebt,
         newOrderAmount: 50_000_000,
-      }), true);
+      })).toBe(true);
     });
 
     it('1.2. Hard locks order when new order amount exceeds credit limit', () => {
@@ -80,25 +79,22 @@ describe('@kido/b2b-credit Package Comprehensive Test Suite', () => {
         unpaidInvoices: [],
       });
 
-      assert.equal(result.isLocked, true);
-      assert.equal(result.status, 'HARD_LOCKED');
-      assert.equal(result.lockReasonCode, 'CREDIT_EXCEEDED');
-      assert.equal(result.canPlaceOrder, false);
-      assert.equal(result.totalExposure, 210_000_000);
-      assert.equal(result.remainingCreditAfterOrder, -10_000_000);
-      assert.match(result.reasons[0], /vượt quá hạn mức tín dụng/);
+      expect(result.isLocked).toBe(true);
+      expect(result.status).toBe('HARD_LOCKED');
+      expect(result.lockReasonCode).toBe('CREDIT_EXCEEDED');
+      expect(result.canPlaceOrder).toBe(false);
+      expect(result.totalExposure).toBe(210_000_000);
+      expect(result.remainingCreditAfterOrder).toBe(-10_000_000);
+      expect(result.reasons[0]).toMatch(/vượt quá hạn mức tín dụng/);
 
-      assert.throws(
-        () => {
+      expect(() => {
           assertCreditLimit({
             dealerId: mockDealer.id,
             creditLimit: mockDealer.creditLimit,
             currentDebt: mockDealer.currentDebt,
             newOrderAmount: 90_000_000,
           });
-        },
-        CreditLockoutError
-      );
+        }).toThrow(CreditLockoutError);
     });
 
     it('1.3. Hard locks order when dealer has overdue invoice > 30 days regardless of credit limit headroom', () => {
@@ -124,12 +120,12 @@ describe('@kido/b2b-credit Package Comprehensive Test Suite', () => {
         referenceDate,
       });
 
-      assert.equal(result.isLocked, true);
-      assert.equal(result.status, 'HARD_LOCKED');
-      assert.equal(result.lockReasonCode, 'OVERDUE_30D');
-      assert.equal(result.hasOverdue30Plus, true);
-      assert.equal(result.maxOverdueDays >= 45, true);
-      assert.equal(result.canPlaceOrder, false);
+      expect(result.isLocked).toBe(true);
+      expect(result.status).toBe('HARD_LOCKED');
+      expect(result.lockReasonCode).toBe('OVERDUE_30D');
+      expect(result.hasOverdue30Plus).toBe(true);
+      expect(result.maxOverdueDays >= 45).toBe(true);
+      expect(result.canPlaceOrder).toBe(false);
     });
 
     it('1.4. Hard locks order with compound reason when both exceeded limit and overdue > 30 days', () => {
@@ -154,9 +150,9 @@ describe('@kido/b2b-credit Package Comprehensive Test Suite', () => {
         referenceDate,
       });
 
-      assert.equal(result.isLocked, true);
-      assert.equal(result.status, 'HARD_LOCKED');
-      assert.equal(result.lockReasonCode, 'OVERDUE_AND_CREDIT_EXCEEDED');
+      expect(result.isLocked).toBe(true);
+      expect(result.status).toBe('HARD_LOCKED');
+      expect(result.lockReasonCode).toBe('OVERDUE_AND_CREDIT_EXCEEDED');
     });
 
     it('1.5. Handles soft lock grace tolerance and short-term overdue warnings', () => {
@@ -170,10 +166,10 @@ describe('@kido/b2b-credit Package Comprehensive Test Suite', () => {
         unpaidInvoices: [],
       });
 
-      assert.equal(softResult.status, 'SOFT_LOCKED');
-      assert.equal(softResult.isLocked, false);
-      assert.equal(softResult.requiresSupervisorApproval, true);
-      assert.equal(softResult.lockReasonCode, 'SOFT_UTILIZATION_WARNING');
+      expect(softResult.status).toBe('SOFT_LOCKED');
+      expect(softResult.isLocked).toBe(false);
+      expect(softResult.requiresSupervisorApproval).toBe(true);
+      expect(softResult.lockReasonCode).toBe('SOFT_UTILIZATION_WARNING');
 
       // Có nợ quá hạn ngắn hạn 5 ngày -> Cảnh báo SOFT_LOCKED
       const refDate = new Date('2026-10-06T00:00:00Z');
@@ -197,9 +193,9 @@ describe('@kido/b2b-credit Package Comprehensive Test Suite', () => {
         referenceDate: refDate,
       });
 
-      assert.equal(warnResult.status, 'SOFT_LOCKED');
-      assert.equal(warnResult.isLocked, false);
-      assert.equal(warnResult.maxOverdueDays, 5);
+      expect(warnResult.status).toBe('SOFT_LOCKED');
+      expect(warnResult.isLocked).toBe(false);
+      expect(warnResult.maxOverdueDays).toBe(5);
     });
 
     it('1.6. Hard locks immediately if dealer account is suspended', () => {
@@ -211,9 +207,9 @@ describe('@kido/b2b-credit Package Comprehensive Test Suite', () => {
         isSuspended: true,
       });
 
-      assert.equal(result.isLocked, true);
-      assert.equal(result.status, 'HARD_LOCKED');
-      assert.equal(result.lockReasonCode, 'ACCOUNT_SUSPENDED');
+      expect(result.isLocked).toBe(true);
+      expect(result.status).toBe('HARD_LOCKED');
+      expect(result.lockReasonCode).toBe('ACCOUNT_SUSPENDED');
     });
   });
 
@@ -236,11 +232,11 @@ describe('@kido/b2b-credit Package Comprehensive Test Suite', () => {
         remainingAmount: 10_000_000,
       };
       const classD0 = classifyInvoiceAging(invD0, refDate);
-      assert.equal(classD0.bucket, 'D0');
-      assert.equal(classD0.overdueDays, 0);
-      assert.equal(classD0.isOverdue, false);
-      assert.equal(classD0.provisionRate, 0);
-      assert.equal(classD0.provisionAmount, 0);
+      expect(classD0.bucket).toBe('D0');
+      expect(classD0.overdueDays).toBe(0);
+      expect(classD0.isOverdue).toBe(false);
+      expect(classD0.provisionRate).toBe(0);
+      expect(classD0.provisionAmount).toBe(0);
 
       // D15: Quá hạn 10 ngày (1 <= 10 <= 15)
       const invD15: InvoiceRecord = {
@@ -254,10 +250,10 @@ describe('@kido/b2b-credit Package Comprehensive Test Suite', () => {
         remainingAmount: 20_000_000,
       };
       const classD15 = classifyInvoiceAging(invD15, refDate);
-      assert.equal(classD15.bucket, 'D15');
-      assert.equal(classD15.overdueDays, 10);
-      assert.equal(classD15.provisionRate, DEFAULT_PROVISION_RATES.D15);
-      assert.equal(classD15.provisionAmount, 20_000_000 * 0.05);
+      expect(classD15.bucket).toBe('D15');
+      expect(classD15.overdueDays).toBe(10);
+      expect(classD15.provisionRate).toBe(DEFAULT_PROVISION_RATES.D15);
+      expect(classD15.provisionAmount).toBe(20_000_000 * 0.05);
 
       // D30: Quá hạn 25 ngày (16 <= 25 <= 30)
       const invD30: InvoiceRecord = {
@@ -271,10 +267,10 @@ describe('@kido/b2b-credit Package Comprehensive Test Suite', () => {
         remainingAmount: 30_000_000,
       };
       const classD30 = classifyInvoiceAging(invD30, refDate);
-      assert.equal(classD30.bucket, 'D30');
-      assert.equal(classD30.overdueDays, 25);
-      assert.equal(classD30.provisionRate, 0.20);
-      assert.equal(classD30.provisionAmount, 6_000_000);
+      expect(classD30.bucket).toBe('D30');
+      expect(classD30.overdueDays).toBe(25);
+      expect(classD30.provisionRate).toBe(0.20);
+      expect(classD30.provisionAmount).toBe(6_000_000);
 
       // D60: Quá hạn 45 ngày (31 <= 45 <= 60)
       const invD60: InvoiceRecord = {
@@ -288,10 +284,10 @@ describe('@kido/b2b-credit Package Comprehensive Test Suite', () => {
         remainingAmount: 40_000_000,
       };
       const classD60 = classifyInvoiceAging(invD60, refDate);
-      assert.equal(classD60.bucket, 'D60');
-      assert.equal(classD60.overdueDays, 45);
-      assert.equal(classD60.provisionRate, 0.50);
-      assert.equal(classD60.provisionAmount, 20_000_000);
+      expect(classD60.bucket).toBe('D60');
+      expect(classD60.overdueDays).toBe(45);
+      expect(classD60.provisionRate).toBe(0.50);
+      expect(classD60.provisionAmount).toBe(20_000_000);
 
       // D90+: Quá hạn 100 ngày (> 60 ngày)
       const invD90: InvoiceRecord = {
@@ -305,10 +301,10 @@ describe('@kido/b2b-credit Package Comprehensive Test Suite', () => {
         remainingAmount: 50_000_000,
       };
       const classD90 = classifyInvoiceAging(invD90, refDate);
-      assert.equal(classD90.bucket, 'D90_PLUS');
-      assert.equal(classD90.overdueDays, 100);
-      assert.equal(classD90.provisionRate, 1.0);
-      assert.equal(classD90.provisionAmount, 50_000_000);
+      expect(classD90.bucket).toBe('D90_PLUS');
+      expect(classD90.overdueDays).toBe(100);
+      expect(classD90.provisionRate).toBe(1.0);
+      expect(classD90.provisionAmount).toBe(50_000_000);
     });
 
     it('2.2. Aggregates multi-invoice portfolio and assigns correct risk grading', () => {
@@ -347,15 +343,15 @@ describe('@kido/b2b-credit Package Comprehensive Test Suite', () => {
 
       const summary = calculateAgingSchedule(invoices, refDate);
 
-      assert.equal(summary.totalOutstandingDebt, 130_000_000);
-      assert.equal(summary.totalOverdueDebt, 30_000_000);
-      assert.equal(summary.buckets.D0.totalAmount, 100_000_000);
-      assert.equal(summary.buckets.D15.totalAmount, 30_000_000);
-      assert.equal(summary.buckets.D30.totalAmount, 0);
-      assert.equal(summary.buckets.D60.totalAmount, 0);
-      assert.equal(summary.buckets.D90_PLUS.totalAmount, 0);
-      assert.equal(summary.riskGrade, 'B_GOOD');
-      assert.equal(summary.totalProvisionAmount, 30_000_000 * 0.05); // 1.5 triệu
+      expect(summary.totalOutstandingDebt).toBe(130_000_000);
+      expect(summary.totalOverdueDebt).toBe(30_000_000);
+      expect(summary.buckets.D0.totalAmount).toBe(100_000_000);
+      expect(summary.buckets.D15.totalAmount).toBe(30_000_000);
+      expect(summary.buckets.D30.totalAmount).toBe(0);
+      expect(summary.buckets.D60.totalAmount).toBe(0);
+      expect(summary.buckets.D90_PLUS.totalAmount).toBe(0);
+      expect(summary.riskGrade).toBe('B_GOOD');
+      expect(summary.totalProvisionAmount).toBe(30_000_000 * 0.05); // 1.5 triệu
     });
 
     it('2.3. Correctly flags critical risk grade (D_CRITICAL) when D90+ exists', () => {
@@ -373,9 +369,9 @@ describe('@kido/b2b-credit Package Comprehensive Test Suite', () => {
       ];
 
       const summary = calculateAgingSchedule(invoices, refDate);
-      assert.equal(summary.riskGrade, 'D_CRITICAL');
-      assert.equal(summary.badDebtRatio, 1.0);
-      assert.equal(summary.totalProvisionAmount, 80_000_000);
+      expect(summary.riskGrade).toBe('D_CRITICAL');
+      expect(summary.badDebtRatio).toBe(1.0);
+      expect(summary.totalProvisionAmount).toBe(80_000_000);
     });
   });
 
@@ -384,25 +380,25 @@ describe('@kido/b2b-credit Package Comprehensive Test Suite', () => {
   // =========================================================================
   describe('3. Tiered Wholesale & Volume Pricing Matrix', () => {
     it('3.1. Validates base tier discount rates (Cấp 2: 8%, Cấp 1: 14%, Vàng: 20%, VIP: 25%)', () => {
-      assert.equal(TIER_BASE_DISCOUNTS.TIER_2, 8);
-      assert.equal(TIER_BASE_DISCOUNTS.TIER_1, 14);
-      assert.equal(TIER_BASE_DISCOUNTS.GOLD, 20);
-      assert.equal(TIER_BASE_DISCOUNTS.VIP, 25);
+      expect(TIER_BASE_DISCOUNTS.TIER_2).toBe(8);
+      expect(TIER_BASE_DISCOUNTS.TIER_1).toBe(14);
+      expect(TIER_BASE_DISCOUNTS.GOLD).toBe(20);
+      expect(TIER_BASE_DISCOUNTS.VIP).toBe(25);
     });
 
     it('3.2. Validates volume discount rules (> 50 thùng: +3%, > 100 thùng: +5%)', () => {
-      assert.equal(getVolumeDiscountTier(20).discountPercent, 0);
-      assert.equal(getVolumeDiscountTier(49).discountPercent, 0);
-      assert.equal(getVolumeDiscountTier(50).discountPercent, 3);
-      assert.equal(getVolumeDiscountTier(75).discountPercent, 3);
-      assert.equal(getVolumeDiscountTier(100).discountPercent, 5);
-      assert.equal(getVolumeDiscountTier(250).discountPercent, 5);
+      expect(getVolumeDiscountTier(20).discountPercent).toBe(0);
+      expect(getVolumeDiscountTier(49).discountPercent).toBe(0);
+      expect(getVolumeDiscountTier(50).discountPercent).toBe(3);
+      expect(getVolumeDiscountTier(75).discountPercent).toBe(3);
+      expect(getVolumeDiscountTier(100).discountPercent).toBe(5);
+      expect(getVolumeDiscountTier(250).discountPercent).toBe(5);
     });
 
     it('3.3. Correctly converts Pallets into equivalent Thùng (1 Pallet = 50 Thùng)', () => {
-      assert.equal(convertToThungEquivalent(2, 'PALLET', 50), 100);
-      assert.equal(convertToThungEquivalent(10, 'THUNG'), 10);
-      assert.equal(convertToThungEquivalent(48, 'HOP'), 2); // 48 / 24 = 2 thùng
+      expect(convertToThungEquivalent(2, 'PALLET', 50)).toBe(100);
+      expect(convertToThungEquivalent(10, 'THUNG')).toBe(10);
+      expect(convertToThungEquivalent(48, 'HOP')).toBe(2); // 48 / 24 = 2 thùng
     });
 
     it('3.4. Computes line item pricing combining Tier and Volume discounts', () => {
@@ -418,14 +414,14 @@ describe('@kido/b2b-credit Package Comprehensive Test Suite', () => {
 
       const result = calculateLineItemPricing(item, 'GOLD', 60);
 
-      assert.equal(result.tierDiscountPercent, 20);
-      assert.equal(result.volumeDiscountPercent, 3);
-      assert.equal(result.totalDiscountPercent, 23);
+      expect(result.tierDiscountPercent).toBe(20);
+      expect(result.volumeDiscountPercent).toBe(3);
+      expect(result.totalDiscountPercent).toBe(23);
       // Đơn giá sau giảm = 500,000 * (1 - 0.23) = 385,000đ
-      assert.equal(result.discountedUnitPrice, 385_000);
-      assert.equal(result.originalSubtotal, 30_000_000);
-      assert.equal(result.finalSubtotal, 23_100_000);
-      assert.equal(result.discountAmount, 6_900_000);
+      expect(result.discountedUnitPrice).toBe(385_000);
+      expect(result.originalSubtotal).toBe(30_000_000);
+      expect(result.finalSubtotal).toBe(23_100_000);
+      expect(result.discountAmount).toBe(6_900_000);
     });
 
     it('3.5. Computes full order pricing with multi-product volume aggregation', () => {
@@ -454,16 +450,16 @@ describe('@kido/b2b-credit Package Comprehensive Test Suite', () => {
 
       const orderPricing = calculateOrderPricing(items, 'TIER_1');
 
-      assert.equal(orderPricing.totalThungQuantity, 110);
-      assert.equal(orderPricing.appliedVolumeTier.discountPercent, 5);
-      assert.equal(orderPricing.originalTotalAmount, 29_000_000);
+      expect(orderPricing.totalThungQuantity).toBe(110);
+      expect(orderPricing.appliedVolumeTier.discountPercent).toBe(5);
+      expect(orderPricing.originalTotalAmount).toBe(29_000_000);
 
       // Sp1: 200k * (1 - 0.19) = 162,000đ -> x 40 = 6,480,000đ
       // Sp2: 300k * (1 - 0.19) = 243,000đ -> x 70 = 17,010,000đ
       // Final total = 23,490,000đ
-      assert.equal(orderPricing.finalTotalAmount, 23_490_000);
-      assert.equal(orderPricing.totalDiscountAmount, 5_510_000);
-      assert.equal(orderPricing.effectiveDiscountRate, 19.0);
+      expect(orderPricing.finalTotalAmount).toBe(23_490_000);
+      expect(orderPricing.totalDiscountAmount).toBe(5_510_000);
+      expect(orderPricing.effectiveDiscountRate).toBe(19.0);
     });
   });
 
@@ -510,36 +506,36 @@ describe('@kido/b2b-credit Package Comprehensive Test Suite', () => {
 
     it('4.1. Generates VietQR URL with correct parameters', () => {
       const qrUrl = buildVietQrUrl(DEFAULT_B2B_BANK, 40_000_000, 'B2B SOA TEST');
-      assert.match(qrUrl, /img\.vietqr\.io/);
-      assert.match(qrUrl, /amount=40000000/);
-      assert.match(qrUrl, /addInfo=B2B\+SOA\+TEST/);
-      assert.match(qrUrl, new RegExp(DEFAULT_B2B_BANK.accountNumber));
+      expect(qrUrl).toMatch(/img\.vietqr\.io/);
+      expect(qrUrl).toMatch(/amount=40000000/);
+      expect(qrUrl).toMatch(/addInfo=B2B\+SOA\+TEST/);
+      expect(qrUrl).toMatch(new RegExp(DEFAULT_B2B_BANK.accountNumber));
     });
 
     it('4.2. Generates K80 plain text SOA receipt with all required sections', () => {
       const k80Text = generateK80SoaText(mockDealer, aging, mockInvoices, DEFAULT_B2B_BANK);
 
-      assert.match(k80Text, /BIÊN BẢN ĐỐI SOÁT CÔNG NỢ ĐẠI LÝ/);
-      assert.match(k80Text, /TỔNG ĐẠI LÝ VÀNG MIỀN BẮC/);
-      assert.match(k80Text, /DL-GOLD-01/);
-      assert.match(k80Text, /AGING SCHEDULE/);
-      assert.match(k80Text, /THÔNG TIN THANH TOÁN CÔNG NỢ \(VIETQR\)/);
-      assert.match(k80Text, /MBBank/);
-      assert.match(k80Text, /XÁC NHẬN BÀN GIAO: KẾ TOÁN TRƯỞNG & ĐẠI LÝ/);
+      expect(k80Text).toMatch(/BIÊN BẢN ĐỐI SOÁT CÔNG NỢ ĐẠI LÝ/);
+      expect(k80Text).toMatch(/TỔNG ĐẠI LÝ VÀNG MIỀN BẮC/);
+      expect(k80Text).toMatch(/DL-GOLD-01/);
+      expect(k80Text).toMatch(/AGING SCHEDULE/);
+      expect(k80Text).toMatch(/THÔNG TIN THANH TOÁN CÔNG NỢ \(VIETQR\)/);
+      expect(k80Text).toMatch(/MBBank/);
+      expect(k80Text).toMatch(/XÁC NHẬN BÀN GIAO: KẾ TOÁN TRƯỞNG & ĐẠI LÝ/);
     });
 
     it('4.3. Generates K80 HTML and Formal A4 SOA documents', () => {
       const k80Html = generateK80SoaHtml(mockDealer, aging, mockInvoices);
-      assert.match(k80Html, /<!DOCTYPE html>/);
-      assert.match(k80Html, /@page \{ size: 80mm auto;/);
-      assert.match(k80Html, /img\.vietqr\.io/);
-      assert.match(k80Html, /BIÊN BẢN ĐỐI SOÁT CÔNG NỢ/);
+      expect(k80Html).toMatch(/<!DOCTYPE html>/);
+      expect(k80Html).toMatch(/@page \{ size: 80mm auto;/);
+      expect(k80Html).toMatch(/img\.vietqr\.io/);
+      expect(k80Html).toMatch(/BIÊN BẢN ĐỐI SOÁT CÔNG NỢ/);
 
       const a4Html = generateFormalSoaHtml(mockDealer, aging, mockInvoices);
-      assert.match(a4Html, /<!DOCTYPE html>/);
-      assert.match(a4Html, /BIÊN BẢN ĐỐI SOÁT CÔNG NỢ & NGHĨA VỤ TÀI CHÍNH/);
-      assert.match(a4Html, /GIÁM ĐỐC TÀI CHÍNH/);
-      assert.match(a4Html, /BẢNG PHÂN BỔ TUỔI NỢ & DỰ PHÒNG RỦI RO/);
+      expect(a4Html).toMatch(/<!DOCTYPE html>/);
+      expect(a4Html).toMatch(/BIÊN BẢN ĐỐI SOÁT CÔNG NỢ & NGHĨA VỤ TÀI CHÍNH/);
+      expect(a4Html).toMatch(/GIÁM ĐỐC TÀI CHÍNH/);
+      expect(a4Html).toMatch(/BẢNG PHÂN BỔ TUỔI NỢ & DỰ PHÒNG RỦI RO/);
     });
   });
 });

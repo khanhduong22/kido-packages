@@ -10,8 +10,11 @@
 export interface DeployWorkflowConfig {
   appSlug: string;
   healthUrl: string;
+  /** @deprecated Unused — workflows now run natively on Bun (`oven-sh/setup-bun@v2`). */
   pnpmVersion?: string;
+  /** @deprecated Unused — workflows now run natively on Bun (`oven-sh/setup-bun@v2`). */
   nodeVersion?: string;
+  bunVersion?: string;
   testCommand?: string;
   internalPort?: number;
   dockerNetwork?: string;
@@ -50,8 +53,7 @@ export interface HealthCheckConfig {
  * to buffer and retry in-flight TCP requests during container promotion.
  */
 export function generateDeployWorkflow(config: DeployWorkflowConfig): string {
-  const pnpmVer = config.pnpmVersion || '10.32.1';
-  const nodeVer = config.nodeVersion || '22';
+  const bunVer = config.bunVersion || 'latest';
   const testCmd =
     config.testCommand ||
     'bun test packages/*/src/*.test.ts packages/*/test/*.test.ts apps/*/test/*.test.ts';
@@ -82,36 +84,21 @@ jobs:
       - name: Setup Bun Runtime
         uses: oven-sh/setup-bun@v2
         with:
-          bun-version: latest
+          bun-version: ${bunVer}
 
-      - name: Setup Node.js ${nodeVer}
-        uses: actions/setup-node@v4
-        with:
-          node-version: ${nodeVer}
-
-      - name: Install pnpm v${pnpmVer}
-        uses: pnpm/action-setup@v4
-        with:
-          version: ${pnpmVer}
-
-      - name: Get pnpm Store Directory
-        shell: bash
-        run: |
-          echo "STORE_PATH=$(pnpm store path --silent)" >> $GITHUB_ENV
-
-      - name: Setup pnpm Cache
+      - name: Setup Bun Cache
         uses: actions/cache@v4
         with:
-          path: \${{ env.STORE_PATH }}
-          key: \${{ runner.os }}-pnpm-store-\${{ hashFiles('**/pnpm-lock.yaml') }}
+          path: ~/.bun/install/cache
+          key: \${{ runner.os }}-bun-\${{ hashFiles('**/bun.lock') }}
           restore-keys: |
-            \${{ runner.os }}-pnpm-store-
+            \${{ runner.os }}-bun-
 
       - name: Install Monorepo Dependencies
-        run: pnpm install --frozen-lockfile
+        run: bun install --frozen-lockfile
 
       - name: Run Monorepo Build
-        run: pnpm build
+        run: bun run build
 
       - name: Run Tests via Bun Runtime (Fast & Reliable)
         run: |
@@ -531,12 +518,39 @@ export {
   buildPgDumpSchemaSyncCmd,
   generateCaddyZeroDowntimeSnippet,
   generateCaddyNextJsActionGuardSnippet,
+  generateCaddyRscCacheGuardSnippet,
+  generateCaddyFailoverMediaSnippet,
+  buildSplitCacheControlHeaders,
+  generateCaddyForwardAuthBypassSnippet,
   type InodeSafeCaddyReloadOptions,
   type SingleFileBindMountFinding,
   type PgDumpSchemaSyncOptions,
   type CaddyZeroDowntimeProxyOptions,
   type NextJsActionGuardOptions,
+  type CaddyDynamicUpstreamOptions,
+  type CaddyRscCacheGuardOptions,
+  type CaddyFailoverMediaOptions,
+  type SplitCachePreset,
+  type SplitCacheControlOverrides,
+  type SplitCacheControlHeaders,
+  type CaddyForwardAuthBypassOptions,
 } from './caddy-reload';
+
+export {
+  hashLeaderLockKey,
+  PgLeaderGuard,
+  executeBlueGreenHandshake,
+  buildBlueGreenLeaderHandshakeBash,
+  type LeaderRole,
+  type AdvisoryLockConnection,
+  type AdvisoryLockPool,
+  type LeaderGuardLogger,
+  type LeaderState,
+  type LeaderGuardOptions,
+  type BlueGreenHandshakeOptions,
+  type BlueGreenHandshakeResult,
+  type BlueGreenHandshakeBashOptions,
+} from './leader-guard';
 
 export {
   runShadowParityCheck,

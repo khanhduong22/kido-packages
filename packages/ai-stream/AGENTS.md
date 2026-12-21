@@ -95,7 +95,7 @@ packages/ai-stream/
 
 ```bash
 cd packages/ai-stream
-pnpm test
-pnpm typecheck
-pnpm build
+bun test
+bun run typecheck
+bun run build
 ```

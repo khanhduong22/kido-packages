@@ -1,5 +1,4 @@
-import { describe, it } from 'node:test';
-import assert from 'node:assert/strict';
+import { describe, it, expect } from 'bun:test';
 import {
   CrewMember,
   CrewRole,
@@ -158,19 +157,19 @@ describe('@kido/crew-scheduler Test Suite', () => {
     it('1.1 should validate valid CrewMember schema successfully', () => {
       const validMember = mockCrewPool[0];
       const parsed = CrewMemberSchema.parse(validMember);
-      assert.equal(parsed.id, 'crew-001');
-      assert.equal(parsed.city, 'DA_NANG');
-      assert.equal(parsed.level, 'LEAD');
+      expect(parsed.id).toBe('crew-001');
+      expect(parsed.city).toBe('DA_NANG');
+      expect(parsed.level).toBe('LEAD');
     });
 
     it('1.2 should reject invalid CrewRole and invalid City', () => {
-      assert.throws(() => {
+      expect(() => {
         CrewRoleSchema.parse('DJ_MUSICIAN');
-      }, /Invalid enum value/);
+      }).toThrow(/Invalid option: expected one of/);
 
-      assert.throws(() => {
+      expect(() => {
         CityLocationSchema.parse('HA_NOI');
-      }, /Invalid enum value/);
+      }).toThrow(/Invalid option: expected one of/);
     });
 
     it('1.3 should validate EventShow schema with nested venue and roles', () => {
@@ -185,7 +184,7 @@ describe('@kido/crew-scheduler Test Suite', () => {
         requiredRoles: ['GLAMBOT_OPERATOR', 'CINEMATOGRAPHER'],
       };
       const parsed = EventShowSchema.parse(validShow);
-      assert.equal(parsed.name, 'Wedding Gala InterCon Da Nang');
+      expect(parsed.name).toBe('Wedding Gala InterCon Da Nang');
     });
   });
 
@@ -205,9 +204,9 @@ describe('@kido/crew-scheduler Test Suite', () => {
 
       // Should only include Da Nang members (crew-001, crew-005), NOT Saigon member (crew-006)
       const memberIds = danangCandidates.GLAMBOT_OPERATOR.map((c) => c.id);
-      assert.ok(memberIds.includes('crew-001'), 'Should contain crew-001');
-      assert.ok(memberIds.includes('crew-005'), 'Should contain crew-005');
-      assert.equal(memberIds.includes('crew-006'), false, 'Should not contain HCMC crew-006');
+      expect(memberIds.includes('crew-001'), 'Should contain crew-001').toBeTruthy();
+      expect(memberIds.includes('crew-005'), 'Should contain crew-005').toBeTruthy();
+      expect(memberIds.includes('crew-006'), 'Should not contain HCMC crew-006').toBe(false);
     });
 
     it('2.2 should exclude inactive crew members by default', () => {
@@ -221,7 +220,7 @@ describe('@kido/crew-scheduler Test Suite', () => {
       );
 
       const memberIds = candidates.PHOTOGRAPHER.map((c) => c.id);
-      assert.equal(memberIds.includes('crew-008'), false, 'Should exclude inactive crew-008');
+      expect(memberIds.includes('crew-008'), 'Should exclude inactive crew-008').toBe(false);
     });
 
     it('2.3 should sort candidates with primary role first, then level, then rating', () => {
@@ -237,8 +236,8 @@ describe('@kido/crew-scheduler Test Suite', () => {
       // crew-001 has primaryRole GLAMBOT_OPERATOR
       // crew-005 has primaryRole TECH_LEAD (GLAMBOT_OPERATOR is secondary)
       // Therefore, crew-001 should rank ahead of crew-005
-      assert.equal(candidates.GLAMBOT_OPERATOR[0].id, 'crew-001');
-      assert.equal(candidates.GLAMBOT_OPERATOR[1].id, 'crew-005');
+      expect(candidates.GLAMBOT_OPERATOR[0].id).toBe('crew-001');
+      expect(candidates.GLAMBOT_OPERATOR[1].id).toBe('crew-005');
     });
   });
 
@@ -265,7 +264,7 @@ describe('@kido/crew-scheduler Test Suite', () => {
         new Date('2026-11-20T20:00:00+07:00'),
         [existingShift]
       );
-      assert.equal(conflict, true, 'Must detect direct overlap');
+      expect(conflict, 'Must detect direct overlap').toBe(true);
 
       const details = findShiftConflict(
         'crew-001',
@@ -273,7 +272,7 @@ describe('@kido/crew-scheduler Test Suite', () => {
         new Date('2026-11-20T20:00:00+07:00'),
         [existingShift]
       );
-      assert.ok(details?.reason?.includes('Direct shift overlap'));
+      expect(details?.reason?.includes('Direct shift overlap')).toBeTruthy();
     });
 
     it('3.2 should allow different members to be scheduled simultaneously without conflict', () => {
@@ -284,7 +283,7 @@ describe('@kido/crew-scheduler Test Suite', () => {
         new Date('2026-11-20T18:00:00+07:00'),
         [existingShift]
       );
-      assert.equal(conflict, false, 'Different member should have no conflict');
+      expect(conflict, 'Different member should have no conflict').toBe(false);
     });
 
     it('3.3 should ignore CANCELLED shifts when checking conflicts', () => {
@@ -300,7 +299,7 @@ describe('@kido/crew-scheduler Test Suite', () => {
         new Date('2026-11-20T18:00:00+07:00'),
         [cancelledShift]
       );
-      assert.equal(conflict, false, 'Cancelled shift must not trigger conflict');
+      expect(conflict, 'Cancelled shift must not trigger conflict').toBe(false);
     });
   });
 
@@ -330,7 +329,7 @@ describe('@kido/crew-scheduler Test Suite', () => {
         60, // 60 min travel buffer
         venueFuramaDanang
       );
-      assert.equal(conflict, true, 'Should detect insufficient 30 min buffer');
+      expect(conflict, 'Should detect insufficient 30 min buffer').toBe(true);
 
       const details = findShiftConflict(
         'crew-001',
@@ -340,9 +339,9 @@ describe('@kido/crew-scheduler Test Suite', () => {
         60,
         venueFuramaDanang
       );
-      assert.ok(details?.reason?.includes('Insufficient travel buffer'));
-      assert.equal(details?.actualBufferMinutes, 30);
-      assert.equal(details?.requiredBufferMinutes, 60);
+      expect(details?.reason?.includes('Insufficient travel buffer')).toBeTruthy();
+      expect(details?.actualBufferMinutes).toBe(30);
+      expect(details?.requiredBufferMinutes).toBe(60);
     });
 
     it('4.2 should allow assignment when travel buffer is 75 mins (>= 60 min required buffer)', () => {
@@ -355,7 +354,7 @@ describe('@kido/crew-scheduler Test Suite', () => {
         60,
         venueFuramaDanang
       );
-      assert.equal(conflict, false, '75 mins gap satisfies 60 min travel buffer');
+      expect(conflict, '75 mins gap satisfies 60 min travel buffer').toBe(false);
     });
 
     it('4.3 should allow consecutive back-to-back shifts at the exact same venue without buffer', () => {
@@ -368,7 +367,7 @@ describe('@kido/crew-scheduler Test Suite', () => {
         60,
         venueIntercontinentalDanang // Exact same venue!
       );
-      assert.equal(conflict, false, 'Same venue requires zero transit buffer');
+      expect(conflict, 'Same venue requires zero transit buffer').toBe(false);
     });
 
     it('4.4 should respect customizable travel buffer (e.g. 90 minutes)', () => {
@@ -381,7 +380,7 @@ describe('@kido/crew-scheduler Test Suite', () => {
         90, // Custom 90 min buffer
         venueFuramaDanang
       );
-      assert.equal(conflict90, true, '75m gap fails 90m buffer requirement');
+      expect(conflict90, '75m gap fails 90m buffer requirement').toBe(true);
     });
   });
 
@@ -410,7 +409,7 @@ describe('@kido/crew-scheduler Test Suite', () => {
         60,
         venueGemCenterSaigon // HO_CHI_MINH
       );
-      assert.equal(conflict, true, 'Must flag inter-city relocation violation');
+      expect(conflict, 'Must flag inter-city relocation violation').toBe(true);
     });
   });
 
@@ -436,13 +435,13 @@ describe('@kido/crew-scheduler Test Suite', () => {
       };
 
       const result = suggestOptimalRoster(show, mockCrewPool, []);
-      assert.equal(result.isComplete, true, 'Should completely staff all 4 roles');
-      assert.equal(result.assignments.length, 4);
+      expect(result.isComplete, 'Should completely staff all 4 roles').toBe(true);
+      expect(result.assignments.length).toBe(4);
 
       // Verify that no two roles are assigned to the exact same member
       const assignedMemberIds = result.assignments.map((a) => a.memberId);
       const uniqueMemberIds = new Set(assignedMemberIds);
-      assert.equal(uniqueMemberIds.size, 4, 'All assigned crew must be distinct individuals');
+      expect(uniqueMemberIds.size, 'All assigned crew must be distinct individuals').toBe(4);
     });
 
     it('6.2 should flag unfilled roles when suitable qualified crew is unavailable', () => {
@@ -460,9 +459,9 @@ describe('@kido/crew-scheduler Test Suite', () => {
       };
 
       const result = suggestOptimalRoster(show, mockCrewPool, []);
-      assert.equal(result.isComplete, false, 'Cannot fill 3 when only 2 exist');
-      assert.equal(result.unfilledRoles.length, 1);
-      assert.equal(result.assignments.length, 2);
+      expect(result.isComplete, 'Cannot fill 3 when only 2 exist').toBe(false);
+      expect(result.unfilledRoles.length).toBe(1);
+      expect(result.assignments.length).toBe(2);
     });
   });
 
@@ -484,30 +483,30 @@ describe('@kido/crew-scheduler Test Suite', () => {
       const juniorMember = mockCrewPool.find((m) => m.level === 'JUNIOR')!;
       const payout = calculatePayout({ member: juniorMember, show: show4h });
 
-      assert.equal(payout.durationHours, 4.0);
-      assert.equal(payout.baseHourlyRate, DEFAULT_HOURLY_RATES.JUNIOR); // 150k
-      assert.equal(payout.baseAmount, 4 * 150_000); // 600,000 VND
-      assert.equal(payout.nightHours, 0);
-      assert.equal(payout.nightBonus, 0);
-      assert.equal(payout.totalAmount, 600_000);
+      expect(payout.durationHours).toBe(4.0);
+      expect(payout.baseHourlyRate).toBe(DEFAULT_HOURLY_RATES.JUNIOR); // 150k
+      expect(payout.baseAmount).toBe(4 * 150_000); // 600,000 VND
+      expect(payout.nightHours).toBe(0);
+      expect(payout.nightBonus).toBe(0);
+      expect(payout.totalAmount).toBe(600_000);
     });
 
     it('7.2 should calculate Senior payout at 250,000 VND / hour', () => {
       const seniorMember = mockCrewPool.find((m) => m.level === 'SENIOR')!;
       const payout = calculatePayout({ member: seniorMember, show: show4h });
 
-      assert.equal(payout.baseHourlyRate, 250_000);
-      assert.equal(payout.baseAmount, 4 * 250_000); // 1,000,000 VND
-      assert.equal(payout.totalAmount, 1_000_000);
+      expect(payout.baseHourlyRate).toBe(250_000);
+      expect(payout.baseAmount).toBe(4 * 250_000); // 1,000,000 VND
+      expect(payout.totalAmount).toBe(1_000_000);
     });
 
     it('7.3 should calculate Lead payout at 350,000 VND / hour', () => {
       const leadMember = mockCrewPool.find((m) => m.level === 'LEAD')!;
       const payout = calculatePayout({ member: leadMember, show: show4h });
 
-      assert.equal(payout.baseHourlyRate, 350_000);
-      assert.equal(payout.baseAmount, 4 * 350_000); // 1,400,000 VND
-      assert.equal(payout.totalAmount, 1_400_000);
+      expect(payout.baseHourlyRate).toBe(350_000);
+      expect(payout.baseAmount).toBe(4 * 350_000); // 1,400,000 VND
+      expect(payout.totalAmount).toBe(1_400_000);
     });
 
     it('7.4 should honor custom hourlyRate defined on member profile', () => {
@@ -518,8 +517,8 @@ describe('@kido/crew-scheduler Test Suite', () => {
       };
 
       const payout = calculatePayout({ member: customMember, show: show4h });
-      assert.equal(payout.baseHourlyRate, 500_000);
-      assert.equal(payout.totalAmount, 2_000_000); // 4 * 500k
+      expect(payout.baseHourlyRate).toBe(500_000);
+      expect(payout.totalAmount).toBe(2_000_000); // 4 * 500k
     });
   });
 
@@ -533,21 +532,21 @@ describe('@kido/crew-scheduler Test Suite', () => {
         '2026-11-20T20:00:00+07:00',
         '2026-11-21T01:00:00+07:00'
       );
-      assert.equal(nightHours1, 2.0);
+      expect(nightHours1).toBe(2.0);
 
       // Daytime 10:00 to 18:00 = 0.0 night hours
       const nightHours2 = calculateNightHours(
         '2026-11-20T10:00:00+07:00',
         '2026-11-20T18:00:00+07:00'
       );
-      assert.equal(nightHours2, 0);
+      expect(nightHours2).toBe(0);
 
       // All night 23:30 to 03:30 = 4.0 night hours
       const nightHours3 = calculateNightHours(
         '2026-11-20T23:30:00+07:00',
         '2026-11-21T03:30:00+07:00'
       );
-      assert.equal(nightHours3, 4.0);
+      expect(nightHours3).toBe(4.0);
     });
 
     it('8.2 should apply +30% night bonus on Senior member working until 01:00 AM', () => {
@@ -569,12 +568,12 @@ describe('@kido/crew-scheduler Test Suite', () => {
       const seniorMember = mockCrewPool.find((m) => m.id === 'crew-002')!; // Senior
       const payout = calculatePayout({ member: seniorMember, show: nightShow });
 
-      assert.equal(payout.durationHours, 5.0);
-      assert.equal(payout.nightHours, 2.0);
-      assert.equal(payout.baseAmount, 1_250_000);
-      assert.equal(payout.nightBonus, 150_000);
-      assert.equal(payout.totalAmount, 1_400_000);
-      assert.ok(payout.breakdown.notes?.some((n) => n.includes('Ca đêm')));
+      expect(payout.durationHours).toBe(5.0);
+      expect(payout.nightHours).toBe(2.0);
+      expect(payout.baseAmount).toBe(1_250_000);
+      expect(payout.nightBonus).toBe(150_000);
+      expect(payout.totalAmount).toBe(1_400_000);
+      expect(payout.breakdown.notes?.some((n) => n.includes('Ca đêm'))).toBeTruthy();
     });
   });
 
@@ -607,9 +606,9 @@ describe('@kido/crew-scheduler Test Suite', () => {
       const boothHost = mockCrewPool.find((m) => m.id === 'crew-007')!; // Junior, 150k/h
       const payout = calculatePayout({ member: boothHost, show: photoboothShow });
 
-      assert.equal(payout.baseAmount, 4 * 150_000); // 600,000 VND
-      assert.equal(payout.kpiBonus, 250_000); // 200k prints + 50k guests
-      assert.equal(payout.totalAmount, 600_000 + 250_000); // 850,000 VND
+      expect(payout.baseAmount).toBe(4 * 150_000); // 600,000 VND
+      expect(payout.kpiBonus).toBe(250_000); // 200k prints + 50k guests
+      expect(payout.totalAmount).toBe(600_000 + 250_000); // 850,000 VND
     });
   });
 
@@ -653,14 +652,14 @@ describe('@kido/crew-scheduler Test Suite', () => {
 
       const summary = calculateShowRosterPayout(show, assignments, mockCrewPool);
 
-      assert.equal(summary.totalCrewCount, 2);
-      assert.equal(summary.totalDurationHours, 5.0);
+      expect(summary.totalCrewCount).toBe(2);
+      expect(summary.totalDurationHours).toBe(5.0);
 
       // Crew 1 (Lead): Base = 5 * 350k = 1,750,000; Night (1h) = 1 * 350k * 0.3 = 105,000 -> Total = 1,855,000
       // Crew 2 (Senior): Base = 5 * 250k = 1,250,000; Night (1h) = 1 * 250k * 0.3 = 75,000 -> Total = 1,325,000
-      assert.equal(summary.totalBaseAmount, 1_750_000 + 1_250_000); // 3,000,000
-      assert.equal(summary.totalNightBonus, 105_000 + 75_000); // 180,000
-      assert.equal(summary.grandTotalAmount, 3_180_000);
+      expect(summary.totalBaseAmount).toBe(1_750_000 + 1_250_000); // 3,000,000
+      expect(summary.totalNightBonus).toBe(105_000 + 75_000); // 180,000
+      expect(summary.grandTotalAmount).toBe(3_180_000);
     });
 
     it('10.2 validateRoster should detect conflicts when a roster has colliding assignments', () => {
@@ -688,8 +687,8 @@ describe('@kido/crew-scheduler Test Suite', () => {
       ];
 
       const validation = validateRoster(collidingAssignments);
-      assert.equal(validation.isValid, false);
-      assert.equal(validation.conflicts.length, 1);
+      expect(validation.isValid).toBe(false);
+      expect(validation.conflicts.length).toBe(1);
     });
   });
 
@@ -698,16 +697,16 @@ describe('@kido/crew-scheduler Test Suite', () => {
   // ===========================================================================
   describe('11. Categorized Workforce Payroll Aggregator (5-Tier Grouping)', () => {
     it('11.1 should correctly resolve category for ADMIN, PARTNER, FULL_TIME, PART_TIME, and RESIGNED', () => {
-      assert.equal(resolveWorkforceCategory({ role: 'ADMIN', isActive: true }), 'ADMIN');
-      assert.equal(resolveWorkforceCategory({ role: 'GENERAL_MANAGER', isActive: true }), 'ADMIN');
-      assert.equal(resolveWorkforceCategory({ role: 'CO_DONG', isActive: true }), 'PARTNER');
-      assert.equal(resolveWorkforceCategory({ employmentType: 'PARTNER', isActive: true }), 'PARTNER');
-      assert.equal(resolveWorkforceCategory({ role: 'SENIOR_STAFF', isActive: true }), 'FULL_TIME');
-      assert.equal(resolveWorkforceCategory({ role: 'STAFF', employmentType: 'FULL_TIME', isActive: true }), 'FULL_TIME');
-      assert.equal(resolveWorkforceCategory({ role: 'HOURLY_CREW', employmentType: 'PART_TIME', isActive: true }), 'PART_TIME');
-      assert.equal(resolveWorkforceCategory({ role: 'FREELANCE', isActive: true }), 'PART_TIME');
-      assert.equal(resolveWorkforceCategory({ role: 'STAFF', isActive: false }), 'RESIGNED');
-      assert.equal(resolveWorkforceCategory({ role: 'ADMIN', employmentType: 'RESIGNED', isActive: true }), 'RESIGNED');
+      expect(resolveWorkforceCategory({ role: 'ADMIN', isActive: true })).toBe('ADMIN');
+      expect(resolveWorkforceCategory({ role: 'GENERAL_MANAGER', isActive: true })).toBe('ADMIN');
+      expect(resolveWorkforceCategory({ role: 'CO_DONG', isActive: true })).toBe('PARTNER');
+      expect(resolveWorkforceCategory({ employmentType: 'PARTNER', isActive: true })).toBe('PARTNER');
+      expect(resolveWorkforceCategory({ role: 'SENIOR_STAFF', isActive: true })).toBe('FULL_TIME');
+      expect(resolveWorkforceCategory({ role: 'STAFF', employmentType: 'FULL_TIME', isActive: true })).toBe('FULL_TIME');
+      expect(resolveWorkforceCategory({ role: 'HOURLY_CREW', employmentType: 'PART_TIME', isActive: true })).toBe('PART_TIME');
+      expect(resolveWorkforceCategory({ role: 'FREELANCE', isActive: true })).toBe('PART_TIME');
+      expect(resolveWorkforceCategory({ role: 'STAFF', isActive: false })).toBe('RESIGNED');
+      expect(resolveWorkforceCategory({ role: 'ADMIN', employmentType: 'RESIGNED', isActive: true })).toBe('RESIGNED');
     });
 
     it('11.2 should calculate category totals with baseSalary, allowances, bonus, deductions, and netPayout', () => {
@@ -737,17 +736,17 @@ describe('@kido/crew-scheduler Test Suite', () => {
       ];
 
       const totals = calculateCategoryTotals(members);
-      assert.equal(totals.headcount, 2);
-      assert.equal(totals.totalBaseHours, 320);
-      assert.equal(totals.totalOvertimeHours, 10);
-      assert.equal(totals.totalBaseSalary, 27_000_000);
-      assert.equal(totals.totalAllowances, 2_200_000);
-      assert.equal(totals.totalBonus, 1_500_000);
-      assert.equal(totals.totalDeductions, 500_000);
+      expect(totals.headcount).toBe(2);
+      expect(totals.totalBaseHours).toBe(320);
+      expect(totals.totalOvertimeHours).toBe(10);
+      expect(totals.totalBaseSalary).toBe(27_000_000);
+      expect(totals.totalAllowances).toBe(2_200_000);
+      expect(totals.totalBonus).toBe(1_500_000);
+      expect(totals.totalDeductions).toBe(500_000);
       // Net u1: 12m + 1m + 0.5m - 0.2m = 13.3m
       // Net u2: 15m + 1.2m + 1m - 0.3m = 16.9m
       // Total net: 30.2m
-      assert.equal(totals.totalNetPayout, 30_200_000);
+      expect(totals.totalNetPayout).toBe(30_200_000);
     });
 
     it('11.3 should group workforce into 5 tiers with correct headcount, sorting, and grand totals', () => {
@@ -762,27 +761,27 @@ describe('@kido/crew-scheduler Test Suite', () => {
 
       const result = groupWorkforcePayroll(staffList, { sortBy: 'name', sortOrder: 'asc' });
 
-      assert.equal(result.activeHeadcount, 5);
-      assert.equal(result.groups.ADMIN.members.length, 1);
-      assert.equal(result.groups.PARTNER.members.length, 1);
-      assert.equal(result.groups.FULL_TIME.members.length, 2);
-      assert.equal(result.groups.PART_TIME.members.length, 1);
-      assert.equal(result.groups.RESIGNED.members.length, 1);
+      expect(result.activeHeadcount).toBe(5);
+      expect(result.groups.ADMIN.members.length).toBe(1);
+      expect(result.groups.PARTNER.members.length).toBe(1);
+      expect(result.groups.FULL_TIME.members.length).toBe(2);
+      expect(result.groups.PART_TIME.members.length).toBe(1);
+      expect(result.groups.RESIGNED.members.length).toBe(1);
 
       // Verify Vietnamese name sorting in FULL_TIME: "An Đình C" before "Nguyễn Văn B"
-      assert.equal(result.groups.FULL_TIME.members[0].name, 'An Đình C (Fulltime)');
-      assert.equal(result.groups.FULL_TIME.members[1].name, 'Nguyễn Văn B (Fulltime)');
+      expect(result.groups.FULL_TIME.members[0].name).toBe('An Đình C (Fulltime)');
+      expect(result.groups.FULL_TIME.members[1].name).toBe('Nguyễn Văn B (Fulltime)');
 
       // Verify Grand Totals exclude resigned by default:
       // Active baseSalary: 30m + 20m + 10m + 12m + 4m = 76,000,000
-      assert.equal(result.grandTotals.headcount, 5);
-      assert.equal(result.grandTotals.totalBaseSalary, 76_000_000);
+      expect(result.grandTotals.headcount).toBe(5);
+      expect(result.grandTotals.totalBaseSalary).toBe(76_000_000);
       // Net: 30m + 20m + 10.5m + 13m + 4m = 77,500,000
-      assert.equal(result.grandTotals.totalNetPayout, 77_500_000);
+      expect(result.grandTotals.totalNetPayout).toBe(77_500_000);
 
       // Verify metadata config
-      assert.equal(result.groups.ADMIN.config.badgeColor, 'amber');
-      assert.equal(result.groups.RESIGNED.config.isCollapsible, true);
+      expect(result.groups.ADMIN.config.badgeColor).toBe('amber');
+      expect(result.groups.RESIGNED.config.isCollapsible).toBe(true);
     });
 
     it('11.4 should include resigned in grand totals when includeResignedInGrandTotals is true', () => {
@@ -792,9 +791,9 @@ describe('@kido/crew-scheduler Test Suite', () => {
       ];
 
       const withResigned = groupWorkforcePayroll(staffList, { includeResignedInGrandTotals: true });
-      assert.equal(withResigned.grandTotals.headcount, 2);
-      assert.equal(withResigned.grandTotals.totalBaseSalary, 15_000_000);
-      assert.equal(withResigned.activeHeadcount, 1);
+      expect(withResigned.grandTotals.headcount).toBe(2);
+      expect(withResigned.grandTotals.totalBaseSalary).toBe(15_000_000);
+      expect(withResigned.activeHeadcount).toBe(1);
     });
   });
 });

@@ -5,9 +5,11 @@
   "type": "module",
   "description": "High-Concurrency Benchmark Harness & k6 Load & Stress Test Suite for @kido/* Packages",
   "scripts": {
-    "server": "node server/stress-target-server.ts",
-    "bench": "node run-suite.mjs",
+    "server": "bun server/stress-target-server.ts",
+    "bench": "bun run-suite.mjs",
     "k6:full": "k6 run k6/full-suite-37-packages.k6.js",
-    "k6:counter": "k6 run k6/hot-counter-stress.k6.js"
+    "k6:counter": "k6 run k6/hot-counter-stress.k6.js",
+    "k6:replica": "k6 run k6/read-replica-littles-law.k6.js",
+    "k6:stampede": "k6 run k6/singleflight-stampede.k6.js"
   }
 }

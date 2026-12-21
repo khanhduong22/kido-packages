@@ -1,5 +1,4 @@
-import { describe, it } from 'node:test';
-import assert from 'node:assert/strict';
+import { describe, it, expect } from 'bun:test';
 import { analyzeImports } from '../src/utils/deps';
 
 describe('@kido/cli: Dependency Analyzer', () => {
@@ -13,9 +12,9 @@ describe('@kido/cli: Dependency Analyzer', () => {
     `;
 
     const result = analyzeImports([code]);
-    assert.strictEqual(result.externalDeps.length, 0, 'Should have 0 external deps');
-    assert.ok(result.hasNodeDeps, 'Should detect Node.js stdlib imports');
-    assert.strictEqual(result.installCommand.pnpm, '');
+    expect(result.externalDeps.length, 'Should have 0 external deps').toBe(0);
+    expect(result.hasNodeDeps, 'Should detect Node.js stdlib imports').toBeTruthy();
+    expect(result.installCommand.pnpm).toBe('');
   });
 
   it('detects external npm packages and formats install command', () => {
@@ -27,10 +26,10 @@ describe('@kido/cli: Dependency Analyzer', () => {
     `;
 
     const result = analyzeImports([code]);
-    assert.deepStrictEqual(result.externalDeps, ['hono', 'ioredis', 'pino', 'zod']);
-    assert.strictEqual(result.installCommand.pnpm, 'pnpm add hono ioredis pino zod');
-    assert.strictEqual(result.installCommand.npm, 'npm install hono ioredis pino zod');
-    assert.strictEqual(result.installCommand.bun, 'bun add hono ioredis pino zod');
+    expect(result.externalDeps).toStrictEqual(['hono', 'ioredis', 'pino', 'zod']);
+    expect(result.installCommand.pnpm).toBe('pnpm add hono ioredis pino zod');
+    expect(result.installCommand.npm).toBe('npm install hono ioredis pino zod');
+    expect(result.installCommand.bun).toBe('bun add hono ioredis pino zod');
   });
 
   it('detects scoped packages correctly', () => {
@@ -40,7 +39,7 @@ describe('@kido/cli: Dependency Analyzer', () => {
     `;
 
     const result = analyzeImports([code]);
-    assert.deepStrictEqual(result.externalDeps, ['@tanstack/react-query', 'clsx']);
+    expect(result.externalDeps).toStrictEqual(['@tanstack/react-query', 'clsx']);
   });
 
   it('identifies peer Kido packages separately', () => {
@@ -50,7 +49,7 @@ describe('@kido/cli: Dependency Analyzer', () => {
     `;
 
     const result = analyzeImports([code]);
-    assert.strictEqual(result.externalDeps.length, 0);
-    assert.deepStrictEqual(result.peerKidoDeps, ['@kido/hot-counter', '@kido/resilient-cache']);
+    expect(result.externalDeps.length).toBe(0);
+    expect(result.peerKidoDeps).toStrictEqual(['@kido/hot-counter', '@kido/resilient-cache']);
   });
 });

@@ -1,5 +1,4 @@
-import { describe, it } from 'node:test';
-import assert from 'node:assert/strict';
+import { describe, it, expect } from 'bun:test';
 import {
   AlertTransformer,
   detectAlertSource,
@@ -18,26 +17,26 @@ import {
 describe('@kido/ops-alert-bridge Test Suite', () => {
   describe('1. AlertTransformer & Payload Normalization', () => {
     it('should normalize status and severity correctly', () => {
-      assert.equal(normalizeStatus('firing'), 'firing');
-      assert.equal(normalizeStatus('down'), 'firing');
-      assert.equal(normalizeStatus('resolved'), 'resolved');
-      assert.equal(normalizeStatus('up'), 'resolved');
-      assert.equal(normalizeStatus(1), 'resolved');
-      assert.equal(normalizeStatus(0), 'firing');
+      expect(normalizeStatus('firing')).toBe('firing');
+      expect(normalizeStatus('down')).toBe('firing');
+      expect(normalizeStatus('resolved')).toBe('resolved');
+      expect(normalizeStatus('up')).toBe('resolved');
+      expect(normalizeStatus(1)).toBe('resolved');
+      expect(normalizeStatus(0)).toBe('firing');
 
-      assert.equal(normalizeSeverity('critical'), 'critical');
-      assert.equal(normalizeSeverity('fatal'), 'critical');
-      assert.equal(normalizeSeverity('warning'), 'warning');
-      assert.equal(normalizeSeverity('info'), 'info');
-      assert.equal(normalizeSeverity(undefined, 'firing'), 'critical');
-      assert.equal(normalizeSeverity(undefined, 'resolved'), 'info');
+      expect(normalizeSeverity('critical')).toBe('critical');
+      expect(normalizeSeverity('fatal')).toBe('critical');
+      expect(normalizeSeverity('warning')).toBe('warning');
+      expect(normalizeSeverity('info')).toBe('info');
+      expect(normalizeSeverity(undefined, 'firing')).toBe('critical');
+      expect(normalizeSeverity(undefined, 'resolved')).toBe('info');
     });
 
     it('should detect source from payload shape', () => {
-      assert.equal(detectAlertSource({ heartbeat: {}, monitor: {} }), 'uptime_kuma');
-      assert.equal(detectAlertSource({ alerts: [{ labels: {}, annotations: {} }] }), 'alertmanager');
-      assert.equal(detectAlertSource({ alertName: 'Test', state: 'FIRING' }), 'signoz');
-      assert.equal(detectAlertSource({ message: 'Hello' }), 'generic');
+      expect(detectAlertSource({ heartbeat: {}, monitor: {} })).toBe('uptime_kuma');
+      expect(detectAlertSource({ alerts: [{ labels: {}, annotations: {} }] })).toBe('alertmanager');
+      expect(detectAlertSource({ alertName: 'Test', state: 'FIRING' })).toBe('signoz');
+      expect(detectAlertSource({ message: 'Hello' })).toBe('generic');
     });
 
     it('should transform Prometheus / Alertmanager webhook payload', () => {
@@ -64,16 +63,16 @@ describe('@kido/ops-alert-bridge Test Suite', () => {
       };
 
       const alerts = AlertTransformer.transform(promPayload);
-      assert.equal(alerts.length, 1);
+      expect(alerts.length).toBe(1);
       const a = alerts[0];
-      assert.equal(a.status, 'firing');
-      assert.equal(a.severity, 'critical');
-      assert.equal(a.title.includes('[FIRING] HighCpuLoad (checkout-api)'), true);
-      assert.equal(a.summary, 'CPU usage > 90% for 5m');
-      assert.equal(a.description, 'Host CPU is at 95% sustained');
-      assert.equal(a.service, 'checkout-api');
-      assert.equal(a.source, 'alertmanager');
-      assert.equal(a.url?.includes('prometheus.khanhdp.com'), true);
+      expect(a.status).toBe('firing');
+      expect(a.severity).toBe('critical');
+      expect(a.title.includes('[FIRING] HighCpuLoad (checkout-api)')).toBe(true);
+      expect(a.summary).toBe('CPU usage > 90% for 5m');
+      expect(a.description).toBe('Host CPU is at 95% sustained');
+      expect(a.service).toBe('checkout-api');
+      expect(a.source).toBe('alertmanager');
+      expect(a.url?.includes('prometheus.khanhdp.com')).toBe(true);
     });
 
     it('should transform Prometheus resolved alert', () => {
@@ -91,10 +90,10 @@ describe('@kido/ops-alert-bridge Test Suite', () => {
       };
 
       const alerts = AlertTransformer.transform(promResolved);
-      assert.equal(alerts.length, 1);
-      assert.equal(alerts[0].status, 'resolved');
-      assert.equal(alerts[0].title.includes('[RESOLVED]'), true);
-      assert.equal(alerts[0].endsAt, '2026-10-05T10:10:00Z');
+      expect(alerts.length).toBe(1);
+      expect(alerts[0].status).toBe('resolved');
+      expect(alerts[0].title.includes('[RESOLVED]')).toBe(true);
+      expect(alerts[0].endsAt).toBe('2026-10-05T10:10:00Z');
     });
 
     it('should transform Uptime Kuma down and up alerts', () => {
@@ -116,13 +115,13 @@ describe('@kido/ops-alert-bridge Test Suite', () => {
       };
 
       const alertsDown = AlertTransformer.transform(kumaDownPayload);
-      assert.equal(alertsDown.length, 1);
-      assert.equal(alertsDown[0].status, 'firing');
-      assert.equal(alertsDown[0].severity, 'critical');
-      assert.equal(alertsDown[0].service, 'Beszel Hub');
-      assert.equal(alertsDown[0].title.includes('Service Outage: Beszel Hub'), true);
-      assert.equal(alertsDown[0].summary.includes('Connection timed out'), true);
-      assert.equal(alertsDown[0].url, 'https://beszel.khanhdp.com');
+      expect(alertsDown.length).toBe(1);
+      expect(alertsDown[0].status).toBe('firing');
+      expect(alertsDown[0].severity).toBe('critical');
+      expect(alertsDown[0].service).toBe('Beszel Hub');
+      expect(alertsDown[0].title.includes('Service Outage: Beszel Hub')).toBe(true);
+      expect(alertsDown[0].summary.includes('Connection timed out')).toBe(true);
+      expect(alertsDown[0].url).toBe('https://beszel.khanhdp.com');
 
       // Up alert
       const kumaUpPayload = {
@@ -141,11 +140,11 @@ describe('@kido/ops-alert-bridge Test Suite', () => {
       };
 
       const alertsUp = AlertTransformer.transform(kumaUpPayload);
-      assert.equal(alertsUp.length, 1);
-      assert.equal(alertsUp[0].status, 'resolved');
-      assert.equal(alertsUp[0].severity, 'info');
-      assert.equal(alertsUp[0].title.includes('Service Recovered: Beszel Hub'), true);
-      assert.equal(alertsUp[0].summary.includes('ping: 35ms'), true);
+      expect(alertsUp.length).toBe(1);
+      expect(alertsUp[0].status).toBe('resolved');
+      expect(alertsUp[0].severity).toBe('info');
+      expect(alertsUp[0].title.includes('Service Recovered: Beszel Hub')).toBe(true);
+      expect(alertsUp[0].summary.includes('ping: 35ms')).toBe(true);
     });
 
     it('should transform SigNoz webhook format', () => {
@@ -159,11 +158,11 @@ describe('@kido/ops-alert-bridge Test Suite', () => {
       };
 
       const alerts = AlertTransformer.transform(signozPayload);
-      assert.equal(alerts.length, 1);
-      assert.equal(alerts[0].status, 'firing');
-      assert.equal(alerts[0].source, 'signoz');
-      assert.equal(alerts[0].service, 'postgres-db');
-      assert.equal(alerts[0].url, 'https://signoz.khanhdp.com/alerts/123');
+      expect(alerts.length).toBe(1);
+      expect(alerts[0].status).toBe('firing');
+      expect(alerts[0].source).toBe('signoz');
+      expect(alerts[0].service).toBe('postgres-db');
+      expect(alerts[0].url).toBe('https://signoz.khanhdp.com/alerts/123');
     });
 
     it('should transform generic payload gracefully', () => {
@@ -174,9 +173,9 @@ describe('@kido/ops-alert-bridge Test Suite', () => {
       };
 
       const alerts = AlertTransformer.transform(genericPayload);
-      assert.equal(alerts.length, 1);
-      assert.equal(alerts[0].status, 'resolved');
-      assert.equal(alerts[0].source, 'generic');
+      expect(alerts.length).toBe(1);
+      expect(alerts[0].status).toBe('resolved');
+      expect(alerts[0].source).toBe('generic');
     });
   });
 
@@ -197,21 +196,21 @@ describe('@kido/ops-alert-bridge Test Suite', () => {
     };
 
     it('should escape HTML correctly for Telegram', () => {
-      assert.equal(
-        escapeHtml('<script>alert("xss") & test</script>'),
-        '&lt;script&gt;alert(&quot;xss&quot;) &amp; test&lt;/script&gt;'
-      );
+      expect(escapeHtml('<script>alert("xss") & test</script>')).toBe('&lt;script&gt;alert(&quot;xss&quot;) &amp; test&lt;/script&gt;');
     });
 
     it('should format Telegram HTML and send via customFetch', async () => {
       let sentUrl = '';
       let sentBody: Record<string, unknown> = {};
 
-      const mockFetch: typeof fetch = async (url, init) => {
-        sentUrl = String(url);
-        sentBody = JSON.parse(String(init?.body));
-        return new Response(JSON.stringify({ ok: true, result: { message_id: 101 } }), { status: 200 });
-      };
+      const mockFetch: typeof fetch = Object.assign(
+        async (url: RequestInfo | URL, init?: RequestInit) => {
+          sentUrl = String(url);
+          sentBody = JSON.parse(String(init?.body));
+          return new Response(JSON.stringify({ ok: true, result: { message_id: 101 } }), { status: 200 });
+        },
+        { preconnect: () => {} }
+      );
 
       const channel = new TelegramChannel({
         botToken: '123456:ABC-DEF1234ghIkl-zyx57W2v1u123ew11',
@@ -222,26 +221,29 @@ describe('@kido/ops-alert-bridge Test Suite', () => {
       });
 
       const formattedHtml = channel.formatAlertHtml(sampleAlert);
-      assert.equal(formattedHtml.includes('🔴 <b>[KT-PROD] [FIRING]'), true);
-      assert.equal(formattedHtml.includes('<b>Service:</b> <code>postgresql-prod</code>'), true);
-      assert.equal(formattedHtml.includes('https://grafana.khanhdp.com/d/db'), true);
+      expect(formattedHtml.includes('🔴 <b>[KT-PROD] [FIRING]')).toBe(true);
+      expect(formattedHtml.includes('<b>Service:</b> <code>postgresql-prod</code>')).toBe(true);
+      expect(formattedHtml.includes('https://grafana.khanhdp.com/d/db')).toBe(true);
 
       const results = await channel.send([sampleAlert]);
-      assert.equal(results.length, 1);
-      assert.equal(results[0].success, true);
-      assert.equal(results[0].channel, 'telegram');
-      assert.equal(sentUrl.includes('api.telegram.org/bot123456:ABC-DEF1234ghIkl-zyx57W2v1u123ew11/sendMessage'), true);
-      assert.equal(sentBody.chat_id, -100123456789);
-      assert.equal(sentBody.message_thread_id, 42);
+      expect(results.length).toBe(1);
+      expect(results[0].success).toBe(true);
+      expect(results[0].channel).toBe('telegram');
+      expect(sentUrl.includes('api.telegram.org/bot123456:ABC-DEF1234ghIkl-zyx57W2v1u123ew11/sendMessage')).toBe(true);
+      expect(sentBody.chat_id).toBe(-100123456789);
+      expect(sentBody.message_thread_id).toBe(42);
     });
 
     it('should format Discord Embed and send via customFetch', async () => {
       let sentBody: Record<string, unknown> = {};
 
-      const mockFetch: typeof fetch = async (_url, init) => {
-        sentBody = JSON.parse(String(init?.body));
-        return new Response(null, { status: 204 });
-      };
+      const mockFetch: typeof fetch = Object.assign(
+        async (_url: RequestInfo | URL, init?: RequestInit) => {
+          sentBody = JSON.parse(String(init?.body));
+          return new Response(null, { status: 204 });
+        },
+        { preconnect: () => {} }
+      );
 
       const channel = new DiscordChannel({
         webhookUrl: 'https://discord.com/api/webhooks/123/abc',
@@ -250,22 +252,25 @@ describe('@kido/ops-alert-bridge Test Suite', () => {
       });
 
       const embed = channel.formatEmbed(sampleAlert);
-      assert.equal(embed.title, 'Database Disk Full');
-      assert.equal(embed.color, 0xDC2626); // Red for critical firing
+      expect(embed.title).toBe('Database Disk Full');
+      expect(embed.color).toBe(0xDC2626); // Red for critical firing
 
       const results = await channel.send([sampleAlert]);
-      assert.equal(results[0].success, true);
-      assert.equal(sentBody.username, 'KT Ops Sentry');
-      assert.equal(Array.isArray(sentBody.embeds), true);
+      expect(results[0].success).toBe(true);
+      expect(sentBody.username).toBe('KT Ops Sentry');
+      expect(Array.isArray(sentBody.embeds)).toBe(true);
     });
 
     it('should format Slack Block Kit and send via customFetch', async () => {
       let sentBody: Record<string, unknown> = {};
 
-      const mockFetch: typeof fetch = async (_url, init) => {
-        sentBody = JSON.parse(String(init?.body));
-        return new Response('ok', { status: 200 });
-      };
+      const mockFetch: typeof fetch = Object.assign(
+        async (_url: RequestInfo | URL, init?: RequestInit) => {
+          sentBody = JSON.parse(String(init?.body));
+          return new Response('ok', { status: 200 });
+        },
+        { preconnect: () => {} }
+      );
 
       const channel = new SlackChannel({
         webhookUrl: 'https://hooks.slack.com/services/T00/B00/X00',
@@ -274,11 +279,11 @@ describe('@kido/ops-alert-bridge Test Suite', () => {
       });
 
       const payload = channel.formatPayload(sampleAlert);
-      assert.equal(payload.channel, '#ops-alerts');
+      expect(payload.channel).toBe('#ops-alerts');
 
       const results = await channel.send([sampleAlert]);
-      assert.equal(results[0].success, true);
-      assert.equal(sentBody.channel, '#ops-alerts');
+      expect(results[0].success).toBe(true);
+      expect(sentBody.channel).toBe('#ops-alerts');
     });
   });
 
@@ -304,7 +309,7 @@ describe('@kido/ops-alert-bridge Test Suite', () => {
 
       const req = new Request('http://localhost:3030/webhook', { method: 'GET' });
       const res = await bridge.handleRequest(req);
-      assert.equal(res.status, 405);
+      expect(res.status).toBe(405);
     });
 
     it('should enforce secret authentication when configured', async () => {
@@ -321,7 +326,7 @@ describe('@kido/ops-alert-bridge Test Suite', () => {
         body: JSON.stringify({ title: 'Test' }),
       });
       const resMissing = await bridge.handleRequest(reqMissing);
-      assert.equal(resMissing.status, 401);
+      expect(resMissing.status).toBe(401);
 
       // 2. Bearer Authorization -> 200
       const reqBearer = new Request('http://localhost:3030/webhook', {
@@ -333,7 +338,7 @@ describe('@kido/ops-alert-bridge Test Suite', () => {
         body: JSON.stringify({ title: 'Test' }),
       });
       const resBearer = await bridge.handleRequest(reqBearer);
-      assert.equal(resBearer.status, 200);
+      expect(resBearer.status).toBe(200);
 
       // 3. X-Webhook-Secret header -> 200
       const reqHeader = new Request('http://localhost:3030/webhook', {
@@ -345,7 +350,7 @@ describe('@kido/ops-alert-bridge Test Suite', () => {
         body: JSON.stringify({ title: 'Test' }),
       });
       const resHeader = await bridge.handleRequest(reqHeader);
-      assert.equal(resHeader.status, 200);
+      expect(resHeader.status).toBe(200);
 
       // 4. Query param token -> 200
       const reqQuery = new Request('http://localhost:3030/webhook?token=kido_ops_secret_2026', {
@@ -354,7 +359,7 @@ describe('@kido/ops-alert-bridge Test Suite', () => {
         body: JSON.stringify({ title: 'Test' }),
       });
       const resQuery = await bridge.handleRequest(reqQuery);
-      assert.equal(resQuery.status, 200);
+      expect(resQuery.status).toBe(200);
     });
 
     it('should reject malformed JSON with 400', async () => {
@@ -367,7 +372,7 @@ describe('@kido/ops-alert-bridge Test Suite', () => {
         body: 'invalid-json-content{{{',
       });
       const res = await bridge.handleRequest(req);
-      assert.equal(res.status, 400);
+      expect(res.status).toBe(400);
     });
 
     it('should process webhook and trigger onAlert callback', async () => {
@@ -393,14 +398,14 @@ describe('@kido/ops-alert-bridge Test Suite', () => {
       });
 
       const res = await bridge.handleRequest(req);
-      assert.equal(res.status, 200);
+      expect(res.status).toBe(200);
 
       const json = (await res.json()) as Record<string, unknown>;
-      assert.equal(json.success, true);
-      assert.equal(json.alertsProcessed, 1);
-      assert.equal(alertedItems.length, 1);
-      assert.equal(alertedItems[0].service, 'Checkout Core API');
-      assert.equal(mockChannel.sentAlerts.length, 1);
+      expect(json.success).toBe(true);
+      expect(json.alertsProcessed).toBe(1);
+      expect(alertedItems.length).toBe(1);
+      expect(alertedItems[0].service).toBe('Checkout Core API');
+      expect(mockChannel.sentAlerts.length).toBe(1);
     });
 
     it('should invoke onError callback when exception happens', async () => {
@@ -427,10 +432,11 @@ describe('@kido/ops-alert-bridge Test Suite', () => {
       });
 
       const res = await bridge.handleRequest(req);
-      assert.equal(res.status, 500);
+      expect(res.status).toBe(500);
       const errObj = capturedError as Error | null;
-      assert.ok(errObj !== null);
-      assert.equal(errObj.message, 'Connection refused by remote peer');
+      expect(errObj !== null).toBeTruthy();
+      if (!errObj) throw new Error('Expected capturedError');
+      expect(errObj.message).toBe('Connection refused by remote peer');
     });
   });
 });

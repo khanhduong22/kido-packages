@@ -1,4 +1,3 @@
-import { createHash, randomUUID } from 'node:crypto';
 import {
   AuditEntry,
   CreateAuditEntryInput,
@@ -48,7 +47,7 @@ export function computeEntryHash(params: {
   const payloadStr = canonicalJsonStringify(params.payload);
   const data = `${params.previousHash}${params.timestamp}${params.userId}${params.action}${payloadStr}${nonce}`;
 
-  return createHash('sha256').update(data).digest('hex');
+  return new Bun.CryptoHasher('sha256').update(data).digest('hex');
 }
 
 /**
@@ -72,7 +71,7 @@ export function createAuditEntry(
   input: CreateAuditEntryInput,
   previousHash: string = GENESIS_HASH
 ): AuditEntry {
-  const id = input.id ?? `audit_${randomUUID()}`;
+  const id = input.id ?? `audit_${crypto.randomUUID()}`;
   const timestamp = input.timestamp ?? Date.now();
   const nonce = input.nonce ?? 0;
 

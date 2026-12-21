@@ -299,7 +299,7 @@ console.log('Transaction verified in shift:', isValid); // true
 ## 🧪 Testing
 
 ```bash
-pnpm run test
-pnpm run typecheck
-pnpm run build
+bun test
+bun run typecheck
+bun run build
 ```

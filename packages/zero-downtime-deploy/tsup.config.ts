@@ -1,7 +1,11 @@
 import { defineConfig } from 'tsup';
 
 export default defineConfig({
-  entry: ['src/index.ts', 'src/cli.ts'],
+  entry: {
+    index: 'src/index.ts',
+    cli: 'src/cli.ts',
+    'leader-guard': 'src/leader-guard/index.ts',
+  },
   format: ['cjs', 'esm'],
   dts: true,
   clean: true,

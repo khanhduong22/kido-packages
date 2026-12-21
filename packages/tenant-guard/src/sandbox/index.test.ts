@@ -1,5 +1,4 @@
-import { describe, it } from 'node:test';
-import assert from 'node:assert/strict';
+import { describe, it, expect } from 'bun:test';
 import {
   DEMO_VIETNAMESE_NAMES,
   PART_TIME_RATES,
@@ -37,13 +36,13 @@ describe('@kido/demo-sandbox — Deep PII & Financial JSONB Sanitizer', () => {
 
     const sanitized = sanitizeStaffProfile(rawUser, 0, { nameMap });
 
-    assert.equal(sanitized.name, DEMO_VIETNAMESE_NAMES[0]);
-    assert.notEqual(sanitized.name, 'Phúc Khánh');
-    assert.equal(sanitized.email, 'staff01@demomart.vn');
-    assert.ok(sanitized.image.startsWith('data:image/svg+xml;utf8,'));
-    assert.ok(PART_TIME_RATES.includes(sanitized.hourlyRate));
-    assert.notEqual(sanitized.hourlyRate, 47500);
-    assert.equal(nameMap.get('Phúc Khánh'), DEMO_VIETNAMESE_NAMES[0]);
+    expect(sanitized.name).toBe(DEMO_VIETNAMESE_NAMES[0]);
+    expect(sanitized.name).not.toBe('Phúc Khánh');
+    expect(sanitized.email).toBe('staff01@demomart.vn');
+    expect(sanitized.image.startsWith('data:image/svg+xml;utf8,')).toBe(true);
+    expect(PART_TIME_RATES.includes(sanitized.hourlyRate)).toBe(true);
+    expect(sanitized.hourlyRate).not.toBe(47500);
+    expect(nameMap.get('Phúc Khánh')).toBe(DEMO_VIETNAMESE_NAMES[0]);
   });
 
   it('recomputes historical JSONB payslip blobs so zero real salary or real PII remains', () => {
@@ -107,29 +106,29 @@ describe('@kido/demo-sandbox — Deep PII & Financial JSONB Sanitizer', () => {
     const serialized = JSON.stringify(recomputed);
 
     // Verify ZERO real PII or real salary figures survive anywhere in the JSONB payload
-    assert.ok(!serialized.includes('Mai Thị Na'));
-    assert.ok(!serialized.includes('maithina4040'));
-    assert.ok(!serialized.includes('AcmeCorp'));
-    assert.ok(!serialized.includes('Acme Corp'));
-    assert.ok(!serialized.includes('62500'));
-    assert.ok(!serialized.includes('250000'));
-    assert.ok(!serialized.includes('375000'));
-    assert.ok(!serialized.includes('185000'));
+    expect(!serialized.includes('Mai Thị Na')).toBe(true);
+    expect(!serialized.includes('maithina4040')).toBe(true);
+    expect(!serialized.includes('AcmeCorp')).toBe(true);
+    expect(!serialized.includes('Acme Corp')).toBe(true);
+    expect(!serialized.includes('62500')).toBe(true);
+    expect(!serialized.includes('250000')).toBe(true);
+    expect(!serialized.includes('375000')).toBe(true);
+    expect(!serialized.includes('185000')).toBe(true);
 
     // Verify mathematical recomputation accuracy:
     // Day 1: 4h * 25,000 = 100,000
     // Day 2: 6h * 25,000 + (6 * 2,000 senior bonus) = 162,000
     // Base salary = 262,000
-    assert.equal(recomputed.hourlyRate, 25000);
-    assert.equal(recomputed.dailyDetails[0].salary, 100000);
-    assert.equal(recomputed.dailyDetails[1].salary, 162000);
-    assert.equal(recomputed.baseSalary, 262000);
-    assert.equal(recomputed.staffName, 'Lê Hoàng Nam');
-    assert.equal(recomputed.email, 'staff01@demomart.vn');
-    assert.equal(recomputed.totalPay, recomputed.netSalary);
-    assert.equal(recomputed.finalNet, recomputed.netSalary);
-    assert.ok(recomputed.dailyDetails[0].shift?.includes('DemoMart'));
-    assert.ok(recomputed.dailyDetails[0].shift?.includes('Lê Hoàng Nam'));
+    expect(recomputed.hourlyRate).toBe(25000);
+    expect(recomputed.dailyDetails[0].salary).toBe(100000);
+    expect(recomputed.dailyDetails[1].salary).toBe(162000);
+    expect(recomputed.baseSalary).toBe(262000);
+    expect(recomputed.staffName).toBe('Lê Hoàng Nam');
+    expect(recomputed.email).toBe('staff01@demomart.vn');
+    expect(recomputed.totalPay).toBe(recomputed.netSalary);
+    expect(recomputed.finalNet).toBe(recomputed.netSalary);
+    expect(recomputed.dailyDetails[0].shift?.includes('DemoMart')).toBe(true);
+    expect(recomputed.dailyDetails[0].shift?.includes('Lê Hoàng Nam')).toBe(true);
   });
 
   it('recomputes FULL_TIME payslip JSONB records accurately via sanitizePayslipRecord', () => {
@@ -157,43 +156,43 @@ describe('@kido/demo-sandbox — Deep PII & Financial JSONB Sanitizer', () => {
       monthlySalary: FULL_TIME_SALARIES[2], // 8,000,000
     });
 
-    assert.equal(result.content.monthlySalary, 8000000);
-    assert.equal(result.content.staffName, 'Phạm Thảo Vy');
-    assert.equal(result.netSalary, result.content.netSalary);
-    assert.ok(!JSON.stringify(result).includes('22500000'));
-    assert.ok(!JSON.stringify(result).includes('Nguyễn Văn Thật'));
+    expect(result.content.monthlySalary).toBe(8000000);
+    expect(result.content.staffName).toBe('Phạm Thảo Vy');
+    expect(result.netSalary).toBe(result.content.netSalary);
+    expect(!JSON.stringify(result).includes('22500000')).toBe(true);
+    expect(!JSON.stringify(result).includes('Nguyễn Văn Thật')).toBe(true);
   });
 
   it('masks real office/home IPs, internal evidence links, and brand names', () => {
     const maskedIp1 = sanitizeIpAddress('118.69.72.14', 0);
     const maskedIp2 = sanitizeIpAddress('14.161.22.105');
 
-    assert.equal(maskedIp1, '103.199.42.10');
-    assert.match(maskedIp2, /^103\.199\.42\.\d+$/);
-    assert.equal(sanitizeIpAddress('0.0.0.0/0'), '0.0.0.0/0');
+    expect(maskedIp1).toBe('103.199.42.10');
+    expect(maskedIp2).toMatch(/^103\.199\.42\.\d+$/);
+    expect(sanitizeIpAddress('0.0.0.0/0')).toBe('0.0.0.0/0');
 
     const rawEvidence =
       'Ảnh chụp đơn hàng tại https://drive.google.com/file/d/1AbCdEfGhIjK/view?usp=sharing và https://s3.ap-southeast-1.amazonaws.com/acme-private/proof.png';
     const cleanEvidence = sanitizeEvidenceLinks(rawEvidence, 'https://demo.demomart.vn/proof.jpg');
-    assert.ok(!cleanEvidence.includes('drive.google.com'));
-    assert.ok(!cleanEvidence.includes('amazonaws.com'));
-    assert.ok(cleanEvidence.includes('https://demo.demomart.vn/proof.jpg'));
+    expect(!cleanEvidence.includes('drive.google.com')).toBe(true);
+    expect(!cleanEvidence.includes('amazonaws.com')).toBe(true);
+    expect(cleanEvidence.includes('https://demo.demomart.vn/proof.jpg')).toBe(true);
 
     const brandText = replaceBrandTerms('Kho vận AcmeCorp & Cửa hàng Acme Corp Quận 1');
-    assert.equal(brandText, 'Kho vận DemoMart & Cửa hàng DemoMart Quận 1');
+    expect(brandText).toBe('Kho vận DemoMart & Cửa hàng DemoMart Quận 1');
 
     const nameMap = new Map([['Trần Văn An', 'Đặng Quốc Bảo']]);
     const freeText = sanitizeText(
       'Nhân viên Trần Văn An (0987654321, an.tran@acme.vn) check-in tại AcmeCorp IP 192.168.1.50 kèm ảnh https://drive.google.com/abc',
       nameMap
     );
-    assert.ok(!freeText.includes('Trần Văn An'));
-    assert.ok(!freeText.includes('0987654321'));
-    assert.ok(!freeText.includes('an.tran@acme.vn'));
-    assert.ok(!freeText.includes('192.168.1.50'));
-    assert.ok(!freeText.includes('drive.google.com'));
-    assert.ok(freeText.includes('Đặng Quốc Bảo'));
-    assert.ok(freeText.includes('DemoMart'));
+    expect(!freeText.includes('Trần Văn An')).toBe(true);
+    expect(!freeText.includes('0987654321')).toBe(true);
+    expect(!freeText.includes('an.tran@acme.vn')).toBe(true);
+    expect(!freeText.includes('192.168.1.50')).toBe(true);
+    expect(!freeText.includes('drive.google.com')).toBe(true);
+    expect(freeText.includes('Đặng Quốc Bảo')).toBe(true);
+    expect(freeText.includes('DemoMart')).toBe(true);
   });
 });
 
@@ -221,77 +220,77 @@ describe('@kido/demo-sandbox — Super App Module Studio Manager', () => {
       enforceCoreModules: true,
     });
 
-    assert.equal(studio.getCatalog().length, 6);
+    expect(studio.getCatalog().length).toBe(6);
 
     // Initial config has all modules enabled
     const initial = await studio.getConfig();
-    assert.equal(initial.attendance, true);
-    assert.equal(initial.gamification, true);
+    expect(initial.attendance).toBe(true);
+    expect(initial.gamification).toBe(true);
 
     // Apply RETAIL_CORE preset
     const retail = await studio.applyPreset('RETAIL_CORE');
-    assert.deepEqual(retail, MODULE_PRESETS.RETAIL_CORE);
-    assert.equal(await studio.isModuleEnabled('gamification'), false);
-    assert.equal(await studio.isModuleEnabled('payroll'), true);
+    expect(retail).toEqual(MODULE_PRESETS.RETAIL_CORE);
+    expect(await studio.isModuleEnabled('gamification')).toBe(false);
+    expect(await studio.isModuleEnabled('payroll')).toBe(true);
 
     // Core module 'attendance' cannot be disabled when enforceCoreModules is true
     const afterAttemptDisableCore = await studio.updateConfig({ attendance: false });
-    assert.equal(afterAttemptDisableCore.attendance, true);
+    expect(afterAttemptDisableCore.attendance).toBe(true);
 
     // Toggle 'gamification' back on
     const toggled = await studio.toggleModule('gamification');
-    assert.equal(toggled.gamification, true);
+    expect(toggled.gamification).toBe(true);
 
     // Simulate Redis outage and verify resilient in-memory fallback
     shouldFailRedis = true;
     const fallbackUpdate = await studio.updateConfig({ piecework: false });
-    assert.equal(fallbackUpdate.piecework, false);
+    expect(fallbackUpdate.piecework).toBe(false);
     const fallbackRead = await studio.getConfig();
-    assert.equal(fallbackRead.piecework, false);
+    expect(fallbackRead.piecework).toBe(false);
 
     // Recover Redis and reset
     shouldFailRedis = false;
     const resetState = await studio.reset();
-    assert.deepEqual(resetState, MODULE_PRESETS.FULL_SUITE);
+    expect(resetState).toEqual(MODULE_PRESETS.FULL_SUITE);
   });
 });
 
 describe('@kido/demo-sandbox — Zero-Login Persona Guard & Destructive Route Blocker', () => {
   it('resolves zero-login demo personas from headers, query params, and cookies', () => {
-    assert.equal(resolveDemoPersona({ 'x-demo-persona': 'staff' }), 'STAFF');
-    assert.equal(resolveDemoPersona({ 'x-demo-role': 'PARTNER' }), 'ADMIN');
-    assert.equal(resolveDemoPersona(null, '?persona=guest'), 'GUEST');
-    assert.equal(resolveDemoPersona(null, null, 'theme=dark; demo_role=USER'), 'STAFF');
-    assert.equal(resolveDemoPersona(null, null, null, 'ADMIN'), 'ADMIN');
+    expect(resolveDemoPersona({ 'x-demo-persona': 'staff' })).toBe('STAFF');
+    expect(resolveDemoPersona({ 'x-demo-role': 'PARTNER' })).toBe('ADMIN');
+    expect(resolveDemoPersona(null, '?persona=guest')).toBe('GUEST');
+    expect(resolveDemoPersona(null, null, 'theme=dark; demo_role=USER')).toBe('STAFF');
+    expect(resolveDemoPersona(null, null, null, 'ADMIN')).toBe('ADMIN');
 
     const guard = new ZeroLoginPersonaGuard({ defaultPersona: 'ADMIN' });
     const staffProfile = guard.resolvePersona({
       headers: { 'x-demo-persona': 'STAFF' },
     });
-    assert.equal(staffProfile.persona, 'STAFF');
-    assert.equal(staffProfile.email, 'staff01@demomart.vn');
-    assert.ok(staffProfile.image.startsWith('data:image/svg+xml;utf8,'));
+    expect(staffProfile.persona).toBe('STAFF');
+    expect(staffProfile.email).toBe('staff01@demomart.vn');
+    expect(staffProfile.image.startsWith('data:image/svg+xml;utf8,')).toBe(true);
   });
 
   it('blocks destructive and sensitive endpoints in public demo mode while allowing interactive sandbox routes', () => {
     // Blocked destructive / sensitive endpoints
-    assert.equal(isBlockedInDemoSandbox('POST', '/api/tenants/backup'), true);
-    assert.equal(isBlockedInDemoSandbox('POST', '/api/system/wipe'), true);
-    assert.equal(isBlockedInDemoSandbox('POST', '/api/auth/change-password'), true);
-    assert.equal(isBlockedInDemoSandbox('DELETE', '/api/users/oauth-tokens'), true);
-    assert.equal(isBlockedInDemoSandbox('DELETE', '/api/tenants/org-123'), true);
+    expect(isBlockedInDemoSandbox('POST', '/api/tenants/backup')).toBe(true);
+    expect(isBlockedInDemoSandbox('POST', '/api/system/wipe')).toBe(true);
+    expect(isBlockedInDemoSandbox('POST', '/api/auth/change-password')).toBe(true);
+    expect(isBlockedInDemoSandbox('DELETE', '/api/users/oauth-tokens')).toBe(true);
+    expect(isBlockedInDemoSandbox('DELETE', '/api/tenants/org-123')).toBe(true);
 
     const detail = evaluateDemoEndpointGuard('POST', '/api/tenants/backup');
-    assert.equal(detail.blocked, true);
-    assert.equal(detail.status, 403);
-    assert.equal(detail.code, 'DEMO_SANDBOX_RESTRICTED');
+    expect(detail.blocked).toBe(true);
+    expect(detail.status).toBe(403);
+    expect(detail.code).toBe('DEMO_SANDBOX_RESTRICTED');
 
     // Allowed interactive sandbox endpoints
-    assert.equal(isBlockedInDemoSandbox('POST', '/api/demo/reset'), false);
-    assert.equal(isBlockedInDemoSandbox('POST', '/api/demo/switch-role'), false);
-    assert.equal(isBlockedInDemoSandbox('POST', '/api/demo/modules'), false);
-    assert.equal(isBlockedInDemoSandbox('POST', '/api/checkins'), false);
-    assert.equal(isBlockedInDemoSandbox('GET', '/api/payslips'), false);
+    expect(isBlockedInDemoSandbox('POST', '/api/demo/reset')).toBe(false);
+    expect(isBlockedInDemoSandbox('POST', '/api/demo/switch-role')).toBe(false);
+    expect(isBlockedInDemoSandbox('POST', '/api/demo/modules')).toBe(false);
+    expect(isBlockedInDemoSandbox('POST', '/api/checkins')).toBe(false);
+    expect(isBlockedInDemoSandbox('GET', '/api/payslips')).toBe(false);
 
     // Custom block rules
     const customRules = [
@@ -301,18 +300,17 @@ describe('@kido/demo-sandbox — Zero-Login Persona Guard & Destructive Route Bl
         reason: 'Payroll period deletion is locked in demo.',
       },
     ];
-    assert.equal(isBlockedInDemoSandbox('DELETE', '/api/payroll/periods/2026-10', customRules), true);
-    assert.equal(isBlockedInDemoSandbox('GET', '/api/payroll/periods/2026-10', customRules), false);
+    expect(isBlockedInDemoSandbox('DELETE', '/api/payroll/periods/2026-10', customRules)).toBe(true);
+    expect(isBlockedInDemoSandbox('GET', '/api/payroll/periods/2026-10', customRules)).toBe(false);
   });
 
   it('enforces database safety lock to prevent running demo sanitizer against production DB', () => {
-    assert.throws(
-      () => assertSafeDemoDatabaseUrl('postgresql://prod_user:secret@aws-rds.prod.internal:5432/acme_prod', 'production'),
-      /SAFETY LOCK/
-    );
+    expect(() =>
+      assertSafeDemoDatabaseUrl('postgresql://prod_user:secret@aws-rds.prod.internal:5432/acme_prod', 'production')
+    ).toThrow(/SAFETY LOCK/);
 
-    assert.doesNotThrow(() =>
+    expect(() =>
       assertSafeDemoDatabaseUrl('postgresql://postgres:postgres@localhost:5432/checkin_demo_db', 'production')
-    );
+    ).not.toThrow();
   });
 });

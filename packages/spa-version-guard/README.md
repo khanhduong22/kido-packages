@@ -195,7 +195,7 @@ export async function executeEnterpriseVersionRollout(currentVersion: string) {
 
 ```bash
 # Trong monorepo
-pnpm add @kido/spa-version-guard
+bun add @kido/spa-version-guard
 
 # Hoặc qua bun/npm
 bun add @kido/spa-version-guard

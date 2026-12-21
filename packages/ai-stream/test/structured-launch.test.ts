@@ -1,8 +1,7 @@
 /**
  * @kido/ai-stream - Level 19 Full-Stack AI Production Delivery Test Suite
  */
-import { describe, it } from 'node:test';
-import assert from 'node:assert/strict';
+import { describe, it, expect } from 'bun:test';
 
 import {
   parsePartialJson,
@@ -68,42 +67,42 @@ describe('Level 19 Full-Stack AI Production Delivery (`structured-launch`)', () 
       const midStream =
         '```json\n{"reply":"Gợi ý \\"Kido\\" 🎨","cards":[{"sku":"ART-M","name":"Áo thun họa sĩ \\"Sáng Tạo\\"';
       const r1 = parsePartialJson<ProductCardEnvelope>(midStream);
-      assert.equal(r1.ok, true);
-      assert.equal(r1.isComplete, false);
-      assert.equal(r1.strippedMarkdownFence, true);
-      assert.equal(r1.value?.reply, 'Gợi ý "Kido" 🎨');
-      assert.equal(r1.value?.cards[0]?.name, 'Áo thun họa sĩ "Sáng Tạo"');
-      assert.ok(r1.autoClosedCount >= 3);
+      expect(r1.ok).toBe(true);
+      expect(r1.isComplete).toBe(false);
+      expect(r1.strippedMarkdownFence).toBe(true);
+      expect(r1.value?.reply).toBe('Gợi ý "Kido" 🎨');
+      expect(r1.value?.cards[0]?.name).toBe('Áo thun họa sĩ "Sáng Tạo"');
+      expect(r1.autoClosedCount >= 3).toBeTruthy();
 
       // Incomplete trailing key, colon, comma, partial number, partial literal, and partial \u00 escape
       const trailingKey = parsePartialJson<{ a: number; b?: string }>('{"a": 1, "na');
-      assert.equal(trailingKey.ok, true);
-      assert.deepEqual(trailingKey.value, { a: 1 });
-      assert.equal(trailingKey.droppedIncompleteTail, true);
+      expect(trailingKey.ok).toBe(true);
+      expect(trailingKey.value).toEqual({ a: 1 });
+      expect(trailingKey.droppedIncompleteTail).toBe(true);
 
       const trailingColon = parsePartialJson<{ a: number }>('{"a": 1, "name": ');
-      assert.equal(trailingColon.ok, true);
-      assert.deepEqual(trailingColon.value, { a: 1 });
+      expect(trailingColon.ok).toBe(true);
+      expect(trailingColon.value).toEqual({ a: 1 });
 
       const partialNum = parsePartialJson<{ price: number }>('{"price": 145.');
-      assert.equal(partialNum.ok, true);
-      assert.deepEqual(partialNum.value, { price: 145 });
+      expect(partialNum.ok).toBe(true);
+      expect(partialNum.value).toEqual({ price: 145 });
 
       const partialBool = parsePartialJson<{ ok: boolean; draft?: boolean }>('{"ok": true, "draft": tr');
-      assert.equal(partialBool.ok, true);
-      assert.deepEqual(partialBool.value, { ok: true });
+      expect(partialBool.ok).toBe(true);
+      expect(partialBool.value).toEqual({ ok: true });
 
       const partialEscape = parsePartialJson<{ title: string }>('{"title": "Màu nước \\u00e');
-      assert.equal(partialEscape.ok, true);
-      assert.deepEqual(partialEscape.value, { title: 'Màu nước ' });
+      expect(partialEscape.ok).toBe(true);
+      expect(partialEscape.value).toEqual({ title: 'Màu nước ' });
 
       const completeFence = parsePartialJson<{ ok: boolean }>('```json\n{"ok":true}\n```');
-      assert.equal(completeFence.ok, true);
-      assert.equal(completeFence.isComplete, true);
-      assert.equal(completeFence.strippedMarkdownFence, true);
+      expect(completeFence.ok).toBe(true);
+      expect(completeFence.isComplete).toBe(true);
+      expect(completeFence.strippedMarkdownFence).toBe(true);
 
-      assert.equal(parsePartialJson('```json').ok, false);
-      assert.equal(parsePartialJson('   ').ok, false);
+      expect(parsePartialJson('```json').ok).toBe(false);
+      expect(parsePartialJson('   ').ok).toBe(false);
     });
 
     it('emits completed cards progressively as each {...} closes while ignoring braces inside strings', () => {
@@ -113,29 +112,26 @@ describe('Level 19 Full-Stack AI Production Delivery (`structured-launch`)', () 
         onCard: (_card, idx) => seenCallbacks.push(idx),
       });
 
-      assert.deepEqual(extractor.pushChunk('```json\n{"warnings":["none"],"reply":"Top picks","cards":['), []);
-      assert.deepEqual(
-        extractor.pushChunk('{"sku":"BH-300","name":"Giấy Baohong {300gsm}","size":"A4","priceVnd":145000'),
-        []
-      );
+      expect(extractor.pushChunk('```json\n{"warnings":["none"],"reply":"Top picks","cards":[')).toEqual([]);
+      expect(extractor.pushChunk('{"sku":"BH-300","name":"Giấy Baohong {300gsm}","size":"A4","priceVnd":145000')).toEqual([]);
 
       // Card 1 closes, Card 2 opens mid-chunk
       const batch1 = extractor.pushChunk(',"inStock":true,"meta":{"finish":"cold_press"}},{"sku":"ART-M","name":"Áo ');
-      assert.equal(batch1.length, 1);
-      assert.equal(batch1[0].sku, 'BH-300');
-      assert.equal(batch1[0].meta?.finish, 'cold_press');
-      assert.equal(extractor.getPartialSnapshot<ProductCardEnvelope>().value?.cards.length, 2);
+      expect(batch1.length).toBe(1);
+      expect(batch1[0].sku).toBe('BH-300');
+      expect(batch1[0].meta?.finish).toBe('cold_press');
+      expect(extractor.getPartialSnapshot<ProductCardEnvelope>().value?.cards.length).toBe(2);
 
       // Card 2 closes + trailing footer object after cards array must be ignored
       const batch2 = extractor.pushChunk('size M","size":"M","priceVnd":245000,"inStock":true}],"footer":{"note":"ok"}}\n```');
-      assert.equal(batch2.length, 1);
-      assert.equal(batch2[0].sku, 'ART-M');
-      assert.equal(extractor.getCards().length, 2);
-      assert.deepEqual(seenCallbacks, [0, 1]);
+      expect(batch2.length).toBe(1);
+      expect(batch2[0].sku).toBe('ART-M');
+      expect(extractor.getCards().length).toBe(2);
+      expect(seenCallbacks).toEqual([0, 1]);
 
       extractor.reset();
-      assert.equal(extractor.getCards().length, 0);
-      assert.ok(new StreamingProductCardExtractor().pushChunk('[{"sku":"X1"}]').length === 1);
+      expect(extractor.getCards().length).toBe(0);
+      expect(new StreamingProductCardExtractor().pushChunk('[{"sku":"X1"}]').length === 1).toBeTruthy();
     });
   });
 
@@ -151,8 +147,8 @@ describe('Level 19 Full-Stack AI Production Delivery (`structured-launch`)', () 
         query: 'Áo thun họa sĩ size M còn hàng không shop?',
         payload: '{"reply":"ok","cards":[{"sku":' as unknown as ProductCardEnvelope,
       });
-      assert.equal(malformed.stored, false);
-      assert.ok(malformed.errors[0].includes('invalid_json'));
+      expect(malformed.stored).toBe(false);
+      expect(malformed.errors[0].includes('invalid_json')).toBeTruthy();
 
       const badNumber = await gate.store({
         query: 'Áo thun họa sĩ size M còn hàng không shop?',
@@ -161,31 +157,31 @@ describe('Level 19 Full-Stack AI Production Delivery (`structured-launch`)', () 
           cards: [{ sku: 'ART-M', name: 'Áo thun', size: 'M', priceVnd: Number.NaN, inStock: true }],
         },
       });
-      assert.equal(badNumber.stored, false);
-      assert.ok(badNumber.errors.some((e) => e.includes('finite number')));
+      expect(badNumber.stored).toBe(false);
+      expect(badNumber.errors.some((e) => e.includes('finite number'))).toBeTruthy();
 
       const emptyCards = await gate.store({
         query: 'Áo thun họa sĩ size M còn hàng không shop?',
         payload: { reply: 'Empty', cards: [] },
       });
-      assert.equal(emptyCards.stored, false);
-      assert.equal(gate.getStats().writeBlockedInvalidJson, 3);
-      assert.equal(gate.getStats().size, 0);
+      expect(emptyCards.stored).toBe(false);
+      expect(gate.getStats().writeBlockedInvalidJson).toBe(3);
+      expect(gate.getStats().size).toBe(0);
 
       // Simulate legacy corrupt L2 payload hydrated prior to write-gate rollout
       await gate.importUnvalidatedEntry({
         query: 'Giấy vẽ Baohong 300gsm còn hàng không?',
         rawPayload: '{"reply":"broken","cards":[]}',
       });
-      assert.equal(gate.getStats().size, 1);
+      expect(gate.getStats().size).toBe(1);
 
       const evictedLookup = await gate.lookup('Giấy vẽ Baohong 300gsm còn hàng không?');
-      assert.equal(evictedLookup.hit, false);
-      assert.equal(evictedLookup.readEvictedInvalidJson, true);
-      assert.equal(gate.getStats().readEvictedInvalidJson, 1);
-      assert.equal(gate.getStats().size, 0);
+      expect(evictedLookup.hit).toBe(false);
+      expect(evictedLookup.readEvictedInvalidJson).toBe(true);
+      expect(gate.getStats().readEvictedInvalidJson).toBe(1);
+      expect(gate.getStats().size).toBe(0);
 
-      assert.equal(validateStrictJsonPayload({ reply: '', cards: [] }, PRODUCT_CARD_SCHEMA).valid, false);
+      expect(validateStrictJsonPayload({ reply: '', cards: [] }, PRODUCT_CARD_SCHEMA).valid).toBe(false);
     });
 
     it('hits Vietnamese paraphrases for size M while strictly blocking size M -> size L collisions', async () => {
@@ -203,20 +199,20 @@ describe('Level 19 Full-Stack AI Production Delivery (`structured-launch`)', () 
         query: 'Áo thun họa sĩ size M còn hàng không shop?',
         payload: JSON.stringify(sizeMPayload),
       });
-      assert.equal(stored.stored, true);
-      assert.equal(stored.entityFingerprint, 'sizes:m');
+      expect(stored.stored).toBe(true);
+      expect(stored.entityFingerprint).toBe('sizes:m');
 
       const paraphraseHit = await gate.lookup('Shop ơi áo thun họa sĩ cỡ M còn không ạ?');
-      assert.equal(paraphraseHit.hit, true);
-      assert.equal(paraphraseHit.status, 'HIT_SEMANTIC');
-      assert.ok(paraphraseHit.similarity >= 0.95);
-      assert.equal(paraphraseHit.payload?.cards[0].size, 'M');
+      expect(paraphraseHit.hit).toBe(true);
+      expect(paraphraseHit.status).toBe('HIT_SEMANTIC');
+      expect(paraphraseHit.similarity >= 0.95).toBeTruthy();
+      expect(paraphraseHit.payload?.cards[0].size).toBe('M');
 
       const sizeLMiss = await gate.lookup('Áo thun họa sĩ size L còn hàng không shop?');
-      assert.equal(sizeLMiss.hit, false);
-      assert.equal(sizeLMiss.entityFingerprint, 'sizes:l');
-      assert.equal(sizeLMiss.entityMismatchBlocked, true);
-      assert.equal(gate.getStats().entityMismatchBlockedCount, 1);
+      expect(sizeLMiss.hit).toBe(false);
+      expect(sizeLMiss.entityFingerprint).toBe('sizes:l');
+      expect(sizeLMiss.entityMismatchBlocked).toBe(true);
+      expect(gate.getStats().entityMismatchBlockedCount).toBe(1);
     });
   });
 
@@ -229,14 +225,14 @@ describe('Level 19 Full-Stack AI Production Delivery (`structured-launch`)', () 
         id: 'w-2\n',
         timestampMs: 1_700_000_000_000,
       });
-      assert.ok(rawFrame.startsWith('event: waiting\nid: w-2\ndata: '));
+      expect(rawFrame.startsWith('event: waiting\nid: w-2\ndata: ')).toBeTruthy();
       const parsed = parseSseWaitingFrame(rawFrame);
-      assert.equal(parsed?.status, 'waiting');
-      assert.equal(parsed?.attempt, 2);
-      assert.equal(parsed?.delayMs, 340);
-      assert.equal(parsed?.reason, '429 rate limit injected');
-      assert.equal(parsed?.id, 'w-2');
-      assert.equal(parseSseWaitingFrame('event: delta\ndata: {"ok":true}\n\n'), null);
+      expect(parsed?.status).toBe('waiting');
+      expect(parsed?.attempt).toBe(2);
+      expect(parsed?.delayMs).toBe(340);
+      expect(parsed?.reason).toBe('429 rate limit injected');
+      expect(parsed?.id).toBe('w-2');
+      expect(parseSseWaitingFrame('event: delta\ndata: {"ok":true}\n\n')).toBe(null);
 
       let upstreamCalls = 0;
       const stream = streamWithWaitingFeedback({
@@ -263,17 +259,17 @@ describe('Level 19 Full-Stack AI Production Delivery (`structured-launch`)', () 
       });
 
       const sseText = await new Response(stream).text();
-      assert.ok(sseText.startsWith(': stream-open\n\n'));
-      assert.ok(sseText.endsWith('data: [DONE]\n\n'));
+      expect(sseText.startsWith(': stream-open\n\n')).toBeTruthy();
+      expect(sseText.endsWith('data: [DONE]\n\n')).toBeTruthy();
 
       const waitingBlocks = sseText
         .split('\n\n')
         .map((blk) => parseSseWaitingFrame(blk))
         .filter((ev): ev is NonNullable<typeof ev> => ev !== null);
-      assert.equal(waitingBlocks.length, 2);
-      assert.equal(waitingBlocks[0].attempt, 0);
-      assert.equal(waitingBlocks[1].attempt, 1);
-      assert.ok(sseText.includes('data: {"reply":"Ready","cards":'));
+      expect(waitingBlocks.length).toBe(2);
+      expect(waitingBlocks[0].attempt).toBe(0);
+      expect(waitingBlocks[1].attempt).toBe(1);
+      expect(sseText.includes('data: {"reply":"Ready","cards":')).toBeTruthy();
     });
   });
 
@@ -281,55 +277,55 @@ describe('Level 19 Full-Stack AI Production Delivery (`structured-launch`)', () 
     it('proves all 5 failure modes fail SLAs while three_star_launch hits 355,785 UC 3-Star record', async () => {
       const sim = await simulateLevel19AiFeatureLaunch();
 
-      assert.equal(sim.comparisons.small_model.passedAccuracySla, false);
-      assert.equal(sim.comparisons.small_model.passedSla, false);
+      expect(sim.comparisons.small_model.passedAccuracySla).toBe(false);
+      expect(sim.comparisons.small_model.passedSla).toBe(false);
 
-      assert.equal(sim.comparisons.free_text_json.passedAnsweredSla, false);
-      assert.ok(sim.comparisons.free_text_json.brokenJsonDroppedCount > 0);
-      assert.equal(sim.comparisons.free_text_json.passedSla, false);
+      expect(sim.comparisons.free_text_json.passedAnsweredSla).toBe(false);
+      expect(sim.comparisons.free_text_json.brokenJsonDroppedCount > 0).toBeTruthy();
+      expect(sim.comparisons.free_text_json.passedSla).toBe(false);
 
-      assert.equal(sim.comparisons.no_semantic_cache.passedCostSla, false);
-      assert.ok(sim.comparisons.no_semantic_cache.costPerTaskUc > 410_000);
-      assert.equal(sim.comparisons.no_semantic_cache.passedSla, false);
+      expect(sim.comparisons.no_semantic_cache.passedCostSla).toBe(false);
+      expect(sim.comparisons.no_semantic_cache.costPerTaskUc > 410_000).toBeTruthy();
+      expect(sim.comparisons.no_semantic_cache.passedSla).toBe(false);
 
-      assert.equal(sim.comparisons.loose_semantic_cache.passedAccuracySla, false);
-      assert.equal(sim.comparisons.loose_semantic_cache.passedSla, false);
+      expect(sim.comparisons.loose_semantic_cache.passedAccuracySla).toBe(false);
+      expect(sim.comparisons.loose_semantic_cache.passedSla).toBe(false);
 
-      assert.equal(sim.comparisons.no_backoff_retry.passedAnsweredSla, false);
-      assert.ok(sim.comparisons.no_backoff_retry.rateLimited429Count > 0);
-      assert.equal(sim.comparisons.no_backoff_retry.passedSla, false);
+      expect(sim.comparisons.no_backoff_retry.passedAnsweredSla).toBe(false);
+      expect(sim.comparisons.no_backoff_retry.rateLimited429Count > 0).toBeTruthy();
+      expect(sim.comparisons.no_backoff_retry.passedSla).toBe(false);
 
-      assert.equal(sim.strategy, 'three_star_launch');
-      assert.equal(sim.totalTicks, 180);
-      assert.equal(sim.totalTasks, 960);
-      assert.ok(sim.answeredPct >= 99.9);
-      assert.ok(sim.ttftMs <= 2_000);
-      assert.ok(sim.accuracyPct >= 94);
-      assert.equal(sim.costPerTaskUc, 355_785);
-      assert.equal(sim.costPerTaskCents, 0.3558);
-      assert.equal(sim.budgetUc, 410_000);
-      assert.equal(sim.passedSla, true);
-      assert.equal(sim.isThreeStarRecord, true);
+      expect(sim.strategy).toBe('three_star_launch');
+      expect(sim.totalTicks).toBe(180);
+      expect(sim.totalTasks).toBe(960);
+      expect(sim.answeredPct >= 99.9).toBeTruthy();
+      expect(sim.ttftMs <= 2_000).toBeTruthy();
+      expect(sim.accuracyPct >= 94).toBeTruthy();
+      expect(sim.costPerTaskUc).toBe(355_785);
+      expect(sim.costPerTaskCents).toBe(0.3558);
+      expect(sim.budgetUc).toBe(410_000);
+      expect(sim.passedSla).toBe(true);
+      expect(sim.isThreeStarRecord).toBe(true);
 
-      assert.equal(sim.probes.partialStreamCardsExtracted, 2);
-      assert.equal(sim.probes.writeBlockedInvalidJson, 1);
-      assert.equal(sim.probes.sizeIsolationBlocked, true);
-      assert.equal(sim.probes.waitingFramesBridged, 1);
+      expect(sim.probes.partialStreamCardsExtracted).toBe(2);
+      expect(sim.probes.writeBlockedInvalidJson).toBe(1);
+      expect(sim.probes.sizeIsolationBlocked).toBe(true);
+      expect(sim.probes.waitingFramesBridged).toBe(1);
 
       const noStream = await simulateLevel19AiFeatureLaunch({ stream: false });
-      assert.equal(noStream.passedTtftSla, false);
-      assert.equal(noStream.passedSla, false);
+      expect(noStream.passedTtftSla).toBe(false);
+      expect(noStream.passedSla).toBe(false);
     });
 
     it('re-exports structured-launch APIs cleanly from package root index.ts without collisions', () => {
-      assert.equal(typeof rootPackage.parsePartialJson, 'function');
-      assert.equal(typeof rootPackage.StreamingProductCardExtractor, 'function');
-      assert.equal(typeof rootPackage.validateStrictJsonPayload, 'function');
-      assert.equal(typeof rootPackage.ValidatedSemanticCacheGate, 'function');
-      assert.equal(typeof rootPackage.formatSseWaitingFrame, 'function');
-      assert.equal(typeof rootPackage.parseSseWaitingFrame, 'function');
-      assert.equal(typeof rootPackage.streamWithWaitingFeedback, 'function');
-      assert.equal(typeof rootPackage.simulateLevel19AiFeatureLaunch, 'function');
+      expect(typeof rootPackage.parsePartialJson).toBe('function');
+      expect(typeof rootPackage.StreamingProductCardExtractor).toBe('function');
+      expect(typeof rootPackage.validateStrictJsonPayload).toBe('function');
+      expect(typeof rootPackage.ValidatedSemanticCacheGate).toBe('function');
+      expect(typeof rootPackage.formatSseWaitingFrame).toBe('function');
+      expect(typeof rootPackage.parseSseWaitingFrame).toBe('function');
+      expect(typeof rootPackage.streamWithWaitingFeedback).toBe('function');
+      expect(typeof rootPackage.simulateLevel19AiFeatureLaunch).toBe('function');
     });
   });
 });

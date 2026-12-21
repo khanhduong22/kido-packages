@@ -1,5 +1,4 @@
-import { describe, it } from 'node:test';
-import assert from 'node:assert/strict';
+import { describe, it, expect } from 'bun:test';
 import { runCli } from '../src/cli';
 
 describe('@kido/cli: CLI Entrypoint (runCli)', () => {
@@ -12,12 +11,12 @@ describe('@kido/cli: CLI Entrypoint (runCli)', () => {
 
     try {
       await runCli(['--help']);
-      assert.ok(output.includes('kido-bag'));
-      assert.ok(output.includes('USAGE:'));
-      assert.ok(output.includes('COMMANDS:'));
-      assert.ok(output.includes('list'));
-      assert.ok(output.includes('add'));
-      assert.ok(output.includes('info'));
+      expect(output.includes('kido-bag')).toBeTruthy();
+      expect(output.includes('USAGE:')).toBeTruthy();
+      expect(output.includes('COMMANDS:')).toBeTruthy();
+      expect(output.includes('list')).toBeTruthy();
+      expect(output.includes('add')).toBeTruthy();
+      expect(output.includes('info')).toBeTruthy();
     } finally {
       console.log = originalLog;
     }
@@ -32,7 +31,7 @@ describe('@kido/cli: CLI Entrypoint (runCli)', () => {
 
     try {
       await runCli(['--version']);
-      assert.ok(output.includes('kido-bag v1.0.0'));
+      expect(output.includes('kido-bag v1.0.0')).toBeTruthy();
     } finally {
       console.log = originalLog;
     }
@@ -48,10 +47,10 @@ describe('@kido/cli: CLI Entrypoint (runCli)', () => {
     try {
       await runCli(['list', '--json']);
       const parsed = JSON.parse(output);
-      assert.ok(Array.isArray(parsed.pillars));
-      assert.ok(Array.isArray(parsed.blueprints));
-      assert.strictEqual(parsed.pillars.length, 6);
-      assert.strictEqual(parsed.blueprints.length, 12);
+      expect(Array.isArray(parsed.pillars)).toBeTruthy();
+      expect(Array.isArray(parsed.blueprints)).toBeTruthy();
+      expect(parsed.pillars.length).toBe(6);
+      expect(parsed.blueprints.length).toBe(12);
     } finally {
       console.log = originalLog;
     }
@@ -67,9 +66,9 @@ describe('@kido/cli: CLI Entrypoint (runCli)', () => {
     try {
       await runCli(['info', 'slotted-counter']);
       const plain = output.replace(/\x1b\[[0-9;]*m/g, '');
-      assert.ok(plain.includes('ISOLATED SLICE: slotted-counter'));
-      assert.ok(plain.includes('@kido/hot-counter'));
-      assert.ok(plain.includes('SlottedCounter'));
+      expect(plain.includes('ISOLATED SLICE: slotted-counter')).toBeTruthy();
+      expect(plain.includes('@kido/hot-counter')).toBeTruthy();
+      expect(plain.includes('SlottedCounter')).toBeTruthy();
     } finally {
       console.log = originalLog;
     }
@@ -85,8 +84,8 @@ describe('@kido/cli: CLI Entrypoint (runCli)', () => {
     try {
       await runCli(['add', 'slotted-counter', '--dry-run']);
       const plain = output.replace(/\x1b\[[0-9;]*m/g, '');
-      assert.ok(plain.includes('[DRY RUN] Would install: slotted-counter'));
-      assert.ok(plain.includes('slotted-counter.ts'));
+      expect(plain.includes('[DRY RUN] Would install: slotted-counter')).toBeTruthy();
+      expect(plain.includes('slotted-counter.ts')).toBeTruthy();
     } finally {
       console.log = originalLog;
     }

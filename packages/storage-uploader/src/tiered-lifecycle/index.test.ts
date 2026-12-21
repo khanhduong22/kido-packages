@@ -1,5 +1,4 @@
-import assert from 'node:assert/strict';
-import test, { describe } from 'node:test';
+import { describe, test, expect } from 'bun:test';
 import {
   DEFAULT_COLD_COMPRESSION_FORMAT,
   DEFAULT_COLD_QUALITY,
@@ -23,14 +22,14 @@ describe('3-Tier Zero-Cost Storage Lifecycle & Cold AVIF Archiver', () => {
   // Test 1: Defaults & Configuration
   // ==========================================
   test('DEFAULT_TIERED_LIFECYCLE_POLICY contains 8.5GiB R2 cap, 90d/365d windows, and minAccessCountToStayHot=1 (0 views to demote)', () => {
-    assert.equal(DEFAULT_TIERED_LIFECYCLE_POLICY.r2HardCapBytes, DEFAULT_R2_HARD_CAP_BYTES_LIFECYCLE);
-    assert.equal(DEFAULT_TIERED_LIFECYCLE_POLICY.r2HardCapBytes, Math.floor(8.5 * 1024 * 1024 * 1024));
-    assert.equal(DEFAULT_TIERED_LIFECYCLE_POLICY.hotToWarmDays, 90);
-    assert.equal(DEFAULT_TIERED_LIFECYCLE_POLICY.warmToColdDays, 365);
-    assert.equal(DEFAULT_TIERED_LIFECYCLE_POLICY.minAccessCountToStayHot, 1);
-    assert.equal(DEFAULT_TIERED_LIFECYCLE_POLICY.coldCompressionFormat, 'avif');
-    assert.equal(DEFAULT_TIERED_LIFECYCLE_POLICY.coldQuality, 72);
-    assert.equal(DEFAULT_TIERED_LIFECYCLE_POLICY.estimatedCompressionRatio, 0.22);
+    expect(DEFAULT_TIERED_LIFECYCLE_POLICY.r2HardCapBytes).toBe(DEFAULT_R2_HARD_CAP_BYTES_LIFECYCLE);
+    expect(DEFAULT_TIERED_LIFECYCLE_POLICY.r2HardCapBytes).toBe(Math.floor(8.5 * 1024 * 1024 * 1024));
+    expect(DEFAULT_TIERED_LIFECYCLE_POLICY.hotToWarmDays).toBe(90);
+    expect(DEFAULT_TIERED_LIFECYCLE_POLICY.warmToColdDays).toBe(365);
+    expect(DEFAULT_TIERED_LIFECYCLE_POLICY.minAccessCountToStayHot).toBe(1);
+    expect(DEFAULT_TIERED_LIFECYCLE_POLICY.coldCompressionFormat).toBe('avif');
+    expect(DEFAULT_TIERED_LIFECYCLE_POLICY.coldQuality).toBe(72);
+    expect(DEFAULT_TIERED_LIFECYCLE_POLICY.estimatedCompressionRatio).toBe(0.22);
   });
 
   // ==========================================
@@ -42,18 +41,18 @@ describe('3-Tier Zero-Cost Storage Lifecycle & Cold AVIF Archiver', () => {
 
     // Positional signature
     const result = resolveUploadTargetTier(incomingBytes, currentR2Bytes);
-    assert.equal(result.targetTier, 'r2_hot');
-    assert.equal(result.tier, 'r2_hot');
-    assert.equal(result.allowedInR2, true);
-    assert.match(result.reason, /routed to r2_hot/);
+    expect(result.targetTier).toBe('r2_hot');
+    expect(result.tier).toBe('r2_hot');
+    expect(result.allowedInR2).toBe(true);
+    expect(result.reason).toMatch(/routed to r2_hot/);
 
     // Options object signature
     const optionsResult = resolveUploadTargetTier({
       incomingFileBytes: incomingBytes,
       r2CurrentUsedBytes: currentR2Bytes,
     });
-    assert.equal(optionsResult.targetTier, 'r2_hot');
-    assert.equal(optionsResult.allowedInR2, true);
+    expect(optionsResult.targetTier).toBe('r2_hot');
+    expect(optionsResult.allowedInR2).toBe(true);
   });
 
   test('resolveUploadTargetTier trips circuit breaker and falls back to ssd_warm when > 8.5 GiB', () => {
@@ -61,10 +60,10 @@ describe('3-Tier Zero-Cost Storage Lifecycle & Cold AVIF Archiver', () => {
     const currentR2Bytes = Math.floor(8.45 * 1024 * 1024 * 1024); // 8.45 GiB + 100MB > 8.5 GiB
 
     const result = resolveUploadTargetTier(incomingBytes, currentR2Bytes);
-    assert.equal(result.targetTier, 'ssd_warm');
-    assert.equal(result.allowedInR2, false);
-    assert.match(result.reason, /circuit breaker tripped/i);
-    assert.match(result.reason, /fallback to ssd_warm/i);
+    expect(result.targetTier).toBe('ssd_warm');
+    expect(result.allowedInR2).toBe(false);
+    expect(result.reason).toMatch(/circuit breaker tripped/i);
+    expect(result.reason).toMatch(/fallback to ssd_warm/i);
   });
 
   test('resolveUploadTargetTier respects custom policy r2HardCapBytes', () => {
@@ -75,8 +74,8 @@ describe('3-Tier Zero-Cost Storage Lifecycle & Cold AVIF Archiver', () => {
     const result = resolveUploadTargetTier(incomingBytes, currentR2Bytes, {
       r2HardCapBytes: customCap,
     });
-    assert.equal(result.targetTier, 'ssd_warm');
-    assert.equal(result.allowedInR2, false);
+    expect(result.targetTier).toBe('ssd_warm');
+    expect(result.allowedInR2).toBe(false);
   });
 
   // ==========================================
@@ -112,14 +111,14 @@ describe('3-Tier Zero-Cost Storage Lifecycle & Cold AVIF Archiver', () => {
 
     const plan = planLifecycleTransitions(testObjects, { nowMs: BASE_NOW });
 
-    assert.equal(plan.demotionsToWarm.length, 1);
+    expect(plan.demotionsToWarm.length).toBe(1);
     const demotion = plan.demotionsToWarm[0];
-    assert.equal(demotion.key, 'invoices/old-inactive-receipt.png');
-    assert.equal(demotion.fromTier, 'r2_hot');
-    assert.equal(demotion.toTier, 'ssd_warm');
-    assert.equal(demotion.reason, 'age_and_inactivity');
-    assert.equal(demotion.originalSizeBytes, 4 * 1024 * 1024);
-    assert.equal(plan.bytesReclaimedFromR2, 4 * 1024 * 1024);
+    expect(demotion.key).toBe('invoices/old-inactive-receipt.png');
+    expect(demotion.fromTier).toBe('r2_hot');
+    expect(demotion.toTier).toBe('ssd_warm');
+    expect(demotion.reason).toBe('age_and_inactivity');
+    expect(demotion.originalSizeBytes).toBe(4 * 1024 * 1024);
+    expect(plan.bytesReclaimedFromR2).toBe(4 * 1024 * 1024);
   });
 
   test('planLifecycleTransitions evicts coldest objects when R2 watermark is breached', () => {
@@ -157,11 +156,11 @@ describe('3-Tier Zero-Cost Storage Lifecycle & Cold AVIF Archiver', () => {
       policy: { r2HardCapBytes: capBytes },
     });
 
-    assert.equal(plan.demotionsToWarm.length, 1);
-    assert.equal(plan.demotionsToWarm[0].key, 'assets/file-b.jpg');
-    assert.equal(plan.demotionsToWarm[0].reason, 'r2_capacity_watermark_breach');
-    assert.equal(plan.bytesReclaimedFromR2, 4 * 1024 * 1024);
-    assert.equal(plan.r2UsageAfterBytes, 8 * 1024 * 1024); // 12MB - 4MB = 8MB <= 10MB
+    expect(plan.demotionsToWarm.length).toBe(1);
+    expect(plan.demotionsToWarm[0].key).toBe('assets/file-b.jpg');
+    expect(plan.demotionsToWarm[0].reason).toBe('r2_capacity_watermark_breach');
+    expect(plan.bytesReclaimedFromR2).toBe(4 * 1024 * 1024);
+    expect(plan.r2UsageAfterBytes).toBe(8 * 1024 * 1024); // 12MB - 4MB = 8MB <= 10MB
   });
 
   test('planLifecycleTransitions archives warm SSD objects idle >= 365 days to cold HDD with AVIF transcode', () => {
@@ -187,27 +186,26 @@ describe('3-Tier Zero-Cost Storage Lifecycle & Cold AVIF Archiver', () => {
       imgproxyBaseUrl: 'https://imgproxy.internal',
     });
 
-    assert.equal(plan.archivesToCold.length, 1);
+    expect(plan.archivesToCold.length).toBe(1);
     const archive = plan.archivesToCold[0];
-    assert.equal(archive.key, 'archive/annual-report-scan.jpg');
-    assert.equal(archive.fromTier, 'ssd_warm');
-    assert.equal(archive.toTier, 'hdd_cold');
-    assert.equal(archive.reason, 'warm_retention_expired');
-    assert.equal(archive.originalSizeBytes, 10 * 1024 * 1024);
+    expect(archive.key).toBe('archive/annual-report-scan.jpg');
+    expect(archive.fromTier).toBe('ssd_warm');
+    expect(archive.toTier).toBe('hdd_cold');
+    expect(archive.reason).toBe('warm_retention_expired');
+    expect(archive.originalSizeBytes).toBe(10 * 1024 * 1024);
 
     // 0.22 compression ratio -> 2.2 MiB AVIF (~78% savings)
     const expectedCompressedBytes = Math.round(10 * 1024 * 1024 * 0.22);
-    assert.equal(archive.estimatedCompressedSizeBytes, expectedCompressedBytes);
-    assert.equal(plan.bytesReclaimedFromSsd, 10 * 1024 * 1024);
-    assert.equal(plan.estimatedHddBytesAdded, expectedCompressedBytes);
-    assert.equal(plan.netStorageSavingsBytes, 10 * 1024 * 1024 - expectedCompressedBytes);
+    expect(archive.estimatedCompressedSizeBytes).toBe(expectedCompressedBytes);
+    expect(plan.bytesReclaimedFromSsd).toBe(10 * 1024 * 1024);
+    expect(plan.estimatedHddBytesAdded).toBe(expectedCompressedBytes);
+    expect(plan.netStorageSavingsBytes).toBe(10 * 1024 * 1024 - expectedCompressedBytes);
 
-    assert.equal(
-      archive.imgproxyTranscodeUrl,
+    expect(archive.imgproxyTranscodeUrl).toBe(
       'https://imgproxy.internal/unsafe/rs:fit:1600:1600:0/q:72/plain/archive/annual-report-scan.jpg@avif'
     );
-    assert.equal(archive.sourcePath, '/media/hot/archive/annual-report-scan.jpg');
-    assert.equal(archive.targetPath, '/media/cold/archive/annual-report-scan.jpg');
+    expect(archive.sourcePath).toBe('/media/hot/archive/annual-report-scan.jpg');
+    expect(archive.targetPath).toBe('/media/cold/archive/annual-report-scan.jpg');
   });
 
   test('planLifecycleTransitions uses LRU (lastAccessedAtMs) + LFU (accessCount30d === 0) to keep evergreen best-seller photos warm and supports webp cold compression', () => {
@@ -242,10 +240,9 @@ describe('3-Tier Zero-Cost Storage Lifecycle & Cold AVIF Archiver', () => {
     });
 
     // Evergreen best-seller must STAY in ssd_warm; only abandoned promo is archived to hdd_cold
-    assert.equal(plan.archivesToCold.length, 1);
-    assert.equal(plan.archivesToCold[0].key, 'catalog/abandoned-2025-promo.jpg');
-    assert.equal(
-      plan.archivesToCold[0].imgproxyTranscodeUrl,
+    expect(plan.archivesToCold.length).toBe(1);
+    expect(plan.archivesToCold[0].key).toBe('catalog/abandoned-2025-promo.jpg');
+    expect(plan.archivesToCold[0].imgproxyTranscodeUrl).toBe(
       'https://imgproxy.internal/unsafe/rs:fit:1600:1600:0/q:78/plain/catalog/abandoned-2025-promo.jpg@webp'
     );
   });
@@ -255,7 +252,7 @@ describe('3-Tier Zero-Cost Storage Lifecycle & Cold AVIF Archiver', () => {
   // ==========================================
   test('buildImgproxyColdTranscodeUrl builds canonical unsafe transcode URL with defaults', () => {
     const url = buildImgproxyColdTranscodeUrl('media/products/shoes-01.jpg');
-    assert.equal(url, '/unsafe/rs:fit:1600:1600:0/q:72/plain/media/products/shoes-01.jpg@avif');
+    expect(url).toBe('/unsafe/rs:fit:1600:1600:0/q:72/plain/media/products/shoes-01.jpg@avif');
   });
 
   test('buildImgproxyColdTranscodeUrl handles custom quality, format, dimensions, and baseUrl', () => {
@@ -265,8 +262,7 @@ describe('3-Tier Zero-Cost Storage Lifecycle & Cold AVIF Archiver', () => {
       maxDimension: 2048,
       imgproxyBaseUrl: 'https://images.example.com/',
     });
-    assert.equal(
-      url,
+    expect(url).toBe(
       'https://images.example.com/unsafe/rs:fit:2048:2048:0/q:85/plain/uploads/banners/hero.png@webp'
     );
   });
@@ -286,15 +282,15 @@ describe('3-Tier Zero-Cost Storage Lifecycle & Cold AVIF Archiver', () => {
 
     // Array destructuring
     const [r2, ssd, hdd] = waterfall;
-    assert.equal(r2, 'https://r2.cdn.example.com/catalog/product-42.jpg');
-    assert.equal(ssd, 'https://garage.internal/media/catalog/product-42.jpg');
-    assert.equal(hdd, 'https://cold.internal/archive/catalog/product-42.jpg');
+    expect(r2).toBe('https://r2.cdn.example.com/catalog/product-42.jpg');
+    expect(ssd).toBe('https://garage.internal/media/catalog/product-42.jpg');
+    expect(hdd).toBe('https://cold.internal/archive/catalog/product-42.jpg');
 
     // Named property access
-    assert.equal(waterfall.r2Url, 'https://r2.cdn.example.com/catalog/product-42.jpg');
-    assert.equal(waterfall.ssdUrl, 'https://garage.internal/media/catalog/product-42.jpg');
-    assert.equal(waterfall.hddUrl, 'https://cold.internal/archive/catalog/product-42.jpg');
-    assert.equal(waterfall.primaryUrl, 'https://r2.cdn.example.com/catalog/product-42.jpg');
-    assert.equal(waterfall.cdnProxyUrl, 'https://media.khanhdp.com/catalog/product-42.jpg');
+    expect(waterfall.r2Url).toBe('https://r2.cdn.example.com/catalog/product-42.jpg');
+    expect(waterfall.ssdUrl).toBe('https://garage.internal/media/catalog/product-42.jpg');
+    expect(waterfall.hddUrl).toBe('https://cold.internal/archive/catalog/product-42.jpg');
+    expect(waterfall.primaryUrl).toBe('https://r2.cdn.example.com/catalog/product-42.jpg');
+    expect(waterfall.cdnProxyUrl).toBe('https://media.khanhdp.com/catalog/product-42.jpg');
   });
 });

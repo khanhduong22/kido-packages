@@ -1,6 +1,6 @@
-#!/usr/bin/env node
-import * as fs from 'fs';
-import * as path from 'path';
+#!/usr/bin/env bun
+import * as fs from 'node:fs';
+import * as path from 'node:path';
 import {
   generateDeployWorkflow,
   generateAtomicSwapBeScript,
@@ -45,29 +45,27 @@ Examples:
     fs.mkdirSync(workflowDir, { recursive: true });
     const workflowPath = path.join(workflowDir, 'deploy.yml');
     const workflowContent = generateDeployWorkflow({ appSlug, healthUrl });
-    fs.writeFileSync(workflowPath, workflowContent, 'utf-8');
+    await Bun.write(workflowPath, workflowContent);
     console.log(`✅ Created ${path.relative(process.cwd(), workflowPath)}`);
 
     // 2. Scaffold local scripts directory
     const scriptsDir = path.resolve(process.cwd(), 'scripts', 'deploy');
     fs.mkdirSync(scriptsDir, { recursive: true });
 
+    const beScriptPath = path.join(scriptsDir, 'atomic-swap-be.sh');
     const beScript = generateAtomicSwapBeScript({
       activeContainer: `${appSlug}-api`,
       healthUrl,
     });
-    fs.writeFileSync(path.join(scriptsDir, 'atomic-swap-be.sh'), beScript, {
-      encoding: 'utf-8',
-      mode: 0o755,
-    });
+    await Bun.write(beScriptPath, beScript);
+    fs.chmodSync(beScriptPath, 0o755);
 
+    const feScriptPath = path.join(scriptsDir, 'atomic-swap-fe.sh');
     const feScript = generateAtomicSwapFeScript({
       targetDir: `/opt/kido-infra/docker/portfolio/html/apps/${appSlug}`,
     });
-    fs.writeFileSync(path.join(scriptsDir, 'atomic-swap-fe.sh'), feScript, {
-      encoding: 'utf-8',
-      mode: 0o755,
-    });
+    await Bun.write(feScriptPath, feScript);
+    fs.chmodSync(feScriptPath, 0o755);
 
     console.log(`✅ Scaffolding complete! Zero-Downtime Blue-Green deployment ready.`);
     return;

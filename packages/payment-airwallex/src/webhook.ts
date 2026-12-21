@@ -1,13 +1,5 @@
+import { timingSafeEqual } from 'node:crypto';
 import { AirwallexWebhookEvent } from './types';
-
-function getCrypto(): any {
-  try {
-    // eslint-disable-next-line @typescript-eslint/no-require-imports
-    return require('crypto');
-  } catch {
-    return null;
-  }
-}
 
 /**
  * Verifies Airwallex webhook signature using HMAC-SHA256
@@ -30,13 +22,8 @@ export function verifyAirwallexWebhookSignature(
   }
 
   try {
-    const nodeCrypto = getCrypto();
-    if (!nodeCrypto) {
-      return false;
-    }
-
     const dataToSign = timestamp ? `${timestamp}${payloadString}` : payloadString;
-    const computedSignature = nodeCrypto.createHmac('sha256', secret)
+    const computedSignature = new Bun.CryptoHasher('sha256', secret)
       .update(dataToSign)
       .digest('hex')
       .toLowerCase();
@@ -48,7 +35,7 @@ export function verifyAirwallexWebhookSignature(
       return false;
     }
 
-    return nodeCrypto.timingSafeEqual(expectedBuffer, providedBuffer);
+    return timingSafeEqual(expectedBuffer, providedBuffer);
   } catch {
     return false;
   }

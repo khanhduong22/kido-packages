@@ -29,5 +29,5 @@ packages/db-sharding/
 ## 3. Verification Commands
 ```bash
 bun test packages/db-sharding
-pnpm --filter @kido/db-sharding build
+bun run --cwd packages/db-sharding build
 ```

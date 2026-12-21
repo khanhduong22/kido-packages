@@ -1,4 +1,3 @@
-import * as crypto from 'crypto';
 import {
   CloudinaryConfig,
   CloudinaryConfigSchema,
@@ -34,7 +33,7 @@ export function generateCloudinarySignature(
     .map((key) => `${key}=${params[key]}`);
 
   const toSign = sortedPairs.join('&') + apiSecret;
-  return crypto.createHash('sha1').update(toSign).digest('hex');
+  return new Bun.CryptoHasher('sha1').update(toSign).digest('hex');
 }
 
 /**

@@ -50,7 +50,7 @@ export const CrewMemberSchema = z.object({
   id: z.string().min(1, 'ID is required'),
   name: z.string().min(1, 'Name is required'),
   phone: z.string().optional(),
-  email: z.string().email().optional(),
+  email: z.email().optional(),
   city: CityLocationSchema,
   primaryRole: CrewRoleSchema,
   roles: z.array(CrewRoleSchema).min(1, 'At least one role is required'),
