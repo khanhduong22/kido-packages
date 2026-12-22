@@ -6,7 +6,7 @@ authors:
     alias: "Kido (khanhdp)"
     orcid: "https://orcid.org/0009-0005-7192-2664"
 title: "Kido Packages (kido-packages · @kido/*): High-Concurrency Distributed Systems, FinTech Ledger & Core Web Vitals Suite"
-version: 1.0.0
-date-released: 2026-10-01
+version: 3.0.0
+date-released: 2026-12-22
 url: "https://github.com/khanhduong22/kido-packages"
 repository-code: "https://github.com/khanhduong22/kido-packages"

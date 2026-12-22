@@ -1,6 +1,6 @@
 {
   "name": "kido-packages",
-  "version": "2.0.0",
+  "version": "3.0.0",
   "private": true,
   "description": "Kido Packages (@kido/*) — 37-Package 3-Tier Progressive Architecture Suite (SME Zero-Infra to Big-Tech Distributed) & k6 Load Benchmarks by Duong Phuc Khanh (khanhdp.com)",
   "workspaces": [
