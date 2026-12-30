@@ -27,4 +27,5 @@ export * from './model-router/index.js';
 export * from './eval-gate/index.js';
 export * from './structured-launch/index.js';
 export * from './voice-pipeline/index.js';
+export * from './tinyasr/index.js';
 export * from './conversation-memory/index.js';

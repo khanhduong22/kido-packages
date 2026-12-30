@@ -2,7 +2,7 @@
   "version": "1.0.0",
   "updatedAt": "2026-11-19T16:26:00.000Z",
   "totalPackages": 39,
-  "totalSlices": 119,
+  "totalSlices": 120,
   "pillars": [
     {
       "id": 1,
@@ -1300,6 +1300,33 @@
                 "simulateLevel25VoiceAssistantLatency"
               ],
               "description": "src/voice-pipeline/ (./voice-pipeline)"
+            },
+            {
+              "name": "tinyasr",
+              "path": "src/tinyasr/",
+              "type": "directory",
+              "packageName": "@kido/ai-stream",
+              "packagePath": "packages/ai-stream",
+              "exports": [
+                "TINYASR_PINNED_COMMIT",
+                "TINYASR_DEFAULT_LANG",
+                "TINYASR_DEFAULT_MODEL_FILE",
+                "TINYASR_DEFAULT_VAD_FILE",
+                "TINYASR_DEFAULT_PARA_FILE",
+                "TINYASR_DEFAULT_CACHE_NAME",
+                "formatTinyAsrWords",
+                "joinTranscriptSegments",
+                "TinyAsrTranscriptAccumulator",
+                "createTinyAsrSttStream",
+                "resolveTinyAsrAssetUrls",
+                "gunzipIfNeeded",
+                "TINYASR_WORKER_SOURCE",
+                "TINYASR_AUDIOWORKLET_SOURCE",
+                "detectTinyAsrCapabilities",
+                "isTinyAsrModelCached",
+                "TinyAsrBrowserClient"
+              ],
+              "description": "src/tinyasr/ (./tinyasr)"
             },
             {
               "name": "conversation-memory",

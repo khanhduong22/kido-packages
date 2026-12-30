@@ -72,6 +72,12 @@
       "require": "./dist/voice-pipeline.js",
       "default": "./src/voice-pipeline/index.ts"
     },
+    "./tinyasr": {
+      "types": "./dist/tinyasr.d.ts",
+      "import": "./dist/tinyasr.mjs",
+      "require": "./dist/tinyasr.js",
+      "default": "./src/tinyasr/index.ts"
+    },
     "./conversation-memory": {
       "types": "./dist/conversation-memory.d.ts",
       "import": "./dist/conversation-memory.mjs",

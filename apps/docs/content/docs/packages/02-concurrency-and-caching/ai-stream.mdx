@@ -580,6 +580,29 @@ export default app;
 
 ---
 
+## 🎙️ On-Device WASM ASR (`@kido/ai-stream/tinyasr`)
+
+Zero-dependency browser speech recognition powered by [`dkaraush/tinyasr`](https://github.com/dkaraush/tinyasr) (Apache-2.0, quantized INT4 Zipformer models ~30–38 MiB gzipped, Silero VAD, optional `tinypar` paragrapher):
+
+- **Zero COOP/COEP required**: Runs single-threaded WASM (`tinyasr-relaxed.wasm` validated via `WebAssembly.validate()`, falling back to `tinyasr.wasm`) inside a Blob-URL Web Worker so third-party analytics and CDN images keep working untouched.
+- **Offline-first caching**: Streams downloads via `ReadableStream.getReader()` with progress callbacks into Cache Storage (`kido-tinyasr-v1`), supporting self-hosted CDN URLs with pinned upstream fallbacks.
+- **Direct pipeline bridge**: `TinyAsrBrowserClient.asSttStream()` emits `SttTranscriptEvent`-compatible frames straight into `runVoiceStreamPipeline()` and `VoiceTurnController`.
+
+```typescript
+import { TinyAsrBrowserClient } from '@kido/ai-stream/tinyasr';
+import { runVoiceStreamPipeline } from '@kido/ai-stream/voice-pipeline';
+
+const asr = new TinyAsrBrowserClient({
+  assetBaseUrl: 'https://kido-limart.b-cdn.net/asr/v1',
+  lang: 'vi',
+  contextBias: { title: 'Họa cụ LimArt, màu nước, cọ tỉa' },
+});
+const bridge = asr.asSttStream();
+await asr.start();
+```
+
+---
+
 ## ⚡ Benchmark & Verified k6 Performance
 
 Verified against the **GonnaCrash World 3 (Level 02 & Level 03)** benchmarks:
@@ -608,6 +631,7 @@ npx kido-bag add model-router
 npx kido-bag add eval-gate
 npx kido-bag add structured-launch
 npx kido-bag add voice-pipeline
+npx kido-bag add tinyasr
 npx kido-bag add conversation-memory
 ```
 
@@ -615,7 +639,7 @@ npx kido-bag add conversation-memory
   <Tab value="Surgical Slice Extraction">
 
 ```bash
-# Extract only the edge headers, SSE protocol, rate guard, RAG security guard, model router, eval gate, structured launch, voice pipeline, and conversation memory
+# Extract only the edge headers, SSE protocol, rate guard, RAG security guard, model router, eval gate, structured launch, voice pipeline, tinyasr, and conversation memory
 mkdir -p src/lib/ai-stream
 cp packages/ai-stream/src/edge-flush-headers.ts src/lib/ai-stream/
 cp packages/ai-stream/src/sse-protocol.ts src/lib/ai-stream/
@@ -625,6 +649,7 @@ cp -r packages/ai-stream/src/model-router/ src/lib/ai-stream/model-router/
 cp -r packages/ai-stream/src/eval-gate/ src/lib/ai-stream/eval-gate/
 cp -r packages/ai-stream/src/structured-launch/ src/lib/ai-stream/structured-launch/
 cp -r packages/ai-stream/src/voice-pipeline/ src/lib/ai-stream/voice-pipeline/
+cp -r packages/ai-stream/src/tinyasr/ src/lib/ai-stream/tinyasr/
 cp -r packages/ai-stream/src/conversation-memory/ src/lib/ai-stream/conversation-memory/
 ```
 

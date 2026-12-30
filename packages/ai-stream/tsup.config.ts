@@ -13,6 +13,7 @@ export default defineConfig({
     'eval-gate': 'src/eval-gate/index.ts',
     'structured-launch': 'src/structured-launch/index.ts',
     'voice-pipeline': 'src/voice-pipeline/index.ts',
+    tinyasr: 'src/tinyasr/index.ts',
     'conversation-memory': 'src/conversation-memory/index.ts',
   },
   format: ['cjs', 'esm'],
