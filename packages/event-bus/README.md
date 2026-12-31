@@ -150,6 +150,37 @@ await distributedBus.subscribe('payment.completed', async (event) => {
 1. **Strict Type Safety**: Integrates with Zod schemas to guarantee payload integrity across producers and consumers.
 2. **Wildcard Routing**: Full support for hierarchical AMQP-style topics (`*` for single token, `#` for multiple tokens).
 3. **Transactional Outbox**: Writes events into the same transactional boundary as business entities, eliminating dual-write split-brain.
-4. **Idempotent Consumer**: In-memory and distributed deduplication guards preventing duplicate side-effects from retransmitted messages.
-5. **Dead-Letter Queue (DLQ)**: Captures poisoned messages after max retry attempts with built-in replay capabilities.
-6. **Pluggable Middleware Pipeline**: Easy integration of distributed OpenTelemetry tracing, Prometheus metrics, and structured logging.
+4. **Prisma Outbox Adapter (`src/prisma-outbox.ts`)**: ORM-agnostic structural adapter (`enqueuePrismaOutboxEvent`, `getPrismaOutboxStats`, `replayFailedPrismaOutboxEvents`, `PrismaOutboxStorage`) featuring idempotent `upsert` + `P2002` race handling, W3C `traceparent` preservation, stale `PROCESSING` lock recovery, status stats, and failed-row replay.
+5. **Idempotent Consumer**: In-memory and distributed deduplication guards preventing duplicate side-effects from retransmitted messages.
+6. **Dead-Letter Queue (DLQ)**: Captures poisoned messages after max retry attempts with built-in replay capabilities.
+7. **Pluggable Middleware Pipeline**: Easy integration of distributed OpenTelemetry tracing, Prometheus metrics, and structured logging.
+
+### Prisma Transactional Outbox Example
+```typescript
+import {
+  enqueuePrismaOutboxEvent,
+  getPrismaOutboxStats,
+  replayFailedPrismaOutboxEvents,
+  PrismaOutboxStorage,
+  OutboxDispatcher,
+} from '@kido/event-bus';
+
+await prisma.$transaction(async (tx) => {
+  await tx.order.create({ data: { id: 'ord-1' } });
+  await enqueuePrismaOutboxEvent(tx, {
+    aggregateType: 'order',
+    aggregateId: 'ord-1',
+    eventType: 'order.created',
+    idempotencyKey: 'ord-1:created',
+    payload: { orderId: 'ord-1' },
+    traceparent: activeTraceparent,
+  });
+});
+
+const storage = new PrismaOutboxStorage({ client: prisma });
+const dispatcher = new OutboxDispatcher({ storage, eventBus });
+await dispatcher.pollOnce();
+
+const stats = await getPrismaOutboxStats(prisma);
+await replayFailedPrismaOutboxEvents(prisma);
+```

@@ -26,6 +26,12 @@
       "import": "./dist/internal-transport.mjs",
       "require": "./dist/internal-transport.js",
       "default": "./src/internal-transport/index.ts"
+    },
+    "./health-probe": {
+      "types": "./dist/health-probe.d.ts",
+      "import": "./dist/health-probe.mjs",
+      "require": "./dist/health-probe.js",
+      "default": "./src/health-probe/index.ts"
     }
   },
   "scripts": {

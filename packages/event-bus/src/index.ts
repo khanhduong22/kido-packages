@@ -5,3 +5,4 @@ export * from './idempotent-consumer';
 export * from './dead-letter-queue';
 export * from './drivers';
 export * from './middlewares';
+export * from './prisma-outbox';

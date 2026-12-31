@@ -566,9 +566,29 @@ export {
   buildValkeyUnixSocketArgs,
   buildInternalNetworkComposeSnippet,
   buildCaddyBlockInternalSnippet,
+  resolveDatabaseUrls,
+  buildPgBouncerComposeSnippet,
+  buildFourStoreValkeyComposeSnippets,
   type ValkeyTransportMode,
   type ParsedValkeyTransport,
   type BullMqConnectionOptions,
   type ValkeyUnixSocketArgsOptions,
+  type ResolveDatabaseUrlsInput,
+  type ResolvedDatabaseUrls,
+  type PgBouncerComposeOptions,
+  type FourStoreValkeyComposeOptions,
+  type FourStoreValkeyComposeSnippets,
 } from './internal-transport';
+
+export {
+  DEFAULT_HEALTH_PROBE_TIMEOUT_MS,
+  probeWithTimeout,
+  computeHealthEtag,
+  matchesIfNoneMatch,
+  buildStandardHealthPayload,
+  type HealthProbeStatus,
+  type BuildStandardHealthPayloadInput,
+  type StandardHealthBody,
+  type StandardHealthResult,
+} from './health-probe';
 

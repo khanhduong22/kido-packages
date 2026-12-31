@@ -5,15 +5,21 @@ import {
   createMetricsMiddleware,
   createTracingMiddleware,
   DeadLetterQueue,
+  enqueuePrismaOutboxEvent,
   EventBus,
+  getPrismaOutboxStats,
   InMemoryDLQStorage,
   InMemoryEventBusDriver,
   InMemoryIdempotencyStorage,
   InMemoryOutboxStorage,
   OutboxDispatcher,
+  PrismaOutboxStorage,
   RedisClientLike,
   RedisEventBusDriver,
+  replayFailedPrismaOutboxEvents,
   TransactionalOutbox,
+  type PrismaOutboxClientLike,
+  type PrismaOutboxEventRecord,
 } from './index';
 
 test('1. EventBus - basic publish and subscribe with default InMemory driver', async () => {
@@ -533,5 +539,344 @@ test('13. RedisEventBusDriver - mock Redis client verifies XADD and XREADGROUP s
   expect(xackCalls[0].ids[0]).toBe('1700000000000-0');
 
   await unsubscribe();
+  await bus.close();
+});
+
+function createMockPrismaOutboxClient() {
+  const rows = new Map<string, PrismaOutboxEventRecord>();
+  let seq = 0;
+
+  const client: PrismaOutboxClientLike = {
+    outboxEvent: {
+      upsert: async (args) => {
+        const where = args.where as { idempotencyKey: string };
+        const existing = Array.from(rows.values()).find(
+          (r) => r.idempotencyKey === where.idempotencyKey
+        );
+        if (existing) return existing;
+        const data = args.create as Record<string, unknown>;
+        const now = new Date();
+        const record: PrismaOutboxEventRecord = {
+          id: typeof data.id === 'string' ? data.id : `obx_${++seq}`,
+          aggregateType: String(data.aggregateType),
+          aggregateId: String(data.aggregateId),
+          eventType: String(data.eventType),
+          idempotencyKey: String(data.idempotencyKey),
+          payload: data.payload,
+          ...(data.traceparent !== undefined
+            ? { traceparent: data.traceparent as string | null }
+            : {}),
+          status: String(data.status ?? 'PENDING'),
+          attempts: 0,
+          lastError: null,
+          lockedAt: null,
+          processedAt: null,
+          createdAt: now,
+          updatedAt: now,
+        };
+        rows.set(record.id, record);
+        return record;
+      },
+      findUnique: async (args) => {
+        const where = args.where as { idempotencyKey?: string; id?: string };
+        if (where.id) return rows.get(where.id) ?? null;
+        return (
+          Array.from(rows.values()).find(
+            (r) => r.idempotencyKey === where.idempotencyKey
+          ) ?? null
+        );
+      },
+      findMany: async (args) => {
+        const where = args.where as {
+          status?: string;
+          OR?: Array<{ status?: string; lockedAt?: { lt: Date } }>;
+        };
+        const take = typeof args.take === 'number' ? args.take : 50;
+        return Array.from(rows.values())
+          .filter((r) => {
+            if (where.status) return r.status === where.status;
+            if (where.OR) {
+              return where.OR.some((clause) => {
+                if (clause.status === 'PENDING') return r.status === 'PENDING';
+                if (clause.status === 'PROCESSING' && clause.lockedAt) {
+                  return r.status === 'PROCESSING' && !!r.lockedAt && r.lockedAt < clause.lockedAt.lt;
+                }
+                return false;
+              });
+            }
+            return true;
+          })
+          .sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime())
+          .slice(0, take);
+      },
+      update: async (args) => {
+        const where = args.where as { id: string };
+        const data = args.data as Record<string, unknown>;
+        const existing = rows.get(where.id);
+        if (!existing) throw new Error(`Missing row ${where.id}`);
+        const inc = (data.attempts as { increment?: number } | undefined)?.increment;
+        const updated: PrismaOutboxEventRecord = {
+          ...existing,
+          ...(data.status !== undefined ? { status: String(data.status) } : {}),
+          ...(inc !== undefined ? { attempts: existing.attempts + inc } : {}),
+          ...(data.lastError !== undefined ? { lastError: data.lastError as string | null } : {}),
+          ...(data.lockedAt !== undefined ? { lockedAt: data.lockedAt as Date | null } : {}),
+          ...(data.processedAt !== undefined ? { processedAt: data.processedAt as Date | null } : {}),
+          updatedAt: new Date(),
+        };
+        rows.set(updated.id, updated);
+        return updated;
+      },
+      updateMany: async (args) => {
+        const where = args.where as { id?: string; status?: string };
+        const data = args.data as Record<string, unknown>;
+        let count = 0;
+        for (const [id, row] of rows.entries()) {
+          if (where.id && row.id !== where.id) continue;
+          if (where.status && row.status !== where.status) continue;
+          rows.set(id, {
+            ...row,
+            ...(data.status !== undefined ? { status: String(data.status) } : {}),
+            ...(data.attempts !== undefined ? { attempts: Number(data.attempts) } : {}),
+            ...(data.lockedAt !== undefined ? { lockedAt: data.lockedAt as Date | null } : {}),
+            ...(data.lastError !== undefined ? { lastError: data.lastError as string | null } : {}),
+            updatedAt: new Date(),
+          });
+          count++;
+        }
+        return { count };
+      },
+      groupBy: async () => {
+        const counts = new Map<string, number>();
+        for (const row of rows.values()) {
+          counts.set(row.status, (counts.get(row.status) ?? 0) + 1);
+        }
+        return Array.from(counts.entries()).map(([status, all]) => ({
+          status,
+          _count: { _all: all },
+        }));
+      },
+    },
+  };
+
+  return { client, rows };
+}
+
+test('14. Prisma Outbox - idempotent enqueue with traceparent and P2002 race fallback', async () => {
+  const { client, rows } = createMockPrismaOutboxClient();
+  const traceparent = '00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01';
+
+  const first = await enqueuePrismaOutboxEvent(client, {
+    aggregateType: 'order',
+    aggregateId: 'ord-1',
+    eventType: 'order.created',
+    idempotencyKey: '  ord-1:created  ',
+    payload: { total: 100 },
+    traceparent,
+  });
+  const second = await enqueuePrismaOutboxEvent(client, {
+    aggregateType: 'order',
+    aggregateId: 'ord-1',
+    eventType: 'order.created',
+    idempotencyKey: 'ord-1:created',
+    payload: { total: 100 },
+  });
+
+  expect(first?.id).toBeTruthy();
+  expect(first?.idempotencyKey).toBe('ord-1:created');
+  expect(first?.traceparent).toBe(traceparent);
+  expect(second?.id).toBe(first?.id);
+  expect(rows.size).toBe(1);
+
+  // Simulate concurrent P2002 unique violation inside upsert
+  const racedRecord = first as PrismaOutboxEventRecord;
+  const raceClient: PrismaOutboxClientLike = {
+    outboxEvent: {
+      upsert: async () => {
+        const err = Object.assign(new Error('Unique constraint failed'), { code: 'P2002' });
+        throw err;
+      },
+      findUnique: async () => racedRecord,
+    },
+  };
+  const recovered = await enqueuePrismaOutboxEvent(raceClient, {
+    aggregateType: 'order',
+    aggregateId: 'ord-1',
+    eventType: 'order.created',
+    idempotencyKey: 'ord-1:created',
+    payload: { total: 100 },
+  });
+  expect(recovered?.id).toBe(racedRecord.id);
+
+  // Fallback when delegate lacks upsert
+  const fallbackClient: PrismaOutboxClientLike = {
+    outboxEvent: {
+      findUnique: async () => null,
+      create: async (args) => {
+        const data = args.data as Record<string, unknown>;
+        return {
+          id: 'obx_fallback',
+          aggregateType: String(data.aggregateType),
+          aggregateId: String(data.aggregateId),
+          eventType: String(data.eventType),
+          idempotencyKey: String(data.idempotencyKey),
+          payload: data.payload,
+          status: 'PENDING',
+          attempts: 0,
+          lastError: null,
+          lockedAt: null,
+          processedAt: null,
+          createdAt: new Date(),
+          updatedAt: new Date(),
+        };
+      },
+    },
+  };
+  const created = await enqueuePrismaOutboxEvent(fallbackClient, {
+    aggregateType: 'lead',
+    aggregateId: 'lead-1',
+    eventType: 'lead.created',
+    idempotencyKey: 'lead-1:created',
+    payload: {},
+  });
+  expect(created?.id).toBe('obx_fallback');
+});
+
+test('15. Prisma Outbox - stats aggregation (groupBy & count fallback) and failed replay', async () => {
+  const { client, rows } = createMockPrismaOutboxClient();
+  const base = new Date();
+  rows.set('a', {
+    id: 'a',
+    aggregateType: 'invoice',
+    aggregateId: 'inv-1',
+    eventType: 'invoice.paid',
+    idempotencyKey: 'inv-1:paid',
+    payload: {},
+    status: 'PENDING',
+    attempts: 0,
+    lastError: null,
+    lockedAt: null,
+    processedAt: null,
+    createdAt: base,
+    updatedAt: base,
+  });
+  rows.set('b', {
+    id: 'b',
+    aggregateType: 'invoice',
+    aggregateId: 'inv-2',
+    eventType: 'invoice.paid',
+    idempotencyKey: 'inv-2:paid',
+    payload: {},
+    status: 'FAILED',
+    attempts: 5,
+    lastError: 'nats timeout',
+    lockedAt: null,
+    processedAt: null,
+    createdAt: base,
+    updatedAt: base,
+  });
+  rows.set('c', {
+    id: 'c',
+    aggregateType: 'invoice',
+    aggregateId: 'inv-3',
+    eventType: 'invoice.paid',
+    idempotencyKey: 'inv-3:paid',
+    payload: {},
+    status: 'PROCESSED',
+    attempts: 1,
+    lastError: null,
+    lockedAt: null,
+    processedAt: base,
+    createdAt: base,
+    updatedAt: base,
+  });
+
+  const stats = await getPrismaOutboxStats(client);
+  expect(stats.counts).toEqual({
+    PENDING: 1,
+    PROCESSING: 0,
+    PROCESSED: 1,
+    FAILED: 1,
+    total: 3,
+  });
+  expect(stats.recentFailed.length).toBe(1);
+
+  const countFallbackStats = await getPrismaOutboxStats({
+    outboxEvent: {
+      count: async (args) => {
+        const status = (args?.where as { status?: string } | undefined)?.status;
+        return status === 'FAILED' ? 2 : 1;
+      },
+    },
+  });
+  expect(countFallbackStats.counts).toEqual({
+    PENDING: 1,
+    PROCESSING: 1,
+    PROCESSED: 1,
+    FAILED: 2,
+    total: 5,
+  });
+
+  const replayedCount = await replayFailedPrismaOutboxEvents(client, 'b');
+  expect(replayedCount).toBe(1);
+  expect(rows.get('b')?.status).toBe('PENDING');
+  expect(rows.get('b')?.attempts).toBe(0);
+  expect(rows.get('b')?.lastError).toBeNull();
+});
+
+test('16. PrismaOutboxStorage - integrates with TransactionalOutbox and OutboxDispatcher', async () => {
+  const { client, rows } = createMockPrismaOutboxClient();
+  const storage = new PrismaOutboxStorage({
+    client,
+    defaultAggregateType: 'contract',
+    maxRetries: 2,
+  });
+  const outbox = new TransactionalOutbox(storage);
+  const bus = new EventBus();
+
+  const received: Array<{ eventName: string; traceparent?: unknown }> = [];
+  await bus.subscribe('contract.settled', (event) => {
+    received.push({ eventName: event.name, traceparent: event.metadata.traceparent });
+  });
+
+  await outbox.saveEvent(
+    'contract.settled',
+    { contractId: 'ct-42' },
+    {
+      metadata: {
+        aggregateId: 'ct-42',
+        traceparent: '00-11111111111111111111111111111111-2222222222222222-01',
+      },
+    },
+    client
+  );
+
+  // Add a stale PROCESSING row to ensure recovery works
+  const staleTime = new Date(Date.now() - 120_000);
+  rows.set('stale-1', {
+    id: 'stale-1',
+    aggregateType: 'contract',
+    aggregateId: 'ct-99',
+    eventType: 'contract.settled',
+    idempotencyKey: 'ct-99:settled',
+    payload: { contractId: 'ct-99' },
+    status: 'PROCESSING',
+    attempts: 0,
+    lastError: null,
+    lockedAt: staleTime,
+    processedAt: null,
+    createdAt: staleTime,
+    updatedAt: staleTime,
+  });
+
+  const dispatcher = new OutboxDispatcher({ storage, eventBus: bus, batchSize: 10 });
+  const dispatched = await dispatcher.pollOnce();
+  expect(dispatched).toBe(2);
+  expect(received.length).toBe(2);
+
+  const statsAfter = await storage.getStats();
+  expect(statsAfter.counts.PROCESSED).toBe(2);
+  expect(statsAfter.counts.PENDING).toBe(0);
+
   await bus.close();
 });

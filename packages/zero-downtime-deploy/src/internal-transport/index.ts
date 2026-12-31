@@ -3,7 +3,10 @@
  *
  * Internal-only transport hardening helpers for single-VPS and cluster deployments:
  * - Valkey/Redis Unix Domain Socket (UDS) & TCP URL parser + BullMQ options adapter
+ * - Pooled vs. direct PostgreSQL URL resolver (`DIRECT_DATABASE_URL` split)
  * - Zero-TCP-port Valkey UDS CLI flag builder (`--port 0 --unixsocket ...`)
+ * - PgBouncer transaction pooler Docker Compose YAML snippet builder
+ * - 4-Store Valkey topology Docker Compose YAML snippet builder
  * - Docker Compose `internal: true` network YAML snippet builder
  * - Caddy edge `/internal/*` HTTP 403 block snippet builder
  *
@@ -118,11 +121,18 @@ function parseUdsTransport(raw: string, rest: string): ParsedValkeyTransport {
   }
 
   let db: number | undefined;
+  let bunUrl = raw;
   if (queryStr) {
+    const scheme = raw.slice(0, raw.indexOf('://'));
     const params = new URLSearchParams(queryStr);
     const dbParam = params.get('db');
-    if (dbParam !== null && dbParam !== '') {
-      db = parseDbIndex(dbParam, raw);
+    if (params.has('db')) {
+      if (dbParam !== null && dbParam !== '') {
+        db = parseDbIndex(dbParam, raw);
+      }
+      params.delete('db');
+      const remaining = params.toString();
+      bunUrl = `${scheme}://${withoutQuery}${remaining ? `?${remaining}` : ''}`;
     }
     const passParam = params.get('password');
     if (password === undefined && passParam !== null && passParam !== '') {
@@ -136,7 +146,7 @@ function parseUdsTransport(raw: string, rest: string): ParsedValkeyTransport {
 
   return {
     mode: 'uds',
-    bunUrl: raw,
+    bunUrl,
     socketPath,
     ...(username !== undefined ? { username } : {}),
     ...(password !== undefined ? { password } : {}),
@@ -376,4 +386,324 @@ export function buildCaddyBlockInternalSnippet(paths?: string[]): string {
       return [`handle ${path} {`, '\trespond "Forbidden" 403', '}'].join('\n');
     })
     .join('\n\n');
+}
+
+export interface ResolveDatabaseUrlsInput {
+  databaseUrl?: string;
+  directDatabaseUrl?: string;
+}
+
+export interface ResolvedDatabaseUrls {
+  pooledUrl: string;
+  directUrl: string;
+}
+
+/**
+ * Resolves pooled (runtime via PgBouncer) and direct (migrations & PostgreSQL
+ * session advisory locks) database URLs, preferring `directDatabaseUrl` for
+ * direct connections and falling back symmetrically when only one is set.
+ */
+export function resolveDatabaseUrls(
+  input: ResolveDatabaseUrlsInput
+): ResolvedDatabaseUrls {
+  const pooled = input.databaseUrl?.trim() ?? '';
+  const direct = input.directDatabaseUrl?.trim() ?? '';
+  const pooledUrl = pooled || direct;
+  const directUrl = direct || pooled;
+
+  if (!pooledUrl) {
+    throw new Error(
+      'At least one of databaseUrl or directDatabaseUrl must be provided'
+    );
+  }
+
+  return { pooledUrl, directUrl };
+}
+
+export interface PgBouncerComposeOptions {
+  serviceName?: string;
+  image?: string;
+  dbHost?: string;
+  dbPort?: number;
+  dbUserEnv?: string;
+  dbPasswordEnv?: string;
+  poolMode?: 'transaction' | 'session' | 'statement';
+  authType?: string;
+  maxClientConn?: number;
+  defaultPoolSize?: number;
+  reservePoolSize?: number;
+  maxPreparedStatements?: number;
+  ignoreStartupParameters?: string;
+  memLimit?: string;
+  networkName?: string;
+  dependsOnService?: string;
+}
+
+function assertDockerIdentifier(value: string, label: string): string {
+  const trimmed = value.trim();
+  if (!DOCKER_NETWORK_NAME_RE.test(trimmed)) {
+    throw new Error(
+      `Invalid ${label} "${value}": expected alphanumeric name starting with [a-zA-Z0-9]`
+    );
+  }
+  return trimmed;
+}
+
+/**
+ * Emits a hardened PgBouncer transaction pooler Docker Compose service snippet
+ * modeled on the `edoburu/pgbouncer:v1.26.2-p0` SCRAM-SHA-256 production config.
+ * Exposes port 5432 internally only (zero host port bindings).
+ */
+export function buildPgBouncerComposeSnippet(
+  opts: PgBouncerComposeOptions = {}
+): string {
+  const serviceName = assertDockerIdentifier(
+    opts.serviceName ?? 'pgbouncer',
+    'PgBouncer service name'
+  );
+  const image = (opts.image ?? 'edoburu/pgbouncer:v1.26.2-p0').trim();
+  const dbHost = assertDockerIdentifier(opts.dbHost ?? 'postgres', 'DB host');
+  const dbPort = opts.dbPort ?? 5432;
+  if (!Number.isInteger(dbPort) || dbPort < 1 || dbPort > 65_535) {
+    throw new Error(`Invalid PgBouncer dbPort "${opts.dbPort}"`);
+  }
+  const dbUserEnv = opts.dbUserEnv ?? '${POSTGRES_USER:-postgres}';
+  const dbPasswordEnv =
+    opts.dbPasswordEnv ?? '${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is required}';
+  const poolMode = opts.poolMode ?? 'transaction';
+  const authType = (opts.authType ?? 'scram-sha-256').trim();
+  const maxClientConn = opts.maxClientConn ?? 200;
+  const defaultPoolSize = opts.defaultPoolSize ?? 25;
+  const reservePoolSize = opts.reservePoolSize ?? 5;
+  const maxPreparedStatements = opts.maxPreparedStatements ?? 100;
+  const ignoreStartupParameters =
+    opts.ignoreStartupParameters ?? 'extra_float_digits';
+  const memLimit = (opts.memLimit ?? '64m').trim();
+  const networkName = assertDockerIdentifier(
+    opts.networkName ?? 'internal',
+    'Docker network name'
+  );
+  const dependsOn = assertDockerIdentifier(
+    opts.dependsOnService ?? dbHost,
+    'depends_on service name'
+  );
+
+  return [
+    `  ${serviceName}:`,
+    `    image: ${image}`,
+    '    restart: unless-stopped',
+    '    expose:',
+    `      - "${dbPort}"`,
+    '    environment:',
+    `      - DB_HOST=${dbHost}`,
+    `      - DB_PORT=${dbPort}`,
+    `      - DB_USER=${dbUserEnv}`,
+    `      - DB_PASSWORD=${dbPasswordEnv}`,
+    `      - POOL_MODE=${poolMode}`,
+    `      - AUTH_TYPE=${authType}`,
+    `      - MAX_CLIENT_CONN=${maxClientConn}`,
+    `      - DEFAULT_POOL_SIZE=${defaultPoolSize}`,
+    `      - RESERVE_POOL_SIZE=${reservePoolSize}`,
+    `      - MAX_PREPARED_STATEMENTS=${maxPreparedStatements}`,
+    `      - IGNORE_STARTUP_PARAMETERS=${ignoreStartupParameters}`,
+    '    depends_on:',
+    `      ${dependsOn}:`,
+    '        condition: service_healthy',
+    `    mem_limit: ${memLimit}`,
+    '    healthcheck:',
+    `      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -p ${dbPort} || exit 1"]`,
+    '      interval: 10s',
+    '      timeout: 3s',
+    '      retries: 5',
+    '      start_period: 5s',
+    '    networks:',
+    `      - ${networkName}`,
+  ].join('\n');
+}
+
+export interface FourStoreValkeyComposeOptions {
+  image?: string;
+  networkName?: string;
+  socketPerm?: string;
+  cacheFeMaxMemory?: string;
+  cacheBeMaxMemory?: string;
+  stateMaxMemory?: string;
+  queueMaxMemory?: string;
+}
+
+export interface FourStoreValkeyComposeSnippets {
+  'valkey-cache-fe': string;
+  'valkey-cache-be': string;
+  'valkey-state': string;
+  'valkey-queue': string;
+  volumes: string;
+  combined: string;
+}
+
+function formatYamlArg(arg: string): string {
+  if (
+    arg === '' ||
+    arg === '0' ||
+    arg === 'yes' ||
+    arg === 'no' ||
+    /^\d+$/.test(arg)
+  ) {
+    return `"${arg}"`;
+  }
+  return arg;
+}
+
+interface ValkeyStoreSpec {
+  serviceName: 'valkey-cache-fe' | 'valkey-cache-be' | 'valkey-state' | 'valkey-queue';
+  comment: string;
+  socketVolume: string;
+  dataVolume?: string;
+  maxmemory: string;
+  maxmemoryPolicy: 'allkeys-lru' | 'noeviction';
+  persistent: boolean;
+}
+
+function buildSingleValkeyStoreYaml(
+  spec: ValkeyStoreSpec,
+  image: string,
+  networkName: string,
+  socketPerm: string
+): string {
+  const socketDir = `/run/${spec.serviceName}`;
+  const socketPath = `${socketDir}/valkey.sock`;
+  const args = buildValkeyUnixSocketArgs({
+    socketPath,
+    socketPerm,
+    maxmemory: spec.maxmemory,
+    maxmemoryPolicy: spec.maxmemoryPolicy,
+    appendonly: spec.persistent ? 'yes' : 'no',
+    ...(spec.persistent ? { appendfsync: 'everysec' as const } : {}),
+  });
+  if (!spec.persistent) {
+    args.push('--save', '');
+  }
+
+  const dirs = spec.persistent ? `${socketDir} /data` : socketDir;
+  const lines = [
+    `  # ${spec.comment}`,
+    `  ${spec.serviceName}:`,
+    `    image: ${image}`,
+    '    restart: unless-stopped',
+    '    entrypoint:',
+    '      - sh',
+    '      - -c',
+    `      - "mkdir -p ${dirs} && chown -R valkey:valkey ${dirs} && exec tini -- valkey-server \\"$@\\""`,
+    '      - --',
+    '    command:',
+    ...args.map((arg) => `      - ${formatYamlArg(arg)}`),
+    '    volumes:',
+    `      - ${spec.socketVolume}:${socketDir}`,
+    ...(spec.dataVolume ? [`      - ${spec.dataVolume}:/data`] : []),
+    '    healthcheck:',
+    `      test: ["CMD-SHELL", "valkey-cli -s ${socketPath} ping | grep -q PONG"]`,
+    '      interval: 10s',
+    '      timeout: 3s',
+    '      retries: 5',
+    '      start_period: 5s',
+    '    networks:',
+    `      - ${networkName}`,
+  ];
+  return lines.join('\n');
+}
+
+/**
+ * Emits hardened Docker Compose YAML blocks for the 4-store Valkey topology:
+ * - `valkey-cache-fe` (`allkeys-lru`, `--save ""`, no AOF)
+ * - `valkey-cache-be` (`allkeys-lru`, `--save ""`, no AOF)
+ * - `valkey-state` (`noeviction` + AOF `everysec`; `/0` BE locks/sessions, `/1` FE BFF state)
+ * - `valkey-queue` (`noeviction` + AOF `everysec`; dedicated BullMQ broker)
+ *
+ * Every store listens strictly over a Unix Domain Socket (`--port 0 --unixsocket ...
+ * --unixsocketperm 777`) using a `tini` ownership wrapper.
+ */
+export function buildFourStoreValkeyComposeSnippets(
+  opts: FourStoreValkeyComposeOptions = {}
+): FourStoreValkeyComposeSnippets {
+  const image = (opts.image ?? 'valkey/valkey:9-alpine').trim();
+  const networkName = assertDockerIdentifier(
+    opts.networkName ?? 'internal',
+    'Docker network name'
+  );
+  const socketPerm = (opts.socketPerm ?? DEFAULT_SOCKET_PERM).trim();
+
+  const specs: ValkeyStoreSpec[] = [
+    {
+      serviceName: 'valkey-cache-fe',
+      comment: 'FE ephemeral cache (allkeys-lru, persistence disabled)',
+      socketVolume: 'valkey_cache_fe_sock',
+      maxmemory: opts.cacheFeMaxMemory ?? '128mb',
+      maxmemoryPolicy: 'allkeys-lru',
+      persistent: false,
+    },
+    {
+      serviceName: 'valkey-cache-be',
+      comment: 'BE ephemeral cache (allkeys-lru, persistence disabled)',
+      socketVolume: 'valkey_cache_be_sock',
+      maxmemory: opts.cacheBeMaxMemory ?? '128mb',
+      maxmemoryPolicy: 'allkeys-lru',
+      persistent: false,
+    },
+    {
+      serviceName: 'valkey-state',
+      comment: 'Shared durable state (noeviction + AOF; /0 BE state, /1 FE BFF state)',
+      socketVolume: 'valkey_state_sock',
+      dataVolume: 'valkey_state_data',
+      maxmemory: opts.stateMaxMemory ?? '128mb',
+      maxmemoryPolicy: 'noeviction',
+      persistent: true,
+    },
+    {
+      serviceName: 'valkey-queue',
+      comment: 'Dedicated BullMQ job queue (noeviction + AOF)',
+      socketVolume: 'valkey_queue_sock',
+      dataVolume: 'valkey_queue_data',
+      maxmemory: opts.queueMaxMemory ?? '256mb',
+      maxmemoryPolicy: 'noeviction',
+      persistent: true,
+    },
+  ];
+
+  const blocks = Object.fromEntries(
+    specs.map((spec) => [
+      spec.serviceName,
+      buildSingleValkeyStoreYaml(spec, image, networkName, socketPerm),
+    ])
+  ) as Record<ValkeyStoreSpec['serviceName'], string>;
+
+  const volumes = [
+    'volumes:',
+    '  valkey_cache_fe_sock:',
+    '  valkey_cache_be_sock:',
+    '  valkey_state_sock:',
+    '  valkey_state_data:',
+    '  valkey_queue_sock:',
+    '  valkey_queue_data:',
+  ].join('\n');
+
+  const combined = [
+    'services:',
+    blocks['valkey-cache-fe'],
+    '',
+    blocks['valkey-cache-be'],
+    '',
+    blocks['valkey-state'],
+    '',
+    blocks['valkey-queue'],
+    '',
+    volumes,
+  ].join('\n');
+
+  return {
+    'valkey-cache-fe': blocks['valkey-cache-fe'],
+    'valkey-cache-be': blocks['valkey-cache-be'],
+    'valkey-state': blocks['valkey-state'],
+    'valkey-queue': blocks['valkey-queue'],
+    volumes,
+    combined,
+  };
 }

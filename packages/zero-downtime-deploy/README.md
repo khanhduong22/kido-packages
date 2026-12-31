@@ -181,19 +181,30 @@ const cmd = buildInodeSafeCaddyReloadCmd({
 ---
 
 ### 5. Internal-Only Transport Hardening (`./internal-transport`)
-Eliminates exposed Redis/Valkey TCP ports, isolates data-plane containers onto Docker `internal: true` networks, and blocks public access to `/internal/*` endpoints at Caddy:
+Eliminates exposed Redis/Valkey TCP ports, splits pooled PgBouncer vs. direct PostgreSQL connections, isolates data-plane containers onto Docker `internal: true` networks, and blocks public access to `/internal/*` endpoints at Caddy:
 ```typescript
 import {
   parseValkeyTransportUrl,
   toBullMqConnectionOptions,
+  resolveDatabaseUrls,
   buildValkeyUnixSocketArgs,
+  buildPgBouncerComposeSnippet,
+  buildFourStoreValkeyComposeSnippets,
   buildInternalNetworkComposeSnippet,
   buildCaddyBlockInternalSnippet,
 } from '@kido/zero-downtime-deploy/internal-transport';
 
-const parsed = parseValkeyTransportUrl('valkey+unix:///run/valkey/valkey.sock');
-const bullConnection = toBullMqConnectionOptions(parsed.bunUrl);
-// { path: '/run/valkey/valkey.sock', maxRetriesPerRequest: null }
+// UDS `?db=` is stripped from `bunUrl` (for Bun native RedisClient) and preserved in `db` for BullMQ
+const parsed = parseValkeyTransportUrl('valkey+unix:///run/valkey-state/valkey.sock?db=1');
+// { mode: 'uds', bunUrl: 'valkey+unix:///run/valkey-state/valkey.sock', socketPath: '/run/valkey-state/valkey.sock', db: 1 }
+const bullConnection = toBullMqConnectionOptions('valkey+unix:///run/valkey-state/valkey.sock?db=1');
+// { path: '/run/valkey-state/valkey.sock', db: 1, maxRetriesPerRequest: null }
+
+// Prefer DIRECT_DATABASE_URL for migrations & PostgreSQL session advisory locks
+const { pooledUrl, directUrl } = resolveDatabaseUrls({
+  databaseUrl: process.env.DATABASE_URL,
+  directDatabaseUrl: process.env.DIRECT_DATABASE_URL,
+});
 
 const valkeyArgs = buildValkeyUnixSocketArgs({
   socketPath: '/run/valkey/valkey.sock',
@@ -203,8 +214,42 @@ const valkeyArgs = buildValkeyUnixSocketArgs({
 });
 // ['--port', '0', '--unixsocket', '/run/valkey/valkey.sock', '--unixsocketperm', '770', ...]
 
+const pgbouncerYaml = buildPgBouncerComposeSnippet({ dbHost: 'postgres', networkName: 'backend_internal' });
+const valkeyStores = buildFourStoreValkeyComposeSnippets({ networkName: 'backend_internal' });
+// valkeyStores['valkey-cache-fe'], ['valkey-cache-be'], ['valkey-state'], ['valkey-queue'], .volumes, .combined
+
 const networkYaml = buildInternalNetworkComposeSnippet('backend_internal');
 const caddyBlock = buildCaddyBlockInternalSnippet(['/internal/*']);
+```
+
+---
+
+### 6. Bounded Health Probes & Strong ETag (`./health-probe`)
+Bounds dependency checks with a `1500ms` default timeout (clearing timers in `finally`), generates strong quoted SHA-1 ETags excluding volatile runtime fields (`uptimeSeconds`, `timestamp`), and serves HTTP `304 Not Modified` on `If-None-Match` hits:
+```typescript
+import {
+  probeWithTimeout,
+  computeHealthEtag,
+  matchesIfNoneMatch,
+  buildStandardHealthPayload,
+} from '@kido/zero-downtime-deploy/health-probe';
+
+const [dbStatus, cacheStatus] = await Promise.all([
+  probeWithTimeout(pingDatabase(), 1500, 'error'),
+  probeWithTimeout(pingValkeyCache(), 1500, 'error'),
+]);
+
+const health = buildStandardHealthPayload({
+  service: 'api',
+  mode: 'api',
+  dbStatus,
+  dependencies: { valkeyCache: cacheStatus },
+});
+// health.httpStatus === 200 (ok/connected) or 503 (degraded)
+// health.etag is a stable strong quoted SHA-1 hex string
+if (matchesIfNoneMatch(request.headers.get('if-none-match') ?? undefined, health.etag)) {
+  return new Response(null, { status: 304, headers: { ETag: health.etag } });
+}
 ```
 
 ---
