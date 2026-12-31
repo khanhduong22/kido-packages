@@ -20,6 +20,12 @@
       "import": "./dist/leader-guard.mjs",
       "require": "./dist/leader-guard.js",
       "default": "./src/leader-guard/index.ts"
+    },
+    "./internal-transport": {
+      "types": "./dist/internal-transport.d.ts",
+      "import": "./dist/internal-transport.mjs",
+      "require": "./dist/internal-transport.js",
+      "default": "./src/internal-transport/index.ts"
     }
   },
   "scripts": {

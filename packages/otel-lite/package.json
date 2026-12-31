@@ -1,0 +1,33 @@
+{
+  "name": "@kido/otel-lite",
+  "version": "1.0.0",
+  "description": "Ultra-lightweight OpenTelemetry W3C tracer using only core API, Trace SDK v2, Resources v3, and OTLP/HTTP exporter with HTTP, BullMQ, and NATS JetStream propagation carriers",
+  "main": "./dist/index.js",
+  "module": "./dist/index.mjs",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.mjs",
+      "require": "./dist/index.js",
+      "default": "./src/index.ts"
+    }
+  },
+  "scripts": {
+    "build": "tsup",
+    "dev": "tsup --watch",
+    "typecheck": "bunx --bun tsc --noEmit",
+    "test": "bun test"
+  },
+  "dependencies": {
+    "@opentelemetry/api": "1.10.0",
+    "@opentelemetry/exporter-trace-otlp-http": "0.303.0",
+    "@opentelemetry/resources": "3.2.0",
+    "@opentelemetry/sdk-trace-base": "2.12.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.7",
+    "tsup": "^8.4.0",
+    "typescript": "^5.7.3"
+  }
+}

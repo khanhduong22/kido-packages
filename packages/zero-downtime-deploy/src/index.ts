@@ -560,3 +560,15 @@ export {
   type ShadowCanaryBashOptions,
 } from './shadow-canary';
 
+export {
+  parseValkeyTransportUrl,
+  toBullMqConnectionOptions,
+  buildValkeyUnixSocketArgs,
+  buildInternalNetworkComposeSnippet,
+  buildCaddyBlockInternalSnippet,
+  type ValkeyTransportMode,
+  type ParsedValkeyTransport,
+  type BullMqConnectionOptions,
+  type ValkeyUnixSocketArgsOptions,
+} from './internal-transport';
+

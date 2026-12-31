@@ -5,6 +5,7 @@ export default defineConfig({
     index: 'src/index.ts',
     cli: 'src/cli.ts',
     'leader-guard': 'src/leader-guard/index.ts',
+    'internal-transport': 'src/internal-transport/index.ts',
   },
   format: ['cjs', 'esm'],
   dts: true,

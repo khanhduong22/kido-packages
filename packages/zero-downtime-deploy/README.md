@@ -180,6 +180,35 @@ const cmd = buildInodeSafeCaddyReloadCmd({
 
 ---
 
+### 5. Internal-Only Transport Hardening (`./internal-transport`)
+Eliminates exposed Redis/Valkey TCP ports, isolates data-plane containers onto Docker `internal: true` networks, and blocks public access to `/internal/*` endpoints at Caddy:
+```typescript
+import {
+  parseValkeyTransportUrl,
+  toBullMqConnectionOptions,
+  buildValkeyUnixSocketArgs,
+  buildInternalNetworkComposeSnippet,
+  buildCaddyBlockInternalSnippet,
+} from '@kido/zero-downtime-deploy/internal-transport';
+
+const parsed = parseValkeyTransportUrl('valkey+unix:///run/valkey/valkey.sock');
+const bullConnection = toBullMqConnectionOptions(parsed.bunUrl);
+// { path: '/run/valkey/valkey.sock', maxRetriesPerRequest: null }
+
+const valkeyArgs = buildValkeyUnixSocketArgs({
+  socketPath: '/run/valkey/valkey.sock',
+  socketPerm: '770',
+  maxmemory: '512mb',
+  maxmemoryPolicy: 'noeviction',
+});
+// ['--port', '0', '--unixsocket', '/run/valkey/valkey.sock', '--unixsocketperm', '770', ...]
+
+const networkYaml = buildInternalNetworkComposeSnippet('backend_internal');
+const caddyBlock = buildCaddyBlockInternalSnippet(['/internal/*']);
+```
+
+---
+
 ## 🚀 Repository Detach & Standalone Scaffolding Guide
 
 When extracting an application into an independent repository, scaffold zero-downtime deployment pipelines in one command:
